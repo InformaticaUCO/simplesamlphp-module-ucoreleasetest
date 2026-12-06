@@ -16,6 +16,7 @@ use function array_filter;
 use function array_intersect;
 use function array_key_exists;
 use function array_keys;
+use function array_map;
 use function array_values;
 use function basename;
 use function file_exists;
@@ -66,11 +67,44 @@ final class CaseFile
      */
     public static function casesIn(string $path): array
     {
+        $cases = [];
+        foreach (self::filesIn($path) as [$file, $full]) {
+            $cases = [...$cases, ...self::load($full, $file)];
+        }
+
+        return $cases;
+    }
+
+
+    /**
+     * The shared user fixtures of every file, keyed `<file>: <user>`, in file order.
+     *
+     * @return array<string, array<string, list<mixed>>>
+     * @throws \SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException
+     */
+    public static function usersIn(string $path): array
+    {
+        $users = [];
+        foreach (self::filesIn($path) as [$file, $full]) {
+            foreach (self::map(self::read($full, $file)['users'] ?? []) as $key => $attributes) {
+                $users[$file . ': ' . $key] = self::attributes($attributes);
+            }
+        }
+
+        return $users;
+    }
+
+
+    /**
+     * @return list<array{string, string}> Display name and full path, in name order
+     */
+    private static function filesIn(string $path): array
+    {
         if (!file_exists($path)) {
             throw new CaseFileException(sprintf("The cases path '%s' does not exist.", $path));
         }
         if (!is_dir($path)) {
-            return self::load($path, basename($path));
+            return [[basename($path), $path]];
         }
 
         $path = rtrim($path, '/');
@@ -86,19 +120,14 @@ final class CaseFile
         }
         sort($files);
 
-        $cases = [];
-        foreach ($files as $file) {
-            $cases = [...$cases, ...self::load("$path/$file", $file)];
-        }
-
-        return $cases;
+        return array_map(static fn (string $file): array => [$file, "$path/$file"], $files);
     }
 
 
     /**
-     * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase>
+     * @return array<array-key, mixed>
      */
-    private static function load(string $path, string $file): array
+    private static function read(string $path, string $file): array
     {
         try {
             $parsed = Yaml::parse((string) file_get_contents($path), Yaml::PARSE_OBJECT_FOR_MAP);
@@ -107,7 +136,16 @@ final class CaseFile
         }
         self::validate($file, $parsed);
 
-        $data = self::map(json_decode((string) json_encode($parsed), true));
+        return self::map(json_decode((string) json_encode($parsed), true));
+    }
+
+
+    /**
+     * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase>
+     */
+    private static function load(string $path, string $file): array
+    {
+        $data = self::read($path, $file);
         $users = self::map($data['users'] ?? []);
 
         $cases = [];

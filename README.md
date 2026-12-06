@@ -92,6 +92,11 @@ throws instead of redirecting to the 403 page, so the trace ends there with stat
 `$result->authorizations` holds each filter's rules and outcome. A subclass of the filter would still redirect: add it to
 `skip.add`.
 
+Attributes can also be pasted as JSON or YAML (attribute name to list of values), which fills the rows without
+running anything, or loaded from a shared user fixture (`users:` of the release cases). For the latter, set
+`'cases.path'` in `module_ucoreleasetest.php` to a case file or a directory of them; the simulator lists each user
+as `<file>: <user>`. Without the option, or when the path cannot be read, there is no fixture list.
+
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
 

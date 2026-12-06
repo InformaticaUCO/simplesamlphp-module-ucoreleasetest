@@ -28,7 +28,31 @@
         {%- if result is not null and result.downloadable %}
         <button type="submit" name="download" value="1" class="pure-button">{{ 'Download as release case'|trans }}</button>
         {%- endif %}
+
+        <label for="ucoreleasetest-paste">{{ 'Or paste attributes as JSON or YAML (attribute name: list of values)'|trans }}</label>
+        <textarea name="paste" id="ucoreleasetest-paste" rows="5">{{ paste }}</textarea>
+        <button type="submit" name="fill" value="paste" class="pure-button">{{ 'Fill the form from the pasted text'|trans }}</button>
+        {%- if fixtures is not empty %}
+        <label for="ucoreleasetest-fixture">{{ 'Or load a shared user fixture from the release cases'|trans }}</label>
+        <select name="fixture" id="ucoreleasetest-fixture">
+            {%- for fixture in fixtures %}
+            <option value="{{ fixture }}">{{ fixture }}</option>
+            {%- endfor %}
+        </select>
+        <button type="submit" name="fill" value="fixture" class="pure-button">{{ 'Load the fixture into the form'|trans }}</button>
+        {%- endif %}
     </form>
+
+    {% if fillError == 'parse' %}
+    <div class="message-box error">{{ 'The pasted text is not valid JSON or YAML.'|trans }}</div>
+    {% elseif fillError == 'shape' %}
+    <div class="message-box error">{{ 'Pasted attributes must map each attribute name to a list of values.'|trans }}</div>
+    {% elseif fillError == 'fixture' %}
+    <div class="message-box error">{{ 'That fixture does not exist.'|trans }}</div>
+    {% endif %}
+    {% if fixtureError is not null %}
+    <div class="message-box error">{{ fixtureError }}</div>
+    {% endif %}
 
     {% if missingSp %}
     <div class="message-box error">{{ 'Pick a service provider.'|trans }}</div>

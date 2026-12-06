@@ -466,3 +466,24 @@ msgstr "Nombre"
 
 msgid "Encoding"
 msgstr "Codificación"
+
+msgid "Or paste attributes as JSON or YAML (attribute name: list of values)"
+msgstr "O pega atributos como JSON o YAML (nombre del atributo: lista de valores)"
+
+msgid "Fill the form from the pasted text"
+msgstr "Rellenar el formulario con el texto pegado"
+
+msgid "Or load a shared user fixture from the release cases"
+msgstr "O carga un usuario compartido de los casos de liberación"
+
+msgid "Load the fixture into the form"
+msgstr "Cargar el usuario en el formulario"
+
+msgid "The pasted text is not valid JSON or YAML."
+msgstr "El texto pegado no es JSON ni YAML válido."
+
+msgid "Pasted attributes must map each attribute name to a list of values."
+msgstr "Los atributos pegados deben asociar cada nombre de atributo a una lista de valores."
+
+msgid "That fixture does not exist."
+msgstr "Ese usuario no existe."

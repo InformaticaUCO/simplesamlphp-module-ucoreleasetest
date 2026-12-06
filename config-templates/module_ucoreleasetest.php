@@ -13,6 +13,9 @@ $config = [
     // The rules view, an admin page listing the authproc chain per SP. When false it answers 404.
     'rules.enabled' => true,
 
+    // Release cases (a case file or a directory of them) whose shared `users:` the simulator offers as fixtures.
+    // 'cases.path' => '/var/www/idp-config/release-cases',
+
     // Restricts every page of the module to these IP ranges (IPv4 and IPv6, CIDR or a single address); any
     // other client gets a bare 403. Unset or empty means no restriction. Behind a reverse proxy the client IP
     // is the forwarded one only when the proxy is a trusted proxy of the installation (Symfony's
