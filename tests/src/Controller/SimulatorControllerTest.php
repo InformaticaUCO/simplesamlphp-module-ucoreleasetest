@@ -27,6 +27,8 @@ final class SimulatorControllerTest extends TestCase
 {
     private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
 
+    private const string USERS = __DIR__ . '/../../fixtures/users';
+
     private const string SP_ONE = 'https://sp-one.example.org/sp';
 
     private const string SP_TWO = 'https://sp-two.example.org/sp';
@@ -532,6 +534,144 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testPastedJsonFillsTheRowsWithoutRunningTheChain(): void
+    {
+        $json = '{"uid": ["student01"], "eduPersonAffiliation": ["student", "member"]}';
+
+        $html = $this->html($this->simulate(self::SP_THREE, [], ['paste' => $json, 'fill' => 'paste']));
+
+        $this->assertMatchesRegularExpression('#name="attributes\[0\]\[name\]" value="uid"#', $html);
+        $this->assertMatchesRegularExpression('#value="uid".*?>student01</textarea>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#value="eduPersonAffiliation".*?>student\nmember</textarea>#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testPastedYamlFillsTheRows(): void
+    {
+        $yaml = "mail:\n  - student01@example.org\nuid: [student01]\n";
+
+        $html = $this->html($this->simulate(self::SP_THREE, [], ['paste' => $yaml, 'fill' => 'paste']));
+
+        $this->assertMatchesRegularExpression('#value="mail".*?>student01@example\.org</textarea>#s', $html);
+        $this->assertMatchesRegularExpression('#value="uid".*?>student01</textarea>#s', $html);
+    }
+
+
+    public function testPastedAttributesReplaceTheRowsEntered(): void
+    {
+        $html = $this->html($this->simulate(
+            self::SP_THREE,
+            [['givenName', 'Ana']],
+            ['paste' => '{"uid": ["student01"]}', 'fill' => 'paste'],
+        ));
+
+        $this->assertStringNotContainsString('value="givenName"', $html);
+    }
+
+
+    public function testPastedTextThatIsNotJsonOrYamlGivesAClearErrorAndKeepsTheRows(): void
+    {
+        $html = $this->html($this->simulate(
+            self::SP_THREE,
+            [['givenName', 'Ana']],
+            ['paste' => "uid: [unclosed\n  - : -", 'fill' => 'paste'],
+        ));
+
+        $this->assertStringContainsString('The pasted text is not valid JSON or YAML.', $html);
+        $this->assertStringContainsString('value="givenName"', $html);
+    }
+
+
+    public function testPastedAttributesMustMapNamesToListsOfValues(): void
+    {
+        foreach (['["a", "b"]', '{"uid": {"x": "y"}}', '{"uid": [["nested"]]}', '{"uid": "student01"}'] as $paste) {
+            $html = $this->html($this->simulate(self::SP_THREE, [], ['paste' => $paste, 'fill' => 'paste']));
+
+            $this->assertStringContainsString(
+                'Pasted attributes must map each attribute name to a list of values.',
+                $html,
+                $paste,
+            );
+            $this->assertStringNotContainsString('value="uid"', $html, $paste);
+        }
+    }
+
+
+    public function testPastedYamlTagsThatBuildPhpObjectsAreNotEvaluated(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, [], [
+            'paste' => 'uid: [!php/const PHP_VERSION]',
+            'fill' => 'paste',
+        ]));
+
+        $this->assertStringNotContainsString(PHP_VERSION, $html);
+    }
+
+
+    public function testTheSimulatorListsTheFixturesOfTheConfiguredCases(): void
+    {
+        $html = $this->html($this->get([], ['cases.path' => self::USERS]));
+
+        $this->assertMatchesRegularExpression('#<option value="[^"]*">users\.yaml: student</option>#', $html);
+        $this->assertStringContainsString('users.yaml: staff', $html);
+    }
+
+
+    public function testWithoutCasesPathThereAreNoFixtureOptions(): void
+    {
+        $html = $this->html($this->get());
+
+        $this->assertStringNotContainsString('name="fixture"', $html);
+    }
+
+
+    public function testPickingAFixtureLoadsItsAttributesIntoTheForm(): void
+    {
+        $html = $this->html($this->fillFromFixture('users.yaml: student'));
+
+        $this->assertMatchesRegularExpression('#value="uid".*?>student01</textarea>#s', $html);
+        $this->assertMatchesRegularExpression('#value="mail".*?>student01@example\.org</textarea>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#value="eduPersonAffiliation".*?>student\nmember</textarea>#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testAFixtureThatIsNotInTheCasesIsRejected(): void
+    {
+        $html = $this->html($this->fillFromFixture('users.yaml: nobody'));
+
+        $this->assertStringContainsString('That fixture does not exist.', $html);
+        $this->assertStringNotContainsString('value="uid"', $html);
+    }
+
+
+    public function testACasesPathThatCannotBeReadIsReportedInsteadOfListingFixtures(): void
+    {
+        $html = $this->html($this->get([], ['cases.path' => '/nonexistent/cases']));
+
+        $this->assertStringContainsString('does not exist', $html);
+    }
+
+
+    public function testFixtureAndPasteFormsRequireAValidToken(): void
+    {
+        $this->expectException(BadRequest::class);
+
+        $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => 'wrong',
+            'fill' => 'fixture',
+            'fixture' => 'users.yaml: student',
+        ]));
+    }
+
+
     public function testThePageIsRenderedInSpanish(): void
     {
         $this->useLanguage('es');
@@ -915,6 +1055,16 @@ final class SimulatorControllerTest extends TestCase
         ]);
 
         return $this->controller()->index($request);
+    }
+
+
+    private function fillFromFixture(string $fixture): Response
+    {
+        return $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'fill' => 'fixture',
+            'fixture' => $fixture,
+        ]));
     }
 
 

@@ -24,6 +24,8 @@ use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\FilterConfigParser;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
@@ -37,9 +39,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 use function array_fill;
 use function array_filter;
+use function array_is_list;
+use function array_keys;
 use function array_map;
 use function array_values;
 use function get_debug_type;
+use function implode;
 use function is_array;
 use function is_bool;
 use function is_scalar;
@@ -106,9 +111,24 @@ final class SimulatorController
         $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
         $rows = $this->rows($input['attributes'] ?? []);
 
+        [$fixtures, $fixtureError] = $this->fixtures();
+        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
+        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
+        $fillError = null;
+        if ($fill === 'paste') {
+            [$filled, $fillError] = $this->pasted($paste);
+        } elseif ($fill === 'fixture') {
+            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
+            $filled = $fixtures[$key] ?? null;
+            $fillError = $filled === null ? 'fixture' : null;
+        }
+        if ($fill !== null && isset($filled)) {
+            $rows = $this->rowsOf($filled);
+        }
+
         $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
         $result = null;
-        if ($posted && $sp !== null) {
+        if ($posted && $fill === null && $sp !== null) {
             try {
                 $result = $this->present($engine, $engine->run($sp, $entered = $this->attributes($rows)), $sp, $entered);
             } catch (UnknownEntityException $e) {
@@ -126,10 +146,77 @@ final class SimulatorController
         $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
         $t->data['sp'] = $sp;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
-        $t->data['missingSp'] = $posted && $sp === null;
+        $t->data['missingSp'] = $posted && $fill === null && $sp === null;
         $t->data['result'] = $result;
+        $t->data['paste'] = $paste;
+        $t->data['fixtures'] = array_keys($fixtures ?? []);
+        $t->data['fixtureError'] = $fixtureError;
+        $t->data['fillError'] = $fillError;
 
         return $this->withMenu($t);
+    }
+
+
+    /**
+     * The shared user fixtures of the release cases the module is pointed at.
+     *
+     * @return array{array<string, array<string, list<mixed>>>|null, string|null} The fixtures, or null with the
+     *     reason they cannot be read; null without a reason when no cases path is configured
+     */
+    private function fixtures(): array
+    {
+        $path = $this->moduleConfig->getOptionalString('cases.path', null);
+        if ($path === null || $path === '') {
+            return [null, null];
+        }
+        try {
+            return [CaseFile::usersIn($path), null];
+        } catch (CaseFileException $e) {
+            return [null, $e->getMessage()];
+        }
+    }
+
+
+    /**
+     * Attributes pasted as JSON or YAML: attribute name to list of values.
+     *
+     * @return array{array<string, list<string>>|null, string|null} The attributes, or null with the error
+     */
+    private function pasted(string $text): array
+    {
+        $parsed = trim($text) === '' ? [] : FilterConfigParser::parse($text);
+        if ($parsed === null) {
+            return [null, 'parse'];
+        }
+        $attributes = [];
+        foreach ($parsed as $name => $values) {
+            if (!is_string($name) || !is_array($values) || !array_is_list($values)) {
+                return [null, 'shape'];
+            }
+            foreach ($values as $value) {
+                if (!is_scalar($value)) {
+                    return [null, 'shape'];
+                }
+            }
+            $attributes[$name] = array_map($this->display(...), $values);
+        }
+
+        return [$attributes, null];
+    }
+
+
+    /**
+     * @param array<string, list<mixed>> $attributes
+     * @return list<array{name: string, values: string}>
+     */
+    private function rowsOf(array $attributes): array
+    {
+        $rows = [];
+        foreach ($attributes as $name => $values) {
+            $rows[] = ['name' => (string) $name, 'values' => implode("\n", array_map($this->display(...), $values))];
+        }
+
+        return $rows;
     }
 
 
