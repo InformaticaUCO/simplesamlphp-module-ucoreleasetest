@@ -1,9 +1,12 @@
 <?php
 
+$post = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST';
+$redirect = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect';
+
 $metadata['https://sp-one.example.org/sp'] = [
     'name' => ['en' => 'Library portal', 'es' => 'Portal de biblioteca'],
-    'AssertionConsumerService' => 'https://sp-one.example.org/sp/acs',
-    'SingleLogoutService' => 'https://sp-one.example.org/sp/slo',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-one.example.org/sp/acs']],
+    'SingleLogoutService' => [['Binding' => $redirect, 'Location' => 'https://sp-one.example.org/sp/slo']],
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
     'authproc' => [
         70 => ['class' => 'core:AttributeLimit', 'uid', 'mail', 'urn:oasis:names:tc:SAML:attribute:subject-id'],
@@ -12,8 +15,8 @@ $metadata['https://sp-one.example.org/sp'] = [
 
 $metadata['https://sp-two.example.org/sp'] = [
     'UIInfo' => ['DisplayName' => ['en' => 'Staff intranet']],
-    'AssertionConsumerService' => 'https://sp-two.example.org/sp/acs',
-    'SingleLogoutService' => 'https://sp-two.example.org/sp/slo',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-two.example.org/sp/acs']],
+    'SingleLogoutService' => [['Binding' => $redirect, 'Location' => 'https://sp-two.example.org/sp/slo']],
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
     'attributes.NameFormat' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:basic',
     'attributeencodings' => ['uid' => 'base64'],
@@ -29,7 +32,7 @@ $metadata['https://sp-two.example.org/sp'] = [
 
 // Two filters that fail to load and one that is fine: all load errors are reported
 $metadata['https://sp-broken-load.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-broken-load.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-broken-load.example.org/sp/acs']],
     'authproc' => [
         71 => ['class' => 'core:AttributeConditionalAdd', 'noSuchOption' => ['x']],
         72 => ['class' => 'core:AttributeAdd', 'ok' => ['yes']],
@@ -38,7 +41,7 @@ $metadata['https://sp-broken-load.example.org/sp'] = [
 ];
 
 $metadata['https://sp-parse-error.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-parse-error.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-parse-error.example.org/sp/acs']],
     'authproc' => [
         71 => ['class' => 'core:AttributeAdd', 'before' => ['yes']],
         72 => ['class' => 'core:AttributeAdd', '%precondition' => 'return (;', 'x' => ['y']],
@@ -46,14 +49,16 @@ $metadata['https://sp-parse-error.example.org/sp'] = [
 ];
 
 $metadata['https://sp-precondition-throws.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-precondition-throws.example.org/sp/acs',
+    'AssertionConsumerService' => [
+        ['Binding' => $post, 'Location' => 'https://sp-precondition-throws.example.org/sp/acs'],
+    ],
     'authproc' => [
         72 => ['class' => 'core:AttributeAdd', '%precondition' => 'throw new \RuntimeException("boom");', 'x' => ['y']],
     ],
 ];
 
 $metadata['https://sp-throws.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-throws.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-throws.example.org/sp/acs']],
     'authproc' => [
         71 => ['class' => 'core:AttributeAdd', 'before' => ['yes']],
         72 => ['class' => \SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter::class],
@@ -62,8 +67,8 @@ $metadata['https://sp-throws.example.org/sp'] = [
 ];
 
 $metadata['https://sp-three.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-three.example.org/sp/acs',
-    'SingleLogoutService' => 'https://sp-three.example.org/sp/slo',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-three.example.org/sp/acs']],
+    'SingleLogoutService' => [['Binding' => $redirect, 'Location' => 'https://sp-three.example.org/sp/slo']],
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
     'authproc' => [
         55 => [
@@ -100,7 +105,7 @@ $metadata['https://sp-three.example.org/sp'] = [
 
 // Interactive and side-effect filters, which a simulation must leave out
 $metadata['https://sp-four.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-four.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-four.example.org/sp/acs']],
     'authproc' => [
         85 => ['class' => 'consent:Consent', 'store' => 'consent:Cookie'],
         87 => ['class' => 'core:Log', 'level' => 'info'],
@@ -111,7 +116,7 @@ $metadata['https://sp-four.example.org/sp'] = [
 
 // Filters referenced with ::class, which the skip list knows as module:Name
 $metadata['https://sp-class-ref.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-class-ref.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-class-ref.example.org/sp/acs']],
     'authproc' => [
         50 => ['class' => \SimpleSAML\Module\core\Auth\Process\AttributeCopy::class, 'uid' => 'copiedUid'],
         55 => ['class' => \SimpleSAML\Module\core\Auth\Process\AttributeDump::class],
@@ -119,8 +124,8 @@ $metadata['https://sp-class-ref.example.org/sp'] = [
 ];
 
 $metadata['https://sp-five.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-five.example.org/sp/acs',
-    'SingleLogoutService' => 'https://sp-five.example.org/sp/slo',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-five.example.org/sp/acs']],
+    'SingleLogoutService' => [['Binding' => $redirect, 'Location' => 'https://sp-five.example.org/sp/slo']],
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
     'authproc' => [
         61 => ['class' => 'core:AttributeAdd', '%name' => 'Mark as reviewed', 'reviewed' => ['yes']],
@@ -129,7 +134,7 @@ $metadata['https://sp-five.example.org/sp'] = [
 
 // Configuration the rules view must mask or escape
 $metadata['https://sp-secret.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-secret.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-secret.example.org/sp/acs']],
     'authproc' => [
         40 => [
             'class' => 'ldap:AttributeAddFromLDAP',
@@ -144,7 +149,7 @@ $metadata['https://sp-secret.example.org/sp'] = [
 
 // Only staff and faculty get in; the filter after it runs only for them
 $metadata['https://sp-authorize.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-authorize.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-authorize.example.org/sp/acs']],
     'authproc' => [
         70 => ['class' => 'authorize:Authorize', 'eduPersonAffiliation' => ['/^staff$/', '/^faculty$/']],
         75 => ['class' => 'core:AttributeAdd', 'afterAuthorize' => ['yes']],
@@ -153,7 +158,7 @@ $metadata['https://sp-authorize.example.org/sp'] = [
 
 // Alumni are kept out, and banned users of this SP
 $metadata['https://sp-authorize-deny.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-authorize-deny.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-authorize-deny.example.org/sp/acs']],
     'authproc' => [
         70 => [
             'class' => 'authorize:Authorize',
@@ -167,9 +172,29 @@ $metadata['https://sp-authorize-deny.example.org/sp'] = [
 
 // The AttributeLimit has no list: it takes the SP's attributes metadata
 $metadata['https://sp-metadata-limit.example.org/sp'] = [
-    'AssertionConsumerService' => 'https://sp-metadata-limit.example.org/sp/acs',
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-metadata-limit.example.org/sp/acs']],
     'attributes' => ['uid', 'eduPersonAffiliation' => ['student']],
     'authproc' => [
         80 => ['class' => 'core:AttributeLimit'],
+    ],
+];
+
+// Identifiers that filters build from the state: the SP, the IdP and their metadata
+$metadata['https://sp-identifiers.example.org/sp'] = [
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-identifiers.example.org/sp/acs']],
+    'authproc' => [
+        70 => [
+            'class' => 'saml:PairwiseID',
+            'identifyingAttribute' => 'uid',
+            'scopeAttribute' => 'schacHomeOrganization',
+        ],
+        71 => ['class' => 'core:TargetedID', 'identifyingAttribute' => 'uid'],
+        72 => [
+            'class' => 'saml:PersistentNameID',
+            'identifyingAttribute' => 'uid',
+            'NameQualifier' => true,
+            'SPNameQualifier' => true,
+        ],
+        73 => ['class' => 'saml:PersistentNameID2TargetedID', 'attribute' => 'persistentTargetedID'],
     ],
 ];
