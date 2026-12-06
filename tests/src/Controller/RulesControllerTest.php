@@ -438,6 +438,20 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testTheAdminMenuEntryGoesBeforeLogOut(): void
+    {
+        $template = new Template(Configuration::getInstance(), 'admin:status.twig');
+        $template->data['menu'] = [
+            'main' => ['url' => '/admin/', 'name' => 'Configuration'],
+            'logout' => ['url' => '/logout', 'name' => 'Log out'],
+        ];
+
+        ucoreleasetest_hook_adminmenu($template);
+
+        $this->assertSame(['main', 'ucoreleasetest', 'logout'], array_keys($template->data['menu']));
+    }
+
+
     /**
      * @return array<string, array{array<string, bool>}>
      */
