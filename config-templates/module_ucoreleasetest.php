@@ -12,8 +12,8 @@ $config = [
 
     // Filter classes the chain engine does not build or run, because they redirect, end the process
     // or have side effects (logging, statistics, databases, LDAP). Every skipped filter is listed with
-    // the reason. The defaults are in the README. The class is matched as written in the authproc
-    // array. An entry is 'class' or 'class' => 'reason'.
+    // the reason. The defaults are in the README. 'module:Name' and the ::class spelling of the same
+    // filter match each other. An entry is 'class' or 'class' => 'reason'.
     //
     // 'skip' replaces the default list; leave it out to keep the defaults.
     // 'skip' => ['consent:Consent' => 'Redirects to the consent page', 'core:Log'],

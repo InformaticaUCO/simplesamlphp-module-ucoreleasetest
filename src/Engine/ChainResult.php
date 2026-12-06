@@ -12,7 +12,8 @@ final readonly class ChainResult
     /**
      * @param array<string, mixed> $attributes The attributes released to the SP
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry> $filters The chain, in the order it runs
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace One entry per filter, same order
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace One entry per filter, skipped
+     *     ones included, in run order up to the filter that failed
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Failures and filter name problems
      * @param bool $chainRan False when load errors kept the chain from running
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason

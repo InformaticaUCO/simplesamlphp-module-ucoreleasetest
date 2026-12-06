@@ -36,6 +36,8 @@ final class ChainEngineTest extends TestCase
 
     private const string SP_FIVE = 'https://sp-five.example.org/sp';
 
+    private const string SP_CLASS_REF = 'https://sp-class-ref.example.org/sp';
+
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
 
     private const array USER = [
@@ -203,6 +205,7 @@ final class ChainEngineTest extends TestCase
         $this->assertCount(1, $result->errors);
         $this->assertEquals(new FilterEntry($sp, 72, 'core:AttributeAdd'), $result->errors[0]->filter);
         $this->assertSame(FilterError::PRECONDITION, $result->errors[0]->stage);
+        $this->assertNotNull($result->errors[0]->attributes);
         $this->assertSame(['yes'], $result->errors[0]->attributes['before']);
     }
 
@@ -227,9 +230,31 @@ final class ChainEngineTest extends TestCase
         $this->assertEquals(new FilterEntry($sp, 72, ThrowingFilter::class), $error->filter);
         $this->assertSame(FilterError::RUN, $error->stage);
         $this->assertSame('The filter failed', $error->message);
+        $this->assertNotNull($error->attributes);
         $this->assertSame(['yes'], $error->attributes['before']);
         $this->assertArrayNotHasKey('after', $result->attributes);
         $this->assertTrue($result->chainRan);
+    }
+
+
+    public function testTheFilterThatFailsIsInTheTraceWithTheAttributesItReceived(): void
+    {
+        $sp = 'https://sp-throws.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $failed = $this->traceAt($result, $sp, 72);
+        $this->assertSame(FilterStatus::Failed, $failed->status);
+        $this->assertSame(['yes'], $failed->attributes['before']);
+        $this->assertSame([], $failed->added);
+        $this->assertSame($failed, $result->trace[count($result->trace) - 1]);
+    }
+
+
+    public function testAPreconditionErrorMarksItsFilterAsFailedInTheTrace(): void
+    {
+        $sp = 'https://sp-parse-error.example.org/sp';
+
+        $this->assertSame(FilterStatus::Failed, $this->traceAt($this->simulate($sp), $sp, 72)->status);
     }
 
 
@@ -380,7 +405,7 @@ final class ChainEngineTest extends TestCase
         $result = $this->simulate(self::SP_FOUR);
 
         $this->assertSame(
-            [self::SP_FOUR . '/88'],
+            [self::SP_FOUR . '/88', self::SP_FOUR . '/89'],
             array_values(array_map(
                 static fn (FilterEntry $f): string => $f->origin . '/' . $f->priority,
                 array_filter($result->filters, static fn (FilterEntry $f): bool => $f->origin === self::SP_FOUR),
@@ -395,11 +420,11 @@ final class ChainEngineTest extends TestCase
 
     public function testTheConfigurationCanAddSkippedClassesWithAReason(): void
     {
-        $result = $this->simulate(self::SP_FOUR, ['skip.add' => ['core:AttributeAdd' => 'Adds a made-up marker']]);
+        $result = $this->simulate(self::SP_FOUR, ['skip.add' => ['core:AttributeCopy' => 'Copies a made-up value']]);
 
-        $this->assertArrayNotHasKey('marker', $result->attributes);
+        $this->assertArrayNotHasKey('copiedUid', $result->attributes);
         $reasons = array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped);
-        $this->assertContains('Adds a made-up marker', $reasons);
+        $this->assertContains('Copies a made-up value', $reasons);
         $this->assertContains(
             'Interactive: it redirects the user, so it cannot run in a simulation.',
             $reasons,
@@ -409,13 +434,80 @@ final class ChainEngineTest extends TestCase
 
     public function testTheConfigurationCanReplaceTheDefaultList(): void
     {
-        $result = $this->simulate(self::SP_FOUR, ['skip' => ['consent:Consent', 'core:Log', 'core:AttributeAdd']]);
+        $result = $this->simulate(self::SP_FOUR, ['skip' => ['consent:Consent', 'core:Log', 'core:AttributeCopy']]);
 
         $this->assertSame(
             [SkipList::CONFIGURED_REASON],
             array_values(array_unique(array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped))),
         );
-        $this->assertArrayNotHasKey('marker', $result->attributes);
+        $this->assertArrayNotHasKey('copiedUid', $result->attributes);
+        $this->assertSame(['added'], $result->attributes['marker']);
+    }
+
+
+    public function testAFilterReferencedWithClassConstantIsSkippedByItsModuleName(): void
+    {
+        $result = $this->simulate(self::SP_CLASS_REF, ['skip.add' => ['core:AttributeCopy' => 'Copies a value']]);
+
+        $this->assertArrayNotHasKey('copiedUid', $result->attributes);
+        $this->assertContains(
+            'Copies a value',
+            array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped),
+        );
+    }
+
+
+    public function testTheDefaultListSkipsAFilterReferencedWithClassConstant(): void
+    {
+        $result = $this->simulate(self::SP_CLASS_REF);
+
+        $this->assertSame(
+            [\SimpleSAML\Module\core\Auth\Process\AttributeDump::class],
+            array_map(static fn (SkippedFilter $s): string => $s->filter->class, $result->skipped),
+        );
+    }
+
+
+    public function testAModuleNameInTheSkipListAlsoMatchesItsClassName(): void
+    {
+        $result = $this->simulate(self::SP_FOUR, [
+            'skip.add' => ['\\SimpleSAML\\Module\\core\\Auth\\Process\\AttributeCopy' => 'Copies a value'],
+        ]);
+
+        $this->assertArrayNotHasKey('copiedUid', $result->attributes);
+    }
+
+
+    public function testSkippedFiltersAreInTheTraceAtTheirPositionWithTheReason(): void
+    {
+        $result = $this->simulate(self::SP_FOUR);
+
+        $this->assertSame(
+            [
+                [50, 'core:AttributeAdd', FilterStatus::Ran],
+                [60, 'core:AttributeAdd', FilterStatus::Ran],
+                [65, 'saml:SubjectID', FilterStatus::Ran],
+                [80, 'core:AttributeAdd', FilterStatus::Ran],
+                [80, 'core:AttributeAdd', FilterStatus::Ran],
+                [85, 'consent:Consent', FilterStatus::Skipped],
+                [87, 'core:Log', FilterStatus::Skipped],
+                [88, 'core:AttributeAdd', FilterStatus::Ran],
+                [89, 'core:AttributeCopy', FilterStatus::Ran],
+                [90, DisplayNameFromParts::class, FilterStatus::Ran],
+            ],
+            array_map(
+                static fn (TraceEntry $t): array => [$t->filter->priority, $t->filter->class, $t->status],
+                $result->trace,
+            ),
+        );
+        $consent = $this->traceAt($result, self::SP_FOUR, 85);
+        $this->assertSame(FilterStatus::Skipped, $consent->status);
+        $this->assertSame('Interactive: it redirects the user, so it cannot run in a simulation.', $consent->reason);
+        $this->assertSame([], $consent->added);
+        $this->assertSame([], $consent->changed);
+        $this->assertSame([], $consent->removed);
+        $this->assertSame($this->traceAt($result, self::IDP, 80)->attributes, $consent->attributes);
+        $this->assertNull($this->traceAt($result, self::SP_FOUR, 88)->reason);
     }
 
 
@@ -567,6 +659,34 @@ final class ChainEngineTest extends TestCase
                 . "SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute."],
             $this->nameMessages($result),
         );
+    }
+
+
+    public function testANameOptionWithoutSupportFallsBackToTheModuleConfig(): void
+    {
+        $result = $this->simulateNamed(
+            self::SP_FIVE,
+            [self::SP_FIVE => [61 => ['core:AttributeAlter', 'Config name']]],
+            false,
+        );
+
+        $filter = $this->filterAt($result, self::SP_FIVE, 61);
+        $this->assertSame('Config name', $filter->name);
+        $this->assertSame(NameSource::Config, $filter->nameSource);
+        $this->assertCount(2, $this->nameMessages($result));
+        $this->assertStringContainsString("expects class 'core:AttributeAlter'", $this->nameMessages($result)[1]);
+    }
+
+
+    public function testAConfiguredModuleNameMatchesAFilterReferencedWithClassConstant(): void
+    {
+        $result = $this->simulateNamed(
+            self::SP_CLASS_REF,
+            [self::SP_CLASS_REF => [50 => ['core:AttributeCopy', 'Copy uid']]],
+        );
+
+        $this->assertSame('Copy uid', $this->filterAt($result, self::SP_CLASS_REF, 50)->name);
+        $this->assertSame([], $this->nameMessages($result));
     }
 
 

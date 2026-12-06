@@ -8,4 +8,6 @@ enum FilterStatus
 {
     case Ran;
     case PreconditionFalse;
+    case Skipped;
+    case Failed;
 }

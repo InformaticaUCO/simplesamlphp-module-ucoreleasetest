@@ -46,11 +46,16 @@ By default:
 | Class | Why |
 | --- | --- |
 | `consent:Consent`, `preprodwarning:Warning`, `privacyidea:PrivacyideaAuthProc` | Interactive: they redirect |
-| `core:Log`, `core:StatisticsWithAttributes` | They write logs or statistics |
-| `ldap:AttributeAddFromLDAP`, `ldap:AttributeAddUsersGroups`, `sqlattribs:SQLAttributes` | They query an external system |
+| `core:AttributeDump`, `core:Log`, `statistics:StatisticsWithAttributes` | They write logs or statistics |
+| `ldap:AttributeAddFromLDAP`, `ldap:AttributeAddUsersGroups`, `saml:SQLPersistentNameID`, `sqlattribs:SQLAttributes` | They query an external system |
 
-Classes are matched as written in the `authproc` array. In `module_ucoreleasetest.php`, `skip.add` adds classes to
-the list and `skip` replaces it. An entry is `'class'` or `'class' => 'reason'`:
+Skipped filters stay in `$result->trace` at their position, with status `Skipped` and the reason. A filter that throws
+is in the trace as `Failed`, with the attributes it received, and is the last entry.
+
+Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` and
+`\SimpleSAML\Module\core\Auth\Process\AttributeAdd::class` are the same filter, here and in the `names` map. In
+`module_ucoreleasetest.php`, `skip.add` adds classes to the list and `skip` replaces it. An entry is `'class'` or
+`'class' => 'reason'`:
 
 ```php
 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],

@@ -26,19 +26,30 @@ final readonly class SkipList
         'consent:Consent' => self::INTERACTIVE,
         'preprodwarning:Warning' => self::INTERACTIVE,
         'privacyidea:PrivacyideaAuthProc' => self::INTERACTIVE,
+        'core:AttributeDump' => self::SIDE_EFFECTS,
         'core:Log' => self::SIDE_EFFECTS,
-        'core:StatisticsWithAttributes' => self::SIDE_EFFECTS,
+        'statistics:StatisticsWithAttributes' => self::SIDE_EFFECTS,
         'ldap:AttributeAddFromLDAP' => self::COLLECTOR,
         'ldap:AttributeAddUsersGroups' => self::COLLECTOR,
+        'saml:SQLPersistentNameID' => self::COLLECTOR,
         'sqlattribs:SQLAttributes' => self::COLLECTOR,
     ];
 
 
+    /** @var array<string, string> Reason by canonical filter class */
+    private array $reasons;
+
+
     /**
-     * @param array<string, string> $reasons Reason by configured filter class
+     * @param array<string, string> $reasons Reason by filter class, as 'module:Name' or a class name
      */
-    public function __construct(private array $reasons)
+    public function __construct(array $reasons)
     {
+        $canonical = [];
+        foreach ($reasons as $class => $reason) {
+            $canonical[FilterClass::canonical($class)] = $reason;
+        }
+        $this->reasons = $canonical;
     }
 
 
@@ -57,7 +68,7 @@ final readonly class SkipList
 
     public function reasonFor(string $class): ?string
     {
-        return $this->reasons[$class] ?? null;
+        return $this->reasons[FilterClass::canonical($class)] ?? null;
     }
 
 

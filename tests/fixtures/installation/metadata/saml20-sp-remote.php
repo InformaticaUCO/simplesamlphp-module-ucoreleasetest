@@ -101,6 +101,16 @@ $metadata['https://sp-four.example.org/sp'] = [
         85 => ['class' => 'consent:Consent', 'store' => 'consent:Cookie'],
         87 => ['class' => 'core:Log', 'level' => 'info'],
         88 => ['class' => 'core:AttributeAdd', 'marker' => ['added']],
+        89 => ['class' => 'core:AttributeCopy', 'uid' => 'copiedUid'],
+    ],
+];
+
+// Filters referenced with ::class, which the skip list and the names map know as module:Name
+$metadata['https://sp-class-ref.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-class-ref.example.org/sp/acs',
+    'authproc' => [
+        50 => ['class' => \SimpleSAML\Module\core\Auth\Process\AttributeCopy::class, 'uid' => 'copiedUid'],
+        55 => ['class' => \SimpleSAML\Module\core\Auth\Process\AttributeDump::class],
     ],
 ];
 

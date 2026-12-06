@@ -82,6 +82,7 @@ final class ChainEngine
             $reason = $skipList->reasonFor($entry->class);
             if ($reason !== null) {
                 $skipped[] = new SkippedFilter($entry, $reason);
+                $filters[] = [$entry, $reason];
                 continue;
             }
             $entries[] = $entry;
@@ -108,6 +109,10 @@ final class ChainEngine
             $stage = FilterError::PRECONDITION;
             /** @var array<string, mixed> $received */
             $received = $state['Attributes'];
+            if (is_string($filter)) {
+                $trace[] = new TraceEntry($entry, FilterStatus::Skipped, $received, reason: $filter);
+                continue;
+            }
             $status = FilterStatus::PreconditionFalse;
             try {
                 if ($filter->checkPrecondition($state) === true) {
@@ -117,6 +122,7 @@ final class ChainEngine
                 }
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
+                $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
                 break;
             }
             $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
@@ -274,8 +280,6 @@ final class ChainEngine
                     $class,
                 ),
             );
-
-            return [null, NameSource::None];
         }
 
         if ($configured === null) {
@@ -283,7 +287,7 @@ final class ChainEngine
         }
 
         [$expectedClass, $name] = $configured;
-        if ($expectedClass !== null && $expectedClass !== $class) {
+        if ($expectedClass !== null && FilterClass::canonical($expectedClass) !== FilterClass::canonical($class)) {
             $errors[] = new FilterError(
                 new FilterEntry($origin, $priority, $class),
                 FilterError::NAME,

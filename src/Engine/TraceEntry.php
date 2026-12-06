@@ -16,6 +16,7 @@ final readonly class TraceEntry
      * @param array<string, list<mixed>> $added Values the filter added, per attribute
      * @param array<string, list<array{from: mixed, to: mixed}>> $changed Values it replaced, per attribute
      * @param array<string, list<mixed>> $removed Values it removed, per attribute
+     * @param string|null $reason Why the filter was skipped
      */
     public function __construct(
         public FilterEntry $filter,
@@ -24,6 +25,7 @@ final readonly class TraceEntry
         public array $added = [],
         public array $changed = [],
         public array $removed = [],
+        public ?string $reason = null,
     ) {
     }
 
