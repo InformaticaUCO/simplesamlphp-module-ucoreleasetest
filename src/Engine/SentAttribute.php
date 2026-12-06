@@ -21,6 +21,7 @@ final readonly class SentAttribute
      * @param list<mixed> $values The released values
      * @param list<mixed> $previous The entered values, for a changed attribute
      * @param \SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry|null $by The last filter that touched it
+     * @param string|null $example Why the value is only an example, when its last step cannot be reproduced
      */
     public function __construct(
         public string $name,
@@ -28,6 +29,7 @@ final readonly class SentAttribute
         public array $values,
         public array $previous = [],
         public ?FilterEntry $by = null,
+        public ?string $example = null,
     ) {
     }
 }

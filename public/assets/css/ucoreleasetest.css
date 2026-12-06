@@ -473,6 +473,13 @@
     font-size: 0.82rem;
 }
 
+.urt-example {
+    color: var(--urt-muted);
+    font-size: 0.75rem;
+    font-style: italic;
+    white-space: nowrap;
+}
+
 .urt-note--err {
     color: var(--urt-err);
 }

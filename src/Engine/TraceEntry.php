@@ -17,6 +17,7 @@ final readonly class TraceEntry
      * @param array<string, list<array{from: mixed, to: mixed}>> $changed Values it replaced, per attribute
      * @param array<string, list<mixed>> $removed Values it removed, per attribute
      * @param string|null $reason Why the filter was skipped
+     * @param string|null $unreproducible Why a real login would not give the same output, when it would not
      */
     public function __construct(
         public FilterEntry $filter,
@@ -27,6 +28,7 @@ final readonly class TraceEntry
         public array $removed = [],
         public ?string $reason = null,
         public ?LimitSource $limit = null,
+        public ?string $unreproducible = null,
     ) {
     }
 

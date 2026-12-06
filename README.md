@@ -54,6 +54,11 @@ Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` a
 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
 ```
 
+A step whose output a real login does not repeat (a random value per login) runs, and is marked in the trace with its
+reason; the attributes it produced show as *Example* in the Sent tab. `saml:TransientNameID` is marked by default;
+`nonreproducible.add` in `module_ucoreleasetest.php` adds classes, as `'class' => 'reason'`. The PHPUnit differential
+test skips the comparison of those values and still compares the rest of the release.
+
 ## Rules view
 
 An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the

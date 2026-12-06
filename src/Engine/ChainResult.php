@@ -88,6 +88,18 @@ final readonly class ChainResult
     }
 
 
+    private function lastTouch(string $attribute): ?TraceEntry
+    {
+        foreach (array_reverse($this->trace) as $entry) {
+            if ($entry->touched($attribute)) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+
     /**
      * The released attributes against the entered ones, and what each filter took out, read from the trace.
      *
@@ -106,12 +118,14 @@ final readonly class ChainResult
                 default => SentAttribute::CHANGED,
             };
             $touching = $this->touching($name);
+            $last = $status === SentAttribute::UNCHANGED ? null : $this->lastTouch($name);
             $attributes[] = new SentAttribute(
                 $name,
                 $status,
                 $values,
                 $status === SentAttribute::CHANGED ? $previous : [],
                 $status === SentAttribute::UNCHANGED || $touching === [] ? null : end($touching),
+                $last?->unreproducible,
             );
         }
 

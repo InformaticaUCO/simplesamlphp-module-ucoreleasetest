@@ -550,6 +550,7 @@ final class SimulatorController
                     FilterStatus::Denied => 'denied',
                 },
                 'reason' => $entry->reason,
+                'unreproducible' => $entry->unreproducible,
                 'limit' => $entry->limit,
                 'failure' => $failure,
                 'added' => $this->displayAttributes($entry->added),
@@ -648,7 +649,7 @@ final class SimulatorController
     /**
      * @return array{
      *     rows: list<array{name: string, status: string, values: list<string>, previous: list<string>,
-     *         by: array{label: string, step: string}|null}>,
+     *         by: array{label: string, step: string}|null, example: string|null}>,
      *     removed: list<array{by: array{label: string, step: string}, rows: array<string, list<string>>}>,
      *     added: int,
      *     changed: int,
@@ -665,6 +666,7 @@ final class SimulatorController
                     'values' => array_map($this->display(...), $attribute->values),
                     'previous' => array_map($this->display(...), $attribute->previous),
                     'by' => $attribute->by === null ? null : $this->filterRef($attribute->by),
+                    'example' => $attribute->example,
                 ],
                 $diff->attributes,
             ),

@@ -32,4 +32,9 @@ $config = [
     //
     // 'skip.add' adds to the list in force (the defaults, or 'skip' when set).
     // 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
+
+    // Filters that run but whose output a real login does not repeat (a random value per login). The trace
+    // marks the step with the reason and the Sent diff shows its values as examples. Defaults:
+    // 'saml:TransientNameID'. An entry is 'class' => 'reason'.
+    // 'nonreproducible.add' => ['mymodule:RandomToken' => 'A random value per login'],
 ];

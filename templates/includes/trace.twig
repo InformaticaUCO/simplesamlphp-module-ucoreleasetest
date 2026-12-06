@@ -28,7 +28,7 @@
 {%- endif %}
 <ol class="urt-trace{% if quietCount == 0 %} urt-trace--all{% endif %}">
 {%- for step in result.trace %}
-<li class="urt-step urt-o-{{ step.originKind }}{% if step.status == 'failed' or step.status == 'denied' %} urt-step--err{% endif %}" id="{{ step.step }}" data-urt-step-id="{{ step.step }}"{% if step.quiet %} data-urt-quiet="1"{% endif %}{% if step.status == 'skipped' %} data-urt-skipped="1"{% endif %}><span class="urt-prio">{{ step.priority }}</span><div class="urt-step-main">
+<li class="urt-step urt-o-{{ step.originKind }}{% if step.status == 'failed' or step.status == 'denied' %} urt-step--err{% endif %}" id="{{ step.step }}" data-urt-step-id="{{ step.step }}"{% if step.quiet %} data-urt-quiet="1"{% endif %}{% if step.status == 'skipped' %} data-urt-skipped="1"{% endif %}{% if step.unreproducible is not null %} data-urt-unreproducible="1"{% endif %}><span class="urt-prio">{{ step.priority }}</span><div class="urt-step-main">
 <div class="urt-step-head"><span class="urt-step-name">{{ step.label }}</span> <span class="urt-meta"><span class="urt-origin"{% if step.originKind in ['idp', 'sp'] %} title="{{ step.origin }}"{% endif %}>{{ originLabels[step.originKind] }}</span>{% if not step.label starts with step.class %}<span class="urt-cls">{{ step.class }}</span>{% endif %}</span>
 {%- if step.status == 'skipped' %} <span class="urt-badge urt-badge--off" title="{{ step.reason }}">{{ 'Skipped when simulating'|trans }}</span>
 {%- elseif step.status == 'precondition' %} <span class="urt-badge urt-badge--off">{{ 'Precondition false'|trans }}</span>
@@ -36,7 +36,8 @@
 {%- elseif step.status == 'denied' %} <span class="urt-badge urt-badge--err">{{ 'Denied'|trans }}</span>
 {%- elseif step.allowed %} <span class="urt-badge urt-badge--ok">{{ 'Allowed'|trans }}</span>
 {%- elseif step.quiet %} <span class="urt-badge urt-badge--off">{{ 'No changes'|trans }}</span>
-{%- endif %}</div>
+{%- endif %}
+{%- if step.unreproducible is not null %} <span class="urt-badge urt-badge--warn" title="{{ step.unreproducible }}">{{ 'Not reproducible'|trans }}</span>{% endif %}</div>
 {{ macros.limit(step.limit) }}
 {%- if step.status == 'failed' %}
 <p class="urt-note urt-note--err"><code>{{ step.failure.message ?? '' }}</code></p>
