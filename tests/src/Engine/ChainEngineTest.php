@@ -478,6 +478,21 @@ final class ChainEngineTest extends TestCase
     }
 
 
+    public function testASkipAddReasonOverridesTheDefaultReasonWrittenWithTheOtherSpelling(): void
+    {
+        $result = $this->simulate(self::SP_FOUR, [
+            'skip.add' => ['\\SimpleSAML\\Module\\core\\Auth\\Process\\Log' => 'Custom reason for Log'],
+        ]);
+
+        $log = array_values(array_filter(
+            $result->skipped,
+            static fn (SkippedFilter $s): bool => $s->filter->class === 'core:Log',
+        ));
+        $this->assertCount(1, $log);
+        $this->assertSame('Custom reason for Log', $log[0]->reason);
+    }
+
+
     public function testSkippedFiltersAreInTheTraceAtTheirPositionWithTheReason(): void
     {
         $result = $this->simulate(self::SP_FOUR);

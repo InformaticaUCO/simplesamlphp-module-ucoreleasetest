@@ -41,13 +41,14 @@ final readonly class SkipList
 
 
     /**
-     * @param array<string, string> $reasons Reason by filter class, as 'module:Name' or a class name
+     * @param array<string, string> $reasons Reason by filter class, as 'module:Name' or a class name; when two
+     *                                       spellings name the same class, the first one wins
      */
     public function __construct(array $reasons)
     {
         $canonical = [];
         foreach ($reasons as $class => $reason) {
-            $canonical[FilterClass::canonical($class)] = $reason;
+            $canonical[FilterClass::canonical($class)] ??= $reason;
         }
         $this->reasons = $canonical;
     }
