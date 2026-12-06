@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace SimpleSAML\Test\Module\ucoreleasetest\Fixtures;
 
 use LogicException;
+use ReflectionMethod;
 use SimpleSAML\Auth\State;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\Exception as SspException;
 use SimpleSAML\IdP;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\saml\IdP\SAML2;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Session;
 use Throwable;
@@ -45,6 +47,8 @@ final class RealLogin
         public readonly string $outcome,
         public readonly array $attributes = [],
         public readonly string $error = '',
+        public readonly ?string $nameIdFormat = null,
+        public readonly ?string $nameIdValue = null,
     ) {
     }
 
@@ -146,7 +150,13 @@ final class RealLogin
         /** @var array<string, mixed> $attributes */
         $attributes = $state['Attributes'];
 
-        throw new LoginEnded(new self(self::RELEASED, $attributes));
+        // SimpleSAMLphp's own NameID selection, a private method of the SAML 2 IdP, on the state the chain left
+        $spMetadata = Configuration::loadFromArray($state['SPMetadata']);
+        $selection = new ReflectionMethod(SAML2::class, 'generateNameId');
+        /** @var \SAML2\XML\saml\NameID $nameId */
+        $nameId = $selection->invoke(null, IdP::getByState($state)->getConfig(), $spMetadata, $state);
+
+        throw new LoginEnded(new self(self::RELEASED, $attributes, '', $nameId->getFormat(), $nameId->getValue()));
     }
 
 

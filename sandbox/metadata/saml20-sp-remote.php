@@ -53,3 +53,16 @@ $metadata['https://intranet.example.org/sp'] = [
         ],
     ],
 ];
+
+$metadata['https://portal.example.org/sp'] = [
+    'name' => ['en' => 'Student portal', 'es' => 'Portal del estudiante'],
+    'AssertionConsumerService' => $acs('portal.example.org'),
+    'attributes' => ['uid', 'mail'],
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+    'authproc' => [
+        56 => [
+            'class' => 'saml:PersistentNameID',
+            'identifyingAttribute' => 'uid',
+        ],
+    ],
+];

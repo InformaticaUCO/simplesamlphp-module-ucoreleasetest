@@ -5,6 +5,8 @@
  * php released.php html: stdin is the simulator page; prints its released attributes as sorted "name=value" lines
  * php released.php saml: stdin is a base64 SAMLResponse; prints its attribute statement the same way
  * php released.php denied: stdin is the simulator page; prints "denied" when the simulation denies access
+ * php released.php nameid-html: stdin is the simulator page; prints its NameID as "format<TAB>value" (* if random)
+ * php released.php nameid-saml: stdin is a base64 SAMLResponse; prints its NameID the same way
  * php released.php sps: the entity IDs of the demo SPs (sandbox/metadata)
  * php released.php users: the names of the demo users (sandbox/release-cases)
  * php released.php fields <user>: the simulator form fields of a demo user, as NUL-separated curl arguments
@@ -56,6 +58,32 @@ if ($mode === 'request') {
 $input = (string) stream_get_contents(STDIN);
 $lines = [];
 $document = new DOMDocument();
+
+if ($mode === 'nameid-html') {
+    @$document->loadHTML($input);
+    foreach ($document->getElementsByTagName('div') as $div) {
+        if (!$div->hasAttribute('data-urt-nameid')) {
+            continue;
+        }
+        $example = false;
+        foreach ($div->getElementsByTagName('span') as $span) {
+            $example = $example || in_array('urt-example', explode(' ', $span->getAttribute('class')), true);
+        }
+        $value = $div->getElementsByTagName('code')->item(0)?->textContent ?? '';
+        echo $div->getAttribute('data-urt-nameid'), "\t", $example ? '*' : $value, "\n";
+        break;
+    }
+    exit(0);
+}
+
+if ($mode === 'nameid-saml') {
+    $document->loadXML((string) base64_decode(trim($input), true));
+    foreach ($document->getElementsByTagNameNS('urn:oasis:names:tc:SAML:2.0:assertion', 'NameID') as $nameId) {
+        echo $nameId->getAttribute('Format'), "\t", $nameId->textContent, "\n";
+        break;
+    }
+    exit(0);
+}
 
 if ($mode === 'denied') {
     echo str_contains($input, 'data-urt-result="denied"') ? "denied\n" : '';

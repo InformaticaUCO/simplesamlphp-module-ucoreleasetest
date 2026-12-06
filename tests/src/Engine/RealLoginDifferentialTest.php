@@ -13,6 +13,7 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RealLogin;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\SilentLoggingHandler;
@@ -138,6 +139,8 @@ final class RealLoginDifferentialTest extends TestCase
             return;
         }
 
+        $this->assertSameNameId($spEntityId, $user, $real, $simulated);
+
         $expected = $real->attributes;
         $actual = $simulated->attributes;
         ksort($expected);
@@ -171,6 +174,32 @@ final class RealLoginDifferentialTest extends TestCase
             $differences,
             sprintf("For %s as %s:\n%s", $spEntityId, $user, implode("\n", $differences)),
         );
+    }
+
+
+    private function assertSameNameId(string $spEntityId, string $user, RealLogin $real, ChainResult $simulated): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+        );
+        [$idpMetadata, $spMetadata] = $engine->metadataFor($spEntityId);
+        $nameId = NameId::decide($idpMetadata, $spMetadata, $simulated);
+
+        $this->assertNotNull($nameId, "For $spEntityId as $user, the simulation sends no NameID");
+        $this->assertSame(
+            $real->nameIdFormat,
+            $nameId->format,
+            "For $spEntityId as $user, the NameID format differs (real login, simulation)",
+        );
+        if ($nameId->reproducible) {
+            $this->assertSame(
+                $real->nameIdValue,
+                $nameId->value,
+                "For $spEntityId as $user, the NameID value differs (real login, simulation)",
+            );
+        }
     }
 
 
