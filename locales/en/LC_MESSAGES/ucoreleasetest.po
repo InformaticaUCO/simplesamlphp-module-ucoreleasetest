@@ -70,8 +70,14 @@ msgstr "Copy the values of %source% to %destinations%, replacing any it has."
 msgid "Copy the values of %source% to %destinations%, replacing any they have."
 msgstr "Copy the values of %source% to %destinations%, replacing any they have."
 
+msgid "Duplicate name"
+msgstr "Duplicate name"
+
 msgid "every value of %attribute% matches one of %values%"
 msgstr "every value of %attribute% matches one of %values%"
+
+msgid "Failed to load"
+msgstr "Failed to load"
 
 msgid "Filter"
 msgstr "Filter"
@@ -97,14 +103,26 @@ msgstr "In each value of %subject%, replace the part that matches %pattern% with
 msgid "Map the values of %source% to %target%:"
 msgstr "Map the values of %source% to %target%:"
 
+msgid "Name errors"
+msgstr "Name errors"
+
+msgid "No filter matches the search."
+msgstr "No filter matches the search."
+
 msgid "None: configuration and IdP filters only"
 msgstr "None: configuration and IdP filters only"
+
+msgid "Not simulated"
+msgstr "Not simulated"
 
 msgid "Only when %target% has no values yet."
 msgstr "Only when %target% has no values yet."
 
 msgid "Origin"
 msgstr "Origin"
+
+msgid "Precondition:"
+msgstr "Precondition:"
 
 msgid "Priority"
 msgstr "Priority"
@@ -126,6 +144,12 @@ msgstr "Replace each value of %subject% that matches %pattern% with %replacement
 
 msgid "Replace each value of %subject% that matches %pattern% with the matched text."
 msgstr "Replace each value of %subject% that matches %pattern% with the matched text."
+
+msgid "Search filters"
+msgstr "Search filters"
+
+msgid "Search service providers"
+msgstr "Search service providers"
 
 msgid "Service provider"
 msgstr "Service provider"
@@ -156,3 +180,6 @@ msgstr "The values replace those %target% already has."
 
 msgid "Then:"
 msgstr "Then:"
+
+msgid "Unnamed filter"
+msgstr "Unnamed filter"
