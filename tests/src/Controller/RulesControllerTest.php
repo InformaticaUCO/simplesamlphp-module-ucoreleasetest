@@ -91,6 +91,65 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testCoreFiltersAreDescribedInPlainLanguage(): void
+    {
+        $html = $this->page();
+
+        $this->assertStringContainsString(
+            'Add &quot;member&quot; to eduPersonAffiliation, keeping its existing values.',
+            $html,
+        );
+        $this->assertStringContainsString('Raw configuration', $html);
+    }
+
+
+    public function testRawConfigurationStaysAvailableForRenderedFilters(): void
+    {
+        $html = $this->page();
+
+        $this->assertMatchesRegularExpression(
+            '#Add &quot;member&quot; to eduPersonAffiliation.*?<details>.*?'
+            . 'eduPersonAffiliation:\n  - &quot;member&quot;#s',
+            $html,
+        );
+    }
+
+
+    public function testOtherFiltersShowOnlyTheirRawConfiguration(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET]);
+
+        $this->assertSame(1, preg_match('#ldap:AttributeAddFromLDAP.*?</tr>#s', $html, $row));
+        $this->assertStringContainsString('ldap.hostname: &quot;ldap.example.org&quot;', $row[0]);
+        $this->assertStringNotContainsString('<details>', $row[0]);
+    }
+
+
+    public function testPlainLanguageIsTranslated(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->page();
+
+        $this->assertStringContainsString(
+            'Añade &quot;member&quot; a eduPersonAffiliation, conservando sus valores actuales.',
+            $html,
+        );
+        $this->assertStringContainsString('Configuración sin procesar', $html);
+    }
+
+
+    public function testValuesInPlainLanguageAreEscaped(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET]);
+
+        $this->assertStringContainsString(
+            'Add &quot;&lt;b&gt;not markup&lt;/b&gt;&quot; to note, keeping its existing values.',
+            $html,
+        );
+    }
+
+
     public function testPickerWorksWithoutJavaScript(): void
     {
         $html = $this->page();

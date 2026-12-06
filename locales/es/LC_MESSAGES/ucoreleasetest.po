@@ -7,6 +7,51 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
+msgid "%attribute% has a value matching any of %values%"
+msgstr "%attribute% tiene un valor que coincide con alguno de %values%"
+
+msgid "%attribute% has all of the values %values%"
+msgstr "%attribute% tiene todos los valores %values%"
+
+msgid "%attribute% is one of %values%"
+msgstr "%attribute% es uno de %values%"
+
+msgid "%source% is kept."
+msgstr "Se conserva %source%."
+
+msgid "%source% is removed."
+msgstr "Se elimina %source%."
+
+msgid "%value% if %source% has a value matching any of %matches%"
+msgstr "%value% si %source% tiene un valor que coincide con alguno de %matches%"
+
+msgid "%value% if %source% has any of the values %matches%"
+msgstr "%value% si %source% tiene alguno de los valores %matches%"
+
+msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
+msgstr "Añade %values% a %attribute%, conservando sus valores actuales sin repetir ninguno."
+
+msgid "Add %values% to %attribute%, keeping its existing values."
+msgstr "Añade %values% a %attribute%, conservando sus valores actuales."
+
+msgid "All of the attributes %attributes% exist"
+msgstr "Existen todos los atributos %attributes%"
+
+msgid "All of:"
+msgstr "Todas estas:"
+
+msgid "Always:"
+msgstr "Siempre:"
+
+msgid "An attribute whose name matches any of %attributes% exists"
+msgstr "Existe un atributo cuyo nombre coincide con alguno de %attributes%"
+
+msgid "Any of the attributes %attributes% exists"
+msgstr "Existe alguno de los atributos %attributes%"
+
+msgid "At least one of:"
+msgstr "Al menos una de estas:"
+
 msgid "Authproc rules"
 msgstr "Reglas de authproc"
 
@@ -16,8 +61,20 @@ msgstr "Configuración"
 msgid "Configuration (config.php)"
 msgstr "Configuración (config.php)"
 
+msgid "Copy %source% to %destinations%, keeping %source% too."
+msgstr "Copia %source% a %destinations%, conservando también %source%."
+
+msgid "Copy the values of %source% to %destinations%, replacing any it has."
+msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya tenga."
+
+msgid "Copy the values of %source% to %destinations%, replacing any they have."
+msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya tengan."
+
 msgid "Duplicate name"
 msgstr "Nombre duplicado"
+
+msgid "every value of %attribute% matches one of %values%"
+msgstr "todos los valores de %attribute% coinciden con alguno de %values%"
 
 msgid "Failed to load"
 msgstr "Error al cargar"
@@ -25,17 +82,41 @@ msgstr "Error al cargar"
 msgid "Filter"
 msgstr "Filtro"
 
+msgid "For each of %attributes%, an attribute whose name matches it exists"
+msgstr "Para cada uno de %attributes%, existe un atributo cuyo nombre coincide"
+
+msgid "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+msgstr "Para cada valor de %source%, añade \"valor@ámbito\" a %target%, tomando el ámbito de cada valor de %scope% (la parte posterior a la @, si la tiene)."
+
 msgid "Hosted IdP"
 msgstr "IdP alojado"
 
+msgid "If all of these hold:"
+msgstr "Si se cumplen todas estas condiciones:"
+
+msgid "If any of these holds:"
+msgstr "Si se cumple alguna de estas condiciones:"
+
+msgid "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
+msgstr "En cada valor de %subject%, sustituye la parte que coincide con %pattern% por %replacement%."
+
+msgid "Map the values of %source% to %target%:"
+msgstr "Asigna valores a %target% según los de %source%:"
+
 msgid "Name errors"
 msgstr "Errores de nombre"
+
+msgid "No filter matches the search."
+msgstr "Ningún filtro coincide con la búsqueda."
 
 msgid "None: configuration and IdP filters only"
 msgstr "Ninguno: solo los filtros de la configuración y del IdP"
 
 msgid "Not simulated"
 msgstr "No simulado"
+
+msgid "Only when %target% has no values yet."
+msgstr "Solo si %target% aún no tiene valores."
 
 msgid "Origin"
 msgstr "Origen"
@@ -46,8 +127,35 @@ msgstr "Precondición:"
 msgid "Priority"
 msgstr "Prioridad"
 
+msgid "Raw configuration"
+msgstr "Configuración sin procesar"
+
+msgid "Remove the values of %subject% that match %pattern%."
+msgstr "Elimina los valores de %subject% que coinciden con %pattern%."
+
+msgid "Rename %source% to %destinations%."
+msgstr "Renombra %source% a %destinations%."
+
+msgid "Rename attributes as the map file %file% says."
+msgstr "Renombra los atributos según el fichero de mapeo %file%."
+
+msgid "Replace each value of %subject% that matches %pattern% with %replacement%."
+msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por %replacement%."
+
+msgid "Replace each value of %subject% that matches %pattern% with the matched text."
+msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por el texto coincidente."
+
+msgid "Search filters"
+msgstr "Buscar filtros"
+
+msgid "Search service providers"
+msgstr "Buscar proveedores de servicio"
+
 msgid "Service provider"
 msgstr "Proveedor de servicio"
+
+msgid "Set %attribute% to %values%, replacing its existing values."
+msgstr "Establece %attribute% a %values%, sustituyendo sus valores actuales."
 
 msgid "Show chain"
 msgstr "Mostrar la cadena"
@@ -58,14 +166,20 @@ msgstr "SP"
 msgid "The chain has no filters."
 msgstr "La cadena no tiene filtros."
 
+msgid "The result goes to %target%, replacing its values."
+msgstr "El resultado va a %target%, sustituyendo sus valores."
+
+msgid "The result is merged into %target%."
+msgstr "El resultado se combina con los valores de %target%."
+
+msgid "The values are added to those %target% already has."
+msgstr "Los valores se añaden a los que %target% ya tenga."
+
+msgid "The values replace those %target% already has."
+msgstr "Los valores sustituyen a los que %target% ya tenga."
+
+msgid "Then:"
+msgstr "Entonces:"
+
 msgid "Unnamed filter"
 msgstr "Filtro sin nombre"
-
-msgid "No filter matches the search."
-msgstr "Ningún filtro coincide con la búsqueda."
-
-msgid "Search filters"
-msgstr "Buscar filtros"
-
-msgid "Search service providers"
-msgstr "Buscar proveedores de servicio"

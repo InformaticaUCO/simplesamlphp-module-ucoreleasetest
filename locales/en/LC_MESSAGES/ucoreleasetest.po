@@ -7,6 +7,51 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
+msgid "%attribute% has a value matching any of %values%"
+msgstr "%attribute% has a value matching any of %values%"
+
+msgid "%attribute% has all of the values %values%"
+msgstr "%attribute% has all of the values %values%"
+
+msgid "%attribute% is one of %values%"
+msgstr "%attribute% is one of %values%"
+
+msgid "%source% is kept."
+msgstr "%source% is kept."
+
+msgid "%source% is removed."
+msgstr "%source% is removed."
+
+msgid "%value% if %source% has a value matching any of %matches%"
+msgstr "%value% if %source% has a value matching any of %matches%"
+
+msgid "%value% if %source% has any of the values %matches%"
+msgstr "%value% if %source% has any of the values %matches%"
+
+msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
+msgstr "Add %values% to %attribute%, keeping its existing values without repeating any."
+
+msgid "Add %values% to %attribute%, keeping its existing values."
+msgstr "Add %values% to %attribute%, keeping its existing values."
+
+msgid "All of the attributes %attributes% exist"
+msgstr "All of the attributes %attributes% exist"
+
+msgid "All of:"
+msgstr "All of:"
+
+msgid "Always:"
+msgstr "Always:"
+
+msgid "An attribute whose name matches any of %attributes% exists"
+msgstr "An attribute whose name matches any of %attributes% exists"
+
+msgid "Any of the attributes %attributes% exists"
+msgstr "Any of the attributes %attributes% exists"
+
+msgid "At least one of:"
+msgstr "At least one of:"
+
 msgid "Authproc rules"
 msgstr "Authproc rules"
 
@@ -16,8 +61,20 @@ msgstr "Configuration"
 msgid "Configuration (config.php)"
 msgstr "Configuration (config.php)"
 
+msgid "Copy %source% to %destinations%, keeping %source% too."
+msgstr "Copy %source% to %destinations%, keeping %source% too."
+
+msgid "Copy the values of %source% to %destinations%, replacing any it has."
+msgstr "Copy the values of %source% to %destinations%, replacing any it has."
+
+msgid "Copy the values of %source% to %destinations%, replacing any they have."
+msgstr "Copy the values of %source% to %destinations%, replacing any they have."
+
 msgid "Duplicate name"
 msgstr "Duplicate name"
+
+msgid "every value of %attribute% matches one of %values%"
+msgstr "every value of %attribute% matches one of %values%"
 
 msgid "Failed to load"
 msgstr "Failed to load"
@@ -25,17 +82,41 @@ msgstr "Failed to load"
 msgid "Filter"
 msgstr "Filter"
 
+msgid "For each of %attributes%, an attribute whose name matches it exists"
+msgstr "For each of %attributes%, an attribute whose name matches it exists"
+
+msgid "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+msgstr "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+
 msgid "Hosted IdP"
 msgstr "Hosted IdP"
 
+msgid "If all of these hold:"
+msgstr "If all of these hold:"
+
+msgid "If any of these holds:"
+msgstr "If any of these holds:"
+
+msgid "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
+msgstr "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
+
+msgid "Map the values of %source% to %target%:"
+msgstr "Map the values of %source% to %target%:"
+
 msgid "Name errors"
 msgstr "Name errors"
+
+msgid "No filter matches the search."
+msgstr "No filter matches the search."
 
 msgid "None: configuration and IdP filters only"
 msgstr "None: configuration and IdP filters only"
 
 msgid "Not simulated"
 msgstr "Not simulated"
+
+msgid "Only when %target% has no values yet."
+msgstr "Only when %target% has no values yet."
 
 msgid "Origin"
 msgstr "Origin"
@@ -46,8 +127,35 @@ msgstr "Precondition:"
 msgid "Priority"
 msgstr "Priority"
 
+msgid "Raw configuration"
+msgstr "Raw configuration"
+
+msgid "Remove the values of %subject% that match %pattern%."
+msgstr "Remove the values of %subject% that match %pattern%."
+
+msgid "Rename %source% to %destinations%."
+msgstr "Rename %source% to %destinations%."
+
+msgid "Rename attributes as the map file %file% says."
+msgstr "Rename attributes as the map file %file% says."
+
+msgid "Replace each value of %subject% that matches %pattern% with %replacement%."
+msgstr "Replace each value of %subject% that matches %pattern% with %replacement%."
+
+msgid "Replace each value of %subject% that matches %pattern% with the matched text."
+msgstr "Replace each value of %subject% that matches %pattern% with the matched text."
+
+msgid "Search filters"
+msgstr "Search filters"
+
+msgid "Search service providers"
+msgstr "Search service providers"
+
 msgid "Service provider"
 msgstr "Service provider"
+
+msgid "Set %attribute% to %values%, replacing its existing values."
+msgstr "Set %attribute% to %values%, replacing its existing values."
 
 msgid "Show chain"
 msgstr "Show chain"
@@ -58,14 +166,20 @@ msgstr "SP"
 msgid "The chain has no filters."
 msgstr "The chain has no filters."
 
+msgid "The result goes to %target%, replacing its values."
+msgstr "The result goes to %target%, replacing its values."
+
+msgid "The result is merged into %target%."
+msgstr "The result is merged into %target%."
+
+msgid "The values are added to those %target% already has."
+msgstr "The values are added to those %target% already has."
+
+msgid "The values replace those %target% already has."
+msgstr "The values replace those %target% already has."
+
+msgid "Then:"
+msgstr "Then:"
+
 msgid "Unnamed filter"
 msgstr "Unnamed filter"
-
-msgid "No filter matches the search."
-msgstr "No filter matches the search."
-
-msgid "Search filters"
-msgstr "Search filters"
-
-msgid "Search service providers"
-msgstr "Search service providers"
