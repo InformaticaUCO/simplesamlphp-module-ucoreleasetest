@@ -13,7 +13,7 @@ form=$(fetch -L -o /dev/null -w '%{url_effective}' "$base/module.php/ucoreleaset
 page=$(fetch -L "$form" --data-urlencode username=admin --data-urlencode password=admin)
 
 grep -q '<select name="sp"' <<< "$page" || fail "no rules view after the admin login"
-for expected in 'Sandbox marker' 'Sandbox marker altered' 'core:AttributeAlter' 'sandboxMarker'; do
+for expected in 'core:AttributeAdd (41)' 'core:AttributeAlter (42)' 'sandboxMarker'; do
     grep -q "$expected" <<< "$page" || fail "the rules view does not list '$expected'"
 done
 
@@ -30,7 +30,7 @@ simulated=$(fetch "$simulator" --data-urlencode "csrf=$csrf" --data-urlencode "s
     --data-urlencode 'attributes[1][name]=mail' --data-urlencode 'attributes[1][values]=student@example.org' \
     --data-urlencode 'attributes[2][name]=eduPersonAffiliation' \
     --data-urlencode "attributes[2][values]=$(printf 'member\nstudent')")
-grep -q 'Produced by Sandbox marker altered' <<< "$simulated" || fail "the simulation does not name the filter"
+grep -q 'Produced by core:AttributeAlter (42)' <<< "$simulated" || fail "the simulation does not name the filter"
 
 login_jar=$(mktemp)
 trap 'rm -f "$jar" "$login_jar"' EXIT
@@ -53,7 +53,7 @@ $expected"
 # Without the admin session the page goes to the login form
 rm -f "$jar"
 anonymous=$(fetch -L "$base/module.php/ucoreleasetest/rules")
-if grep -q 'Sandbox marker' <<< "$anonymous" || ! grep -q 'name="password"' <<< "$anonymous"; then
+if grep -q 'sandboxMarker' <<< "$anonymous" || ! grep -q 'name="password"' <<< "$anonymous"; then
     fail "the rules view is reachable without the admin login"
 fi
 
