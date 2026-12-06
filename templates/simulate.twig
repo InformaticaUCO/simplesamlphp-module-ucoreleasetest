@@ -1,0 +1,177 @@
+{% set pagetitle = 'Release simulator'|trans %}
+{% set frontpage_section = 'ucoreleasetest' %}
+{% extends "base.twig" %}
+
+{% macro attributeList(attributes) %}
+    <ul>
+        {%- for name, values in attributes %}
+        <li><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+        {%- endfor %}
+    </ul>
+{% endmacro %}
+
+{% block content %}
+    {%- include "@admin/includes/menu.twig" %}
+
+    <h2>{{ pagetitle }}</h2>
+
+    <div class="message-box warning">
+        {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
+    </div>
+
+    <form method="post" class="pure-form pure-form-stacked">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
+        <select name="sp" id="ucoreleasetest-sp">
+            <option value=""{% if sp is null %} selected{% endif %}>{{ 'Pick a service provider'|trans }}</option>
+            {%- include "@ucoreleasetest/includes/sp-options.twig" %}
+        </select>
+
+        <table class="pure-table">
+            <thead>
+                <tr>
+                    <th>{{ 'Attribute'|trans }}</th>
+                    <th>{{ 'Values, one per line'|trans }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {%- for row in rows %}
+                <tr>
+                    <td><input type="text" name="attributes[{{ loop.index0 }}][name]" value="{{ row.name }}" aria-label="{{ 'Attribute'|trans }}"></td>
+                    <td><textarea name="attributes[{{ loop.index0 }}][values]" rows="2" aria-label="{{ 'Values, one per line'|trans }}">{{ row.values }}</textarea></td>
+                </tr>
+                {%- endfor %}
+            </tbody>
+        </table>
+        <p>{{ 'Submit to get more empty rows.'|trans }}</p>
+        <button type="submit" class="pure-button pure-button-primary">{{ 'Simulate'|trans }}</button>
+    </form>
+
+    {% if missingSp %}
+    <div class="message-box error">{{ 'Pick a service provider.'|trans }}</div>
+    {% endif %}
+
+    {% if result is not null %}
+        {% if result.nameErrors is not empty %}
+        <div class="message-box warning">
+            <strong>{{ 'Name errors'|trans }}</strong>
+            <ul>
+                {%- for error in result.nameErrors %}
+                <li>{{ error.message }}</li>
+                {%- endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if not result.chainRan %}
+        <div class="message-box error">
+            <strong>{{ 'The chain could not be built: these filters failed to load.'|trans }}</strong>
+            <ul>
+                {%- for error in result.loadErrors %}
+                <li><strong>{{ error.label }}</strong>: {{ error.message }}</li>
+                {%- endfor %}
+            </ul>
+        </div>
+        {% else %}
+            {% if result.failed %}
+            <div class="message-box error">
+                {{ 'The chain stopped at a failing filter: the login would fail and the SP would receive nothing.'|trans }}
+            </div>
+            {% else %}
+            <h3>{{ 'Released attributes'|trans }}</h3>
+            {% if result.released is empty %}
+            <p>{{ 'The SP receives no attributes.'|trans }}</p>
+            {% else %}
+            <table class="pure-table pure-table-bordered">
+                <thead>
+                    <tr>
+                        <th>{{ 'Attribute'|trans }}</th>
+                        <th>{{ 'Values'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {%- for attribute in result.released %}
+                    <tr data-attribute="{{ attribute.name }}">
+                        <td><code>{{ attribute.name }}</code></td>
+                        <td>
+                            <ul>
+                                {%- for value in attribute.values %}
+                                <li data-value="{{ value.value }}"><code>{{ value.value }}</code> &ndash;
+                                    {% if value.producer is null -%}
+                                    <em>{{ 'From the entered attributes'|trans }}</em>
+                                    {%- else -%}
+                                    {{ 'Produced by %filter%'|trans({'%filter%': value.producer}) }}
+                                    {%- endif %}</li>
+                                {%- endfor %}
+                            </ul>
+                        </td>
+                    </tr>
+                    {%- endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+            {% endif %}
+
+            <h3>{{ 'Trace'|trans }}</h3>
+            <table class="pure-table pure-table-bordered">
+                <thead>
+                    <tr>
+                        <th>{{ 'Priority'|trans }}</th>
+                        <th>{{ 'Filter'|trans }}</th>
+                        <th>{{ 'Origin'|trans }}</th>
+                        <th>{{ 'Result'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {%- for filter in result.trace %}
+                    <tr>
+                        <td>{{ filter.priority }}</td>
+                        <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
+                        <td>
+                            {%- if filter.originKind == 'config' -%}
+                                {{ 'Configuration (config.php)'|trans }}
+                            {%- elseif filter.originKind == 'idp' -%}
+                                {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
+                            {%- else -%}
+                                {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
+                            {%- endif -%}
+                        </td>
+                        <td>
+                            {%- if filter.status == 'precondition' %}
+                            <p><strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}</p>
+                            {%- elseif filter.status == 'skipped' %}
+                            <p><strong>{{ 'Skipped'|trans }}</strong>: {{ filter.reason }}</p>
+                            {%- elseif filter.status == 'failed' %}
+                            <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
+                            <p>{{ 'Attributes received'|trans }}</p>
+                            {{ _self.attributeList(filter.failure.received ?? []) }}
+                            {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
+                            <p>{{ 'No changes'|trans }}</p>
+                            {%- else %}
+                                {%- if filter.added is not empty %}
+                                <p><strong>{{ 'Added'|trans }}</strong></p>
+                                {{ _self.attributeList(filter.added) }}
+                                {%- endif %}
+                                {%- if filter.changed is not empty %}
+                                <p><strong>{{ 'Changed'|trans }}</strong></p>
+                                <ul>
+                                    {%- for name, changes in filter.changed %}
+                                    {%- for change in changes %}
+                                    <li><code>{{ name }}</code>: <code>{{ change.from }}</code> &rarr; <code>{{ change.to }}</code></li>
+                                    {%- endfor %}
+                                    {%- endfor %}
+                                </ul>
+                                {%- endif %}
+                                {%- if filter.removed is not empty %}
+                                <p><strong>{{ 'Removed'|trans }}</strong></p>
+                                {{ _self.attributeList(filter.removed) }}
+                                {%- endif %}
+                            {%- endif %}
+                        </td>
+                    </tr>
+                    {%- endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    {% endif %}
+{% endblock %}
