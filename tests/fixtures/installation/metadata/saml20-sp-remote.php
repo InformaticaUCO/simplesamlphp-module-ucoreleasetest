@@ -230,6 +230,17 @@ $metadata['https://sp-random-copy.example.org/sp'] = $randomThen(
     'sp-random-copy',
     ['class' => 'core:AttributeCopy', 'loginToken' => 'tokenCopy'],
 );
+$metadata['https://sp-random-nameid.example.org/sp'] = [
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+    ...$randomThen(
+        'sp-random-nameid',
+        [
+            'class' => 'saml:AttributeNameID',
+            'identifyingAttribute' => 'loginToken',
+            'Format' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+        ],
+    ),
+];
 $metadata['https://sp-random-map-many.example.org/sp'] = $randomThen(
     'sp-random-map-many',
     ['class' => 'core:AttributeMap', 'loginToken' => 'token', 'mail' => 'email'],

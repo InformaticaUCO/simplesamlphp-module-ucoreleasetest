@@ -84,12 +84,12 @@ final readonly class NameId
 
 
     /**
-     * Whether a real login sends the same value as the chain left for the format: not transient, and not set
-     * by a step that is not reproducible.
+     * Whether a real login sends the same value as the chain left for the format: not transient, and not an
+     * example (see ChainResult::nameIdExample).
      */
     public static function reproducible(ChainResult $result, string $format): bool
     {
-        return $format !== self::TRANSIENT && $result->nameIdStep($format)?->unreproducible === null;
+        return $format !== self::TRANSIENT && $result->nameIdExample($format) === null;
     }
 
 

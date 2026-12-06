@@ -20,6 +20,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
@@ -1102,6 +1103,19 @@ final class ChainEngineTest extends TestCase
         $this->assertSame($set, $result->nameIds);
         $this->assertSame(72, $result->nameIdProducer(self::PERSISTENT)?->priority);
         $this->assertNull($result->nameIdProducer(self::TRANSIENT));
+    }
+
+
+    public function testANameIdAReproducibleStepTakesFromAnExampleValueIsAnExample(): void
+    {
+        $sp = 'https://sp-random-nameid.example.org/sp';
+        $result = $this->simulate($sp, self::randomConfig());
+
+        $this->assertSame((array) $result->attributes['loginToken'], [$result->nameIds[self::PERSISTENT]]);
+        $this->assertNull($this->traceAt($result, $sp, 71)->unreproducible);
+        $this->assertFalse(NameId::reproducible($result, self::PERSISTENT));
+        $this->assertSame(self::RANDOM_REASON, $result->nameIdExample(self::PERSISTENT));
+        $this->assertNull($this->simulate(self::SP_IDENTIFIERS)->nameIdExample(self::PERSISTENT));
     }
 
 

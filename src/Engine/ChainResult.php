@@ -122,14 +122,25 @@ final readonly class ChainResult
 
 
     /**
+     * Why the NameID the chain left for the format is only an example, or null when a real login sends the same
+     * value: a non-reproducible step set it, or the step that set it took an example attribute value.
+     */
+    public function nameIdExample(string $format): ?string
+    {
+        return array_key_exists($format, $this->nameIds) ? $this->examples()[1][$format] ?? null : null;
+    }
+
+
+    /**
      * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it
-     * or carried its value into another attribute (rename or copy).
+     * or carried its value into another attribute (rename or copy). The same for each NameID, by format.
      *
-     * @return array<string, string>
+     * @return array{array<string, string>, array<string, string|null>} By attribute, and by NameID format
      */
     private function examples(): array
     {
         $examples = [];
+        $nameIds = [];
         $before = [];
         foreach ($this->trace as $entry) {
             if ($entry->status === FilterStatus::Ran) {
@@ -149,12 +160,15 @@ final readonly class ChainResult
                         $examples[$name] = $reason;
                     }
                 }
+                foreach ($entry->nameIds as $format => $value) {
+                    $nameIds[$format] = $entry->unreproducible ?? self::copiedFrom([$value], $exampleValues);
+                }
             }
             $examples = array_intersect_key($examples, $entry->attributes);
             $before = $entry->attributes;
         }
 
-        return $examples;
+        return [$examples, $nameIds];
     }
 
 
@@ -187,7 +201,7 @@ final readonly class ChainResult
     public function sentDiff(array $entered): SentDiff
     {
         $attributes = [];
-        $examples = $this->examples();
+        [$examples] = $this->examples();
         foreach ($this->attributes as $name => $values) {
             $name = (string) $name;
             $values = array_values((array) $values);
