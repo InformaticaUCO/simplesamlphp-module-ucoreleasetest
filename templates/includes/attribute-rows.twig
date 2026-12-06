@@ -1,16 +1,9 @@
-<table class="pure-table">
-    <thead>
-        <tr>
-            <th>{{ 'Attribute'|trans }}</th>
-            <th>{{ 'Values, one per line'|trans }}</th>
-        </tr>
-    </thead>
-    <tbody>
-        {%- for row in rows %}
-        <tr>
-            <td><input type="text" name="attributes[{{ loop.index0 }}][name]" value="{{ row.name }}" aria-label="{{ 'Attribute'|trans }}"></td>
-            <td><textarea name="attributes[{{ loop.index0 }}][values]" rows="2" aria-label="{{ 'Values, one per line'|trans }}">{{ row.values }}</textarea></td>
-        </tr>
-        {%- endfor %}
-    </tbody>
-</table>
+<ul class="urt-rows" data-urt-rows="urt-{{ workspace_tab }}">
+    {%- for row in rows %}
+    <li class="urt-row">
+        <input class="urt-input urt-input--mono" type="text" id="urt-{{ workspace_tab }}-{{ loop.index0 }}-name" name="attributes[{{ loop.index0 }}][name]" value="{{ row.name }}" data-urt-name="1" aria-label="{{ 'Attribute'|trans }}" placeholder="{{ 'attribute'|trans }}">
+        <textarea class="urt-textarea" id="urt-{{ workspace_tab }}-{{ loop.index0 }}-values" name="attributes[{{ loop.index0 }}][values]" rows="{{ max(1, row.values|split("\n")|length) }}" data-urt-values="1" aria-label="{{ 'Values, one per line'|trans }}" placeholder="{{ 'value'|trans }}">{{ row.values }}</textarea>
+        <button type="button" class="urt-btn urt-btn--icon" data-urt-remove-row="1" aria-label="{{ 'Remove attribute'|trans }}" title="{{ 'Remove'|trans }}">&#10005;</button>
+    </li>
+    {%- endfor %}
+</ul>

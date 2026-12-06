@@ -114,6 +114,9 @@ final class SimulatorController
         [$fixtures, $fixtureError] = $this->fixtures();
         $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
         $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
+        if ($posted && $fill === null && is_string($input['fixture'] ?? null) && $input['fixture'] !== '') {
+            $fill = 'fixture';
+        }
         $fillError = null;
         if ($fill === 'paste') {
             [$filled, $fillError] = $this->pasted($paste);
@@ -150,7 +153,15 @@ final class SimulatorController
         $t->data['missingSp'] = $posted && $fill === null && $sp === null;
         $t->data['result'] = $result;
         $t->data['paste'] = $paste;
-        $t->data['fixtures'] = array_keys($fixtures ?? []);
+        $t->data['fixtures'] = array_map(
+            fn (string $key, array $attributes): array => [
+                'key' => $key,
+                'attributes' => (object) $this->displayAttributes($attributes),
+            ],
+            array_keys($fixtures ?? []),
+            array_values($fixtures ?? []),
+        );
+        $t->data['pickedFixture'] = $fill === 'fixture' && is_string($input['fixture'] ?? null) ? $input['fixture'] : null;
         $t->data['fixtureError'] = $fixtureError;
         $t->data['fillError'] = $fillError;
 

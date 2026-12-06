@@ -13,6 +13,9 @@ msgstr "%count% keys"
 msgid "%name unsupported"
 msgstr "%name unsupported"
 
+msgid "+ Add attribute"
+msgstr "+ Add attribute"
+
 msgid "A user is allowed when a value is exactly one of these:"
 msgstr "A user is allowed when a value is exactly one of these:"
 
@@ -49,8 +52,17 @@ msgstr "As the IdP would encode it for this SP. It is not signed or sent."
 msgid "Attribute"
 msgstr "Attribute"
 
+msgid "attribute"
+msgstr "attribute"
+
+msgid "Attributes"
+msgstr "Attributes"
+
 msgid "Attributes after"
 msgstr "Attributes after"
+
+msgid "Attributes as JSON or YAML"
+msgstr "Attributes as JSON or YAML"
 
 msgid "Attributes before"
 msgstr "Attributes before"
@@ -85,11 +97,14 @@ msgstr "Download as release case"
 msgid "Encoding"
 msgstr "Encoding"
 
+msgid "Example user"
+msgstr "Example user"
+
 msgid "Failed"
 msgstr "Failed"
 
-msgid "Fill the form from the pasted text"
-msgstr "Fill the form from the pasted text"
+msgid "Fill"
+msgstr "Fill"
 
 msgid "Filter"
 msgstr "Filter"
@@ -106,8 +121,8 @@ msgstr "Hosted IdP"
 msgid "IdP"
 msgstr "IdP"
 
-msgid "Load the fixture into the form"
-msgstr "Load the fixture into the form"
+msgid "Input"
+msgstr "Input"
 
 msgid "Name"
 msgstr "Name"
@@ -133,6 +148,9 @@ msgstr "No filter outside the SP's own runs: these are the entered attributes."
 msgid "No rule matched for:"
 msgstr "No rule matched for:"
 
+msgid "No simulation yet."
+msgstr "No simulation yet."
+
 msgid "No SP"
 msgstr "No SP"
 
@@ -145,14 +163,11 @@ msgstr "only for these SPs:"
 msgid "Or a filter pasted as JSON or YAML, which takes precedence"
 msgstr "Or a filter pasted as JSON or YAML, which takes precedence"
 
-msgid "Or load a shared user fixture from the release cases"
-msgstr "Or load a shared user fixture from the release cases"
-
-msgid "Or paste attributes as JSON or YAML (attribute name: list of values)"
-msgstr "Or paste attributes as JSON or YAML (attribute name: list of values)"
-
 msgid "Origin"
 msgstr "Origin"
+
+msgid "Paste JSON / YAML"
+msgstr "Paste JSON / YAML"
 
 msgid "Pasted attributes must map each attribute name to a list of values."
 msgstr "Pasted attributes must map each attribute name to a list of values."
@@ -183,6 +198,12 @@ msgstr "Release simulator"
 
 msgid "Released attributes"
 msgstr "Released attributes"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "Remove attribute"
+msgstr "Remove attribute"
 
 msgid "Removed"
 msgstr "Removed"
@@ -279,6 +300,9 @@ msgstr "Trace"
 
 msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
 msgstr "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
+
+msgid "value"
+msgstr "value"
 
 msgid "Values"
 msgstr "Values"
