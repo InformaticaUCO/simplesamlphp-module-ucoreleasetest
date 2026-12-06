@@ -440,18 +440,6 @@ msgstr "Name"
 msgid "Encoding"
 msgstr "Encoding"
 
-msgid "Or paste attributes as JSON or YAML (attribute name: list of values)"
-msgstr "Or paste attributes as JSON or YAML (attribute name: list of values)"
-
-msgid "Fill the form from the pasted text"
-msgstr "Fill the form from the pasted text"
-
-msgid "Or load a shared user fixture from the release cases"
-msgstr "Or load a shared user fixture from the release cases"
-
-msgid "Load the fixture into the form"
-msgstr "Load the fixture into the form"
-
 msgid "The pasted text is not valid JSON or YAML."
 msgstr "The pasted text is not valid JSON or YAML."
 
@@ -478,3 +466,39 @@ msgstr "Sections"
 
 msgid "Simulator"
 msgstr "Simulator"
+
+msgid "Input"
+msgstr "Input"
+
+msgid "Example user"
+msgstr "Example user"
+
+msgid "Attributes"
+msgstr "Attributes"
+
+msgid "+ Add attribute"
+msgstr "+ Add attribute"
+
+msgid "Paste JSON / YAML"
+msgstr "Paste JSON / YAML"
+
+msgid "Attributes as JSON or YAML"
+msgstr "Attributes as JSON or YAML"
+
+msgid "Fill"
+msgstr "Fill"
+
+msgid "No simulation yet."
+msgstr "No simulation yet."
+
+msgid "attribute"
+msgstr "attribute"
+
+msgid "value"
+msgstr "value"
+
+msgid "Remove attribute"
+msgstr "Remove attribute"
+
+msgid "Remove"
+msgstr "Remove"
