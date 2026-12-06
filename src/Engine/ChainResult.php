@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\Engine;
 
+use function array_intersect_key;
 use function array_key_exists;
+use function array_keys;
 use function array_reverse;
 use function array_values;
 use function end;
 use function in_array;
+use function is_string;
 use function ksort;
+use function str_contains;
 
 final readonly class ChainResult
 {
@@ -88,11 +92,61 @@ final readonly class ChainResult
     }
 
 
-    private function lastTouch(string $attribute): ?TraceEntry
+    /**
+     * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it,
+     * renamed it (removed it and added another) or copied its value.
+     *
+     * @return array<string, string>
+     */
+    private function examples(): array
     {
-        foreach (array_reverse($this->trace) as $entry) {
-            if ($entry->touched($attribute)) {
-                return $entry;
+        $examples = [];
+        $before = [];
+        foreach ($this->trace as $entry) {
+            if ($entry->status === FilterStatus::Ran) {
+                $renamed = null;
+                foreach (array_keys($entry->removed) as $name) {
+                    $renamed ??= $examples[(string) $name] ?? null;
+                }
+                $exampleValues = [];
+                foreach ($examples as $name => $reason) {
+                    foreach ((array) ($before[$name] ?? []) as $value) {
+                        if (is_string($value) && $value !== '') {
+                            $exampleValues[$value] ??= $reason;
+                        }
+                    }
+                }
+                foreach (array_keys($entry->added + $entry->changed) as $name) {
+                    $name = (string) $name;
+                    $reason = $entry->unreproducible ?? $examples[$name] ?? $renamed
+                        ?? self::copiedFrom((array) ($entry->attributes[$name] ?? []), $exampleValues);
+                    if ($reason !== null) {
+                        $examples[$name] = $reason;
+                    }
+                }
+            }
+            $examples = array_intersect_key($examples, $entry->attributes);
+            $before = $entry->attributes;
+        }
+
+        return $examples;
+    }
+
+
+    /**
+     * @param array<mixed> $values
+     * @param array<string, string> $exampleValues Reason by example value
+     */
+    private static function copiedFrom(array $values, array $exampleValues): ?string
+    {
+        foreach ($values as $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            foreach ($exampleValues as $example => $reason) {
+                if (str_contains($value, (string) $example)) {
+                    return $reason;
+                }
             }
         }
 
@@ -108,6 +162,7 @@ final readonly class ChainResult
     public function sentDiff(array $entered): SentDiff
     {
         $attributes = [];
+        $examples = $this->examples();
         foreach ($this->attributes as $name => $values) {
             $name = (string) $name;
             $values = array_values((array) $values);
@@ -118,14 +173,13 @@ final readonly class ChainResult
                 default => SentAttribute::CHANGED,
             };
             $touching = $this->touching($name);
-            $last = $status === SentAttribute::UNCHANGED ? null : $this->lastTouch($name);
             $attributes[] = new SentAttribute(
                 $name,
                 $status,
                 $values,
                 $status === SentAttribute::CHANGED ? $previous : [],
                 $status === SentAttribute::UNCHANGED || $touching === [] ? null : end($touching),
-                $last?->unreproducible,
+                $status === SentAttribute::UNCHANGED ? null : $examples[$name] ?? null,
             );
         }
 

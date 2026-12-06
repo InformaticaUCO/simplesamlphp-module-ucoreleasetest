@@ -27,13 +27,16 @@ if ($mode === 'sps') {
 
 if ($mode === 'users' || $mode === 'fields') {
     require $root . '/vendor/autoload.php';
-    $users = Yaml::parseFile($root . '/sandbox/release-cases/demo.yaml')['users'];
+    $parsed = Yaml::parseFile($root . '/sandbox/release-cases/demo.yaml');
+    $users = is_array($parsed) && is_array($parsed['users'] ?? null) ? $parsed['users'] : [];
     if ($mode === 'users') {
         echo implode("\n", array_keys($users)), "\n";
         exit(0);
     }
+    $user = $users[$argv[2] ?? ''] ?? [];
     $index = 0;
-    foreach ($users[$argv[2]] as $name => $values) {
+    foreach (is_array($user) ? $user : [] as $name => $values) {
+        $values = array_map(strval(...), array_filter((array) $values, is_scalar(...)));
         echo "--data-urlencode\0attributes[$index][name]=$name\0";
         echo "--data-urlencode\0attributes[$index][values]=", implode("\n", $values), "\0";
         ++$index;

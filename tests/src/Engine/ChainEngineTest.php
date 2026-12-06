@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Test\Module\ucoreleasetest\Engine;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
@@ -14,6 +15,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\NonReproducible;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
@@ -70,6 +72,45 @@ final class ChainEngineTest extends TestCase
 
         $this->assertSame('A random NameID per login.', $this->traceAt($result, self::SP_RANDOM, 72)->unreproducible);
         $this->assertNull($this->traceAt($result, self::SP_RANDOM, 70)->unreproducible);
+    }
+
+
+    public function testAFilterListedWithoutAReasonIsMarkedAsNotReproducibleByTheConfiguration(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM, ['nonreproducible.add' => [RandomLoginToken::class]]);
+
+        $this->assertSame(
+            NonReproducible::CONFIGURED_REASON,
+            $this->traceAt($result, self::SP_RANDOM, 70)->unreproducible,
+        );
+    }
+
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function derivedRandomValues(): array
+    {
+        return [
+            'renamed by AttributeMap' => ['https://sp-random-map.example.org/sp', 'token'],
+            'altered by AttributeAlter' => ['https://sp-random-alter.example.org/sp', 'loginToken'],
+            'copied by AttributeCopy' => ['https://sp-random-copy.example.org/sp', 'tokenCopy'],
+        ];
+    }
+
+
+    #[DataProvider('derivedRandomValues')]
+    public function testAValueALaterStepDerivesFromANonReproducibleOneIsStillAnExample(string $sp, string $name): void
+    {
+        $diff = $this->simulate($sp, self::randomConfig())->sentDiff(self::USER);
+
+        $examples = [];
+        foreach ($diff->attributes as $row) {
+            $examples[$row->name] = $row->example;
+        }
+        $this->assertArrayHasKey($name, $examples);
+        $this->assertSame(self::RANDOM_REASON, $examples[$name]);
+        $this->assertNull($examples['uid']);
     }
 
 

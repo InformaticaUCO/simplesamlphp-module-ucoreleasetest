@@ -596,7 +596,8 @@ final class SimulatorController
             }
             $trace[$index]['quiet'] = match ($entry->status) {
                 FilterStatus::PreconditionFalse, FilterStatus::Skipped => true,
-                FilterStatus::Ran => !$trace[$index]['allowed'] && !($entry->added !== [] || $entry->changed !== [] || $entry->removed !== []),
+                FilterStatus::Ran => !$trace[$index]['allowed'] && $entry->unreproducible === null
+                    && !($entry->added !== [] || $entry->changed !== [] || $entry->removed !== []),
                 default => false,
             };
         }

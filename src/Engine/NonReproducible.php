@@ -15,6 +15,8 @@ final readonly class NonReproducible
         'saml:TransientNameID' => 'A random NameID per login.',
     ];
 
+    public const string CONFIGURED_REASON = 'Not reproducible, by the module configuration.';
+
 
     /** @var array<string, string> Reason by canonical filter class */
     private array $reasons;
@@ -38,7 +40,7 @@ final readonly class NonReproducible
      */
     public static function fromConfiguration(Configuration $config): self
     {
-        return new self(SkipList::reasons($config->getOptionalArray('nonreproducible.add', [])) + self::DEFAULTS);
+        return new self(SkipList::reasons($config->getOptionalArray('nonreproducible.add', []), self::CONFIGURED_REASON) + self::DEFAULTS);
     }
 
 

@@ -208,3 +208,24 @@ $metadata['https://sp-random.example.org/sp'] = [
         72 => ['class' => 'saml:TransientNameID'],
     ],
 ];
+
+// The random value, renamed, altered and copied by reproducible filters after it
+$randomThen = static fn (string $sp, array $filter): array => [
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => "https://$sp.example.org/sp/acs"]],
+    'authproc' => [
+        70 => ['class' => \SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken::class],
+        71 => $filter,
+    ],
+];
+$metadata['https://sp-random-map.example.org/sp'] = $randomThen(
+    'sp-random-map',
+    ['class' => 'core:AttributeMap', 'loginToken' => 'token'],
+);
+$metadata['https://sp-random-alter.example.org/sp'] = $randomThen(
+    'sp-random-alter',
+    ['class' => 'core:AttributeAlter', 'subject' => 'loginToken', 'pattern' => '/^/', 'replacement' => 'x-'],
+);
+$metadata['https://sp-random-copy.example.org/sp'] = $randomThen(
+    'sp-random-copy',
+    ['class' => 'core:AttributeCopy', 'loginToken' => 'tokenCopy'],
+);

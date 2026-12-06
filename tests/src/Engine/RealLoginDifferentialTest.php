@@ -7,12 +7,15 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
+use SimpleSAML\Logger;
+use SimpleSAML\Logger\LoggingHandlerInterface;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RealLogin;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\SilentLoggingHandler;
 
 use function array_keys;
 use function array_values;
@@ -56,14 +59,21 @@ final class RealLoginDifferentialTest extends TestCase
     ];
 
 
+    private ?LoggingHandlerInterface $logger = null;
+
+
     protected function setUp(): void
     {
         self::useInstallation();
+        // A user without uid makes the identifier filters log a warning, printed to the output on PHP 8.3
+        $this->logger = Logger::getLoggingHandler();
+        Logger::setLoggingHandler(new SilentLoggingHandler());
     }
 
 
     protected function tearDown(): void
     {
+        Logger::setLoggingHandler($this->logger);
         putenv('SIMPLESAMLPHP_CONFIG_DIR');
         Configuration::clearInternalState();
         MetaDataStorageHandler::clearInternalState();

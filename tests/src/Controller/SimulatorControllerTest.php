@@ -1475,6 +1475,21 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testANonReproducibleStepThatChangesNoAttributeIsNotHiddenAsQuiet(): void
+    {
+        $html = $this->html($this->simulateRandom());
+
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-step[^"]*"[^>]*data-urt-unreproducible="1"[^>]*><span class="urt-prio">72</span>#',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '#data-urt-quiet="1"[^>]*><span class="urt-prio">72</span>#',
+            $html,
+        );
+    }
+
+
     public function testTheNonReproducibleMarkIsInSpanish(): void
     {
         $this->useLanguage('es');
