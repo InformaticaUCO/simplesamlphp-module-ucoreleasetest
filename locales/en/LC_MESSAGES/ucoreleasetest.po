@@ -42,3 +42,12 @@ msgstr "SP"
 
 msgid "The chain has no filters."
 msgstr "The chain has no filters."
+
+msgid "No filter matches the search."
+msgstr "No filter matches the search."
+
+msgid "Search filters"
+msgstr "Search filters"
+
+msgid "Search service providers"
+msgstr "Search service providers"

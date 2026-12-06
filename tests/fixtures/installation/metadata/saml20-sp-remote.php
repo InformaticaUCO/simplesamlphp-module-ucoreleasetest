@@ -1,6 +1,7 @@
 <?php
 
 $metadata['https://sp-one.example.org/sp'] = [
+    'name' => ['en' => 'Library portal', 'es' => 'Portal de biblioteca'],
     'AssertionConsumerService' => 'https://sp-one.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-one.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
@@ -10,6 +11,7 @@ $metadata['https://sp-one.example.org/sp'] = [
 ];
 
 $metadata['https://sp-two.example.org/sp'] = [
+    'UIInfo' => ['DisplayName' => ['en' => 'Staff intranet']],
     'AssertionConsumerService' => 'https://sp-two.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-two.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
