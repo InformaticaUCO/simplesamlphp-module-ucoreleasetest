@@ -4,8 +4,11 @@
 
 {%- macro rows(step) -%}
 {%- import "@ucoreleasetest/includes/macros.twig" as macros -%}
-{%- if step.added is not empty or step.changed is not empty or step.removed is not empty -%}
+{%- if step.added is not empty or step.changed is not empty or step.removed is not empty or step.nameIds is not empty -%}
 <ul class="urt-diffs">
+{%- for nameId in step.nameIds %}
+<li class="urt-diff urt-diff--add" data-urt-step-nameid="{{ nameId.format }}">{{ macros.mark('add') }}<span class="urt-diff-name"><b class="urt-attr">NameID</b></span>{{ macros.vals([nameId.value], []) }}<span class="urt-caption"><code>{{ nameId.format }}</code></span></li>
+{%- endfor %}
 {%- for name, values in step.added %}
 <li class="urt-diff urt-diff--add">{{ macros.mark('add') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
 {%- endfor %}

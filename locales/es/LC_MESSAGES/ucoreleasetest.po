@@ -351,3 +351,6 @@ msgstr "Ningún filtro ha producido un NameID con el formato %format%: se envía
 
 msgid "No filter produced a NameID: a random transient value is sent."
 msgstr "Ningún filtro ha producido un NameID: se envía un valor transitorio aleatorio."
+
+msgid "Subject NameID"
+msgstr "NameID del sujeto"
