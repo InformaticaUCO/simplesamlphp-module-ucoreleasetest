@@ -245,7 +245,10 @@ final class SimulatorControllerTest extends TestCase
 
     public function testTheInputIsKeptAfterSubmit(): void
     {
-        $html = $this->html($this->simulate(self::SP_TWO, [['eduPersonAffiliation', "staff\nmember"], ['a"b', 'x<y']]));
+        $html = $this->html($this->simulate(
+            self::SP_TWO,
+            [['uid', 'staff01'], ['eduPersonAffiliation', "staff\nmember"], ['a"b', 'x<y']],
+        ));
 
         $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
         $this->assertStringContainsString('value="eduPersonAffiliation"', $html);
