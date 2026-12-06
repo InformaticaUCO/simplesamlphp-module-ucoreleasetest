@@ -11,6 +11,8 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
@@ -24,6 +26,8 @@ final class ChainEngineTest extends TestCase
     private const string SP_ONE = 'https://sp-one.example.org/sp';
 
     private const string SP_TWO = 'https://sp-two.example.org/sp';
+
+    private const string SP_THREE = 'https://sp-three.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
 
@@ -212,5 +216,129 @@ final class ChainEngineTest extends TestCase
         $this->assertSame(['yes'], $error->attributes['before']);
         $this->assertArrayNotHasKey('after', $result->attributes);
         $this->assertTrue($result->chainRan);
+    }
+
+
+    private function traceAt(ChainResult $result, string $origin, int $priority): TraceEntry
+    {
+        foreach ($result->trace as $entry) {
+            if ($entry->filter->origin === $origin && $entry->filter->priority === $priority) {
+                return $entry;
+            }
+        }
+        $this->fail("No trace entry for $origin at $priority");
+    }
+
+
+    public function testTraceHasOneEntryPerFilterInRunOrder(): void
+    {
+        $result = $this->simulate(self::SP_TWO);
+
+        $this->assertSame(
+            array_map(static fn (TraceEntry $t): FilterEntry => $t->filter, $result->trace),
+            $result->filters,
+        );
+    }
+
+
+    public function testAFilterThatAddsValuesListsThemAndHasTheAttributesAfterIt(): void
+    {
+        $entry = $this->traceAt($this->simulate(self::SP_THREE), 'authproc.idp', 50);
+
+        $this->assertSame(FilterStatus::Ran, $entry->status);
+        $this->assertSame(['eduPersonAffiliation' => ['member']], $entry->added);
+        $this->assertSame([], $entry->changed);
+        $this->assertSame([], $entry->removed);
+        $this->assertEquals(self::USER + ['eduPersonAffiliation' => ['member']], $entry->attributes);
+    }
+
+
+    public function testAFilterThatAltersAValueListsItAsChanged(): void
+    {
+        $entry = $this->traceAt($this->simulate(self::SP_THREE), self::SP_THREE, 55);
+
+        $this->assertSame(
+            ['mail' => [['from' => 'student01@example.org', 'to' => 'student01@alumni.example.org']]],
+            $entry->changed,
+        );
+        $this->assertSame([], $entry->added);
+        $this->assertSame([], $entry->removed);
+    }
+
+
+    public function testAFilterThatLimitsAttributesListsTheRemovedValues(): void
+    {
+        $entry = $this->traceAt($this->simulate(self::SP_THREE), self::SP_THREE, 99);
+
+        $this->assertSame(
+            [
+                'givenName' => ['Ana'],
+                'sn' => ['Example'],
+                'eduPersonAffiliation' => ['member'],
+                'schacHomeOrganization' => ['example.org'],
+                self::SUBJECT_ID => ['student01@example.org'],
+                'displayName' => ['Ana Example'],
+            ],
+            $entry->removed,
+        );
+        $this->assertSame([], $entry->added);
+    }
+
+
+    public function testAFilterThatChangesNothingHasEmptyDiffs(): void
+    {
+        $entry = $this->traceAt($this->simulate(self::SP_THREE), self::SP_THREE, 85);
+
+        $this->assertSame(FilterStatus::Ran, $entry->status);
+        $this->assertSame([], $entry->added);
+        $this->assertSame([], $entry->changed);
+        $this->assertSame([], $entry->removed);
+    }
+
+
+    public function testPreconditionTrueRunsAndFalseIsReportedWithAttributesUnchanged(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $ran = $this->traceAt($result, self::SP_THREE, 86);
+        $this->assertSame(FilterStatus::Ran, $ran->status);
+        $this->assertSame(['tag' => ['t']], $ran->added);
+
+        $notRun = $this->traceAt($result, self::SP_THREE, 87);
+        $this->assertSame(FilterStatus::PreconditionFalse, $notRun->status);
+        $this->assertSame([], $notRun->added);
+        $this->assertSame($ran->attributes, $notRun->attributes);
+    }
+
+
+    public function testEachReleasedValueIsAttributedToTheFilterThatLastProducedIt(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $this->assertEquals(
+            new FilterEntry(self::SP_THREE, 55, 'core:AttributeAlter'),
+            $result->producedBy('mail', 'student01@alumni.example.org'),
+        );
+        $this->assertEquals(
+            new FilterEntry(self::SP_THREE, 82, 'core:AttributeAlter'),
+            $result->producedBy('chainOrder', 'config-altered'),
+        );
+        $this->assertEquals(
+            new FilterEntry(self::IDP, 80, 'core:AttributeAdd'),
+            $result->producedBy('chainOrder', 'idp'),
+        );
+        $this->assertEquals(
+            new FilterEntry(self::SP_THREE, 86, 'core:AttributeAdd'),
+            $result->producedBy('tag', 't'),
+        );
+    }
+
+
+    public function testValuesTheUserBroughtOrThatWereRemovedHaveNoProducer(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $this->assertNull($result->producedBy('uid', 'student01'));
+        $this->assertNull($result->producedBy('givenName', 'Ana'));
     }
 }
