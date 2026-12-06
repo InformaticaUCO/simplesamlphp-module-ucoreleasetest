@@ -8,17 +8,23 @@
     <h2>{{ pagetitle }}</h2>
 
     <form method="get" class="pure-form">
+        <label for="ucoreleasetest-spq">{{ 'Search service providers'|trans }}</label>
+        <input type="search" name="spq" id="ucoreleasetest-spq" value="{{ spq }}">
         <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
         <select name="sp" id="ucoreleasetest-sp">
             <option value=""{% if sp is null %} selected{% endif %}>{{ 'None: configuration and IdP filters only'|trans }}</option>
-            {%- for entityId in sps %}
-            <option value="{{ entityId }}"{% if entityId == sp %} selected{% endif %}>{{ entityId }}</option>
+            {%- for option in sps %}
+            <option value="{{ option.entityId }}"{% if option.entityId == sp %} selected{% endif %}>{{ option.label }}</option>
             {%- endfor %}
         </select>
+        <label for="ucoreleasetest-q">{{ 'Search filters'|trans }}</label>
+        <input type="search" name="q" id="ucoreleasetest-q" value="{{ q }}">
         <button type="submit" class="pure-button pure-button-primary">{{ 'Show chain'|trans }}</button>
     </form>
 
-    {% if filters is empty %}
+    {% if filters is empty and q != '' %}
+        <p>{{ 'No filter matches the search.'|trans }}</p>
+    {% elseif filters is empty %}
         <p>{{ 'The chain has no filters.'|trans }}</p>
     {% else %}
     <table class="pure-table pure-table-bordered">
