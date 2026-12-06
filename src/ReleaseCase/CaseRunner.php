@@ -7,9 +7,13 @@ namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 
 use function array_map;
+use function array_push;
+use function array_unique;
+use function array_values;
 use function sprintf;
 
 /**
@@ -44,6 +48,33 @@ final class CaseRunner
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::getOptionalConfig('module_ucoreleasetest.php'),
         ));
+    }
+
+
+    /**
+     * Builds the chain of every SP in the metadata, with or without cases, and reports every load, precondition
+     * and name error, without running any filter.
+     */
+    public function loadCheck(bool $requireNames = false): LoadCheckResult
+    {
+        $errors = [];
+        $warnings = [];
+        foreach ($this->engine->checkAll($requireNames) as $check) {
+            foreach ($check->errors as $error) {
+                $errors[] = $error->stage === FilterError::NAME
+                    ? 'name: ' . $error->message
+                    : sprintf(
+                        '%s %s at %s: %s',
+                        $error->stage,
+                        $error->filter->label(),
+                        $error->filter->origin,
+                        $error->message,
+                    );
+            }
+            array_push($warnings, ...$check->warnings);
+        }
+
+        return new LoadCheckResult(array_values(array_unique($errors)), array_values(array_unique($warnings)));
     }
 
 

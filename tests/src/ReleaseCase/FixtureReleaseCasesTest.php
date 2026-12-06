@@ -13,13 +13,13 @@ final class FixtureReleaseCasesTest extends ReleaseCaseTestCase
 {
     protected static function configDirectory(): string
     {
-        return __DIR__ . '/../../fixtures/installation/config';
+        return __DIR__ . '/../../fixtures/clean/config';
     }
 
 
     protected static function metadataDirectory(): string
     {
-        return __DIR__ . '/../../fixtures/installation/metadata';
+        return __DIR__ . '/../../fixtures/clean/metadata';
     }
 
 

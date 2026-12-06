@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SimpleSAML\Test\Module\ucoreleasetest\Cli;
 
 use PHPUnit\Framework\TestCase;
+use SimpleSAML\Auth\ProcessingFilter;
 
 use function array_slice;
 use function file_get_contents;
@@ -12,6 +13,7 @@ use function file_put_contents;
 use function glob;
 use function is_file;
 use function is_resource;
+use function method_exists;
 use function mkdir;
 use function proc_close;
 use function proc_open;
@@ -31,6 +33,8 @@ final class CliTest extends TestCase
     private const string BIN = __DIR__ . '/../../../bin/ucoreleasetest';
 
     private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
+
+    private const string CLEAN = __DIR__ . '/../../fixtures/clean';
 
     private const string CASES = __DIR__ . '/../../fixtures/cases';
 
@@ -57,11 +61,11 @@ final class CliTest extends TestCase
     /**
      * @return list<string>
      */
-    private function options(string $cases): array
+    private function options(string $cases, string $installation = self::INSTALLATION): array
     {
         return [
-            '--config=' . self::INSTALLATION . '/config',
-            '--metadata=' . self::INSTALLATION . '/metadata',
+            '--config=' . $installation . '/config',
+            '--metadata=' . $installation . '/metadata',
             '--cases=' . self::CASES . "/$cases",
         ];
     }
@@ -106,7 +110,11 @@ final class CliTest extends TestCase
     {
         $dir = $this->goldenDir();
         try {
-            [$code, $stdout] = $this->cli([...$this->options('passing'), "--golden=$dir", '--write-golden']);
+            [$code, $stdout] = $this->cli([
+                ...$this->options('passing', self::CLEAN),
+                "--golden=$dir",
+                '--write-golden',
+            ]);
 
             $this->assertSame(0, $code);
             $this->assertStringContainsString('3 cases, 0 failed', $stdout);
@@ -126,8 +134,8 @@ final class CliTest extends TestCase
     {
         $dir = $this->goldenDir();
         try {
-            $this->cli([...$this->options('passing'), "--golden=$dir", '--write-golden']);
-            [$code, $stdout] = $this->cli([...$this->options('passing'), "--golden=$dir"]);
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
 
             $this->assertSame(0, $code);
             $this->assertStringContainsString('3 cases, 0 failed', $stdout);
@@ -141,10 +149,10 @@ final class CliTest extends TestCase
     {
         $dir = $this->goldenDir();
         try {
-            $this->cli([...$this->options('passing'), "--golden=$dir", '--write-golden']);
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
             $file = $dir . '/sp-one/student-gets-uid-mail-and-subject-id.json';
             file_put_contents($file, str_replace('"uid"', '"mail"', (string) file_get_contents($file)));
-            [$code, $stdout] = $this->cli([...$this->options('passing'), "--golden=$dir"]);
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
 
             $this->assertSame(1, $code);
             $this->assertStringContainsString(
@@ -164,7 +172,7 @@ final class CliTest extends TestCase
     {
         $dir = $this->goldenDir();
         try {
-            [$code, $stdout] = $this->cli([...$this->options('passing'), "--golden=$dir"]);
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
 
             $this->assertSame(1, $code);
             $this->assertStringContainsString('MISSING sp-one.yaml', $stdout);
@@ -186,7 +194,7 @@ final class CliTest extends TestCase
 
     public function testPassingCasesExitWithZero(): void
     {
-        [$code, $stdout] = $this->cli($this->options('passing'));
+        [$code, $stdout] = $this->cli($this->options('passing', self::CLEAN));
 
         $this->assertSame(0, $code);
         $this->assertStringContainsString('PASS sp-one.yaml > https://sp-one.example.org/sp > student gets', $stdout);
@@ -315,11 +323,70 @@ final class CliTest extends TestCase
     public function testTheOptionsCanBeGivenAsSeparateArguments(): void
     {
         [$code] = $this->cli([
-            '--config', self::INSTALLATION . '/config',
-            '--metadata', self::INSTALLATION . '/metadata',
+            '--config', self::CLEAN . '/config',
+            '--metadata', self::CLEAN . '/metadata',
             '--cases', self::CASES . '/passing',
         ]);
 
         $this->assertSame(0, $code);
+    }
+
+
+    public function testALoadErrorInAnSpWithoutCasesFailsTheRunEvenIfEveryCasePasses(): void
+    {
+        [$code, $stdout] = $this->cli($this->options('passing'));
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString(
+            'ERROR load core:AttributeConditionalAdd (71) at https://sp-broken-load.example.org/sp: ',
+            $stdout,
+        );
+        $this->assertStringContainsString('ERROR precondition core:AttributeAdd (72) at', $stdout);
+        $this->assertStringContainsString('3 cases, 0 failed', $stdout);
+    }
+
+
+    public function testANameOptionTheSimpleSamlPhpDoesNotSupportFailsTheRun(): void
+    {
+        if (method_exists(ProcessingFilter::class, 'getFilterName')) {
+            $this->markTestSkipped('This SimpleSAMLphp supports %name.');
+        }
+
+        [, $stdout] = $this->cli($this->options('passing'));
+
+        $this->assertStringContainsString(
+            'ERROR name: The filter https://sp-five.example.org/sp at priority 61',
+            $stdout,
+        );
+    }
+
+
+    public function testUnnamedFiltersFailTheRunOnlyWithRequireNames(): void
+    {
+        [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), '--require-names']);
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString(
+            'ERROR name: The filter core:AttributeLimit (70) at https://sp-one.example.org/sp has no name.',
+            $stdout,
+        );
+        $this->assertStringContainsString('3 cases, 0 failed', $stdout);
+    }
+
+
+    public function testDuplicateNamesWarnWithoutFailing(): void
+    {
+        [$code, $stdout] = $this->cli([
+            '--config=' . __DIR__ . '/../../fixtures/duplicate-names/config',
+            '--metadata=' . self::CLEAN . '/metadata',
+            '--cases=' . self::CASES . '/passing',
+        ]);
+
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString(
+            "WARN  The name 'Everyone is a member' is used by 2 filters: authproc.idp at priority 50, "
+            . 'authproc.idp at priority 80.',
+            $stdout,
+        );
     }
 }

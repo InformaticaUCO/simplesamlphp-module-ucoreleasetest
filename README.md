@@ -182,6 +182,7 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 | `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
 | `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
 | `--write-golden` | Write the golden files instead of comparing (needs `--golden`) |
+| `--require-names` | Fail when a filter has no name |
 
 Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
 
@@ -196,6 +197,17 @@ FAIL students.yaml > https://sp.example.org/sp > student gets uid and mail
 
 2 cases, 1 failed
 ```
+
+Before the cases, the chain of every SP in the metadata is built, with or without cases, and every problem is listed
+as `ERROR` and makes the run fail (exit code `1`):
+
+- a filter that fails to load;
+- a `%precondition` that does not parse: it is checked, never run;
+- a `%name` the installed SimpleSAMLphp does not support, or a configured name that points to no filter or to a filter
+  of another class;
+- with `--require-names`, a filter without a name.
+
+Two filters with the same name in one chain give a `WARN` and do not fail the run.
 
 The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
 
