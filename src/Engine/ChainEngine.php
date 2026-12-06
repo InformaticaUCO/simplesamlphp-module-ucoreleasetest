@@ -10,7 +10,9 @@ use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 
+use function array_diff_key;
 use function array_filter;
+use function array_key_exists;
 use function array_key_first;
 use function array_keys;
 use function array_slice;
@@ -19,6 +21,7 @@ use function count;
 use function in_array;
 use function is_array;
 use function is_string;
+use function method_exists;
 use function min;
 use function sprintf;
 use function usort;
@@ -37,6 +40,8 @@ final class ChainEngine
     public function __construct(
         private readonly Configuration $config,
         private readonly MetaDataStorageHandler $metadata,
+        private readonly ?Configuration $moduleConfig = null,
+        private readonly ?bool $supportsFilterName = null,
     ) {
     }
 
@@ -59,7 +64,8 @@ final class ChainEngine
             ));
         }
 
-        $configured = $this->mergedChain([
+        $errors = [];
+        $configured = $this->mergedChain($errors, [
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
             $spEntityId => $spMetadata['authproc'] ?? [],
@@ -93,7 +99,7 @@ final class ChainEngine
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries, $trace);
+        return new ChainResult($released, $entries, $trace, $errors);
     }
 
 
@@ -140,13 +146,25 @@ final class ChainEngine
     /**
      * Stable sort by priority, in origin order at equal priority, as ProcessingChain does.
      *
+     * @param list<string> $errors Name errors are appended here
      * @param array<string, mixed> $chains Raw authproc arrays keyed by origin, in origin order
      * @return list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
      */
-    private function mergedChain(array $chains): array
+    private function mergedChain(array &$errors, array $chains): array
     {
+        $names = $this->moduleConfig()->getOptionalArray('names', []);
+        $supported = $this->supportsFilterName ?? method_exists(ProcessingFilter::class, 'getFilterName');
         $merged = [];
         foreach ($chains as $origin => $chain) {
+            $originNames = $this->namesFor($names[$origin] ?? null);
+            foreach (array_diff_key($originNames, is_array($chain) ? $chain : []) as $priority => $configured) {
+                $errors[] = sprintf(
+                    "The name '%s' is configured for %s at priority %d, but there is no filter there.",
+                    $configured[1],
+                    $origin,
+                    $priority,
+                );
+            }
             if (!is_array($chain)) {
                 continue;
             }
@@ -158,13 +176,104 @@ final class ChainEngine
                     $filterConfig = [];
                 }
                 $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
-                $merged[] = [new FilterEntry((string) $origin, (int) $priority, $class), $filterConfig];
+                [$name, $source] = $this->resolveName(
+                    $errors,
+                    (string) $origin,
+                    (int) $priority,
+                    $class,
+                    $filterConfig,
+                    $originNames[$priority] ?? null,
+                    $supported,
+                );
+                $merged[] = [
+                    new FilterEntry((string) $origin, (int) $priority, $class, $name, $source),
+                    $filterConfig,
+                ];
             }
         }
 
         usort($merged, static fn (array $a, array $b): int => $a[0]->priority <=> $b[0]->priority);
 
         return $merged;
+    }
+
+
+    /**
+     * `%name` when SimpleSAMLphp supports it, else the module config, else unnamed.
+     *
+     * @param list<string> $errors
+     * @param array<mixed> $filterConfig
+     * @param array{string|null, string}|null $configured Expected class and name from the module config
+     * @return array{string|null, \SimpleSAML\Module\ucoreleasetest\Engine\NameSource}
+     */
+    private function resolveName(
+        array &$errors,
+        string $origin,
+        int $priority,
+        string $class,
+        array $filterConfig,
+        ?array $configured,
+        bool $supported,
+    ): array {
+        if (array_key_exists('%name', $filterConfig)) {
+            if ($supported && is_string($filterConfig['%name'])) {
+                return [$filterConfig['%name'], NameSource::FilterOption];
+            }
+            $errors[] = sprintf(
+                "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
+                . "%s would release it as an attribute.",
+                $origin,
+                $priority,
+                $class,
+                $class,
+            );
+
+            return [null, NameSource::None];
+        }
+
+        if ($configured === null) {
+            return [null, NameSource::None];
+        }
+
+        [$expectedClass, $name] = $configured;
+        if ($expectedClass !== null && $expectedClass !== $class) {
+            $errors[] = sprintf(
+                "The name '%s' for filter %s at priority %d expects class '%s', but the filter is '%s'.",
+                $name,
+                $origin,
+                $priority,
+                $expectedClass,
+                $class,
+            );
+        }
+
+        return [$name, NameSource::Config];
+    }
+
+
+    /**
+     * The module config names of one origin as priority => [expected class or null, name].
+     *
+     * @return array<int|string, array{string|null, string}>
+     */
+    private function namesFor(mixed $originNames): array
+    {
+        $normalised = [];
+        foreach (is_array($originNames) ? $originNames : [] as $priority => $value) {
+            if (is_string($value)) {
+                $normalised[$priority] = [null, $value];
+            } elseif (is_array($value) && is_string($value[0] ?? null) && is_string($value[1] ?? null)) {
+                $normalised[$priority] = [$value[0], $value[1]];
+            }
+        }
+
+        return $normalised;
+    }
+
+
+    private function moduleConfig(): Configuration
+    {
+        return $this->moduleConfig ?? Configuration::getOptionalConfig('module_ucoreleasetest.php');
     }
 
 

@@ -27,7 +27,7 @@ final class FixtureInstallationTest extends TestCase
     }
 
 
-    public function testTheFixtureInstallationHostsAnIdpAndThreeSps(): void
+    public function testTheFixtureInstallationHostsAnIdpAndFourSps(): void
     {
         $handler = MetaDataStorageHandler::getMetadataHandler();
 
@@ -40,6 +40,7 @@ final class FixtureInstallationTest extends TestCase
                 'https://sp-one.example.org/sp',
                 'https://sp-two.example.org/sp',
                 'https://sp-three.example.org/sp',
+                'https://sp-four.example.org/sp',
             ],
             array_keys($handler->getList('saml20-sp-remote')),
         );

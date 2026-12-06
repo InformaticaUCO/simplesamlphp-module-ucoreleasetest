@@ -13,11 +13,13 @@ final readonly class ChainResult
      * @param array<string, mixed> $attributes The attributes released to the SP
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry> $filters The chain, in the order it runs
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace One entry per filter, same order
+     * @param list<string> $errors Problems found in the chain, such as stale or unsupported filter names
      */
     public function __construct(
         public array $attributes,
         public array $filters,
         public array $trace = [],
+        public array $errors = [],
     ) {
     }
 

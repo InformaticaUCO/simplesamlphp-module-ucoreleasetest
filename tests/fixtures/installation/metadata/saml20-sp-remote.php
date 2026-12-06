@@ -59,3 +59,12 @@ $metadata['https://sp-three.example.org/sp'] = [
         99 => ['class' => 'core:AttributeLimit', 'uid', 'mail', 'chainOrder', 'tag'],
     ],
 ];
+
+$metadata['https://sp-four.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-four.example.org/sp/acs',
+    'SingleLogoutService' => 'https://sp-four.example.org/sp/slo',
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+    'authproc' => [
+        61 => ['class' => 'core:AttributeAdd', '%name' => 'Mark as reviewed', 'reviewed' => ['yes']],
+    ],
+];
