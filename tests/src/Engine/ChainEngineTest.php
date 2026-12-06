@@ -10,6 +10,8 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
 
@@ -22,6 +24,8 @@ final class ChainEngineTest extends TestCase
     private const string SP_ONE = 'https://sp-one.example.org/sp';
 
     private const string SP_TWO = 'https://sp-two.example.org/sp';
+
+    private const string SP_THREE = 'https://sp-three.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
 
@@ -49,9 +53,16 @@ final class ChainEngineTest extends TestCase
     }
 
 
-    private function simulate(string $spEntityId): ChainResult
+    /**
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function simulate(string $spEntityId, array $moduleConfig = []): ChainResult
     {
-        $engine = new ChainEngine(Configuration::getInstance(), MetaDataStorageHandler::getMetadataHandler());
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray($moduleConfig),
+        );
 
         return $engine->run($spEntityId, self::USER);
     }
@@ -140,5 +151,64 @@ final class ChainEngineTest extends TestCase
         $this->expectExceptionMessage("The SP 'https://typo.example.org/sp' is not in the saml20-sp-remote metadata.");
 
         $this->simulate('https://typo.example.org/sp');
+    }
+
+
+    public function testAConsentFilterInTheChainIsSkippedAndTheSimulationCompletes(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $this->assertSame(['added'], $result->attributes['marker']);
+        $this->assertEquals(
+            [new SkippedFilter(
+                new FilterEntry(self::SP_THREE, 85, 'consent:Consent'),
+                'Interactive: it redirects the user, so it cannot run in a simulation.',
+            )],
+            array_values(array_filter(
+                $result->skipped,
+                static fn (SkippedFilter $s): bool => $s->filter->class === 'consent:Consent',
+            )),
+        );
+    }
+
+
+    public function testSkippedFiltersAreNotPartOfTheRunChain(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $this->assertSame(
+            [self::SP_THREE . '/88'],
+            array_values(array_map(
+                static fn (FilterEntry $f): string => $f->origin . '/' . $f->priority,
+                array_filter($result->filters, static fn (FilterEntry $f): bool => $f->origin === self::SP_THREE),
+            )),
+        );
+        $this->assertContains('core:Log', array_map(static fn (SkippedFilter $s): string => $s->filter->class, $result->skipped));
+    }
+
+
+    public function testTheConfigurationCanAddSkippedClassesWithAReason(): void
+    {
+        $result = $this->simulate(self::SP_THREE, ['skip.add' => ['core:AttributeAdd' => 'Adds a made-up marker']]);
+
+        $this->assertArrayNotHasKey('marker', $result->attributes);
+        $reasons = array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped);
+        $this->assertContains('Adds a made-up marker', $reasons);
+        $this->assertContains(
+            'Interactive: it redirects the user, so it cannot run in a simulation.',
+            $reasons,
+        );
+    }
+
+
+    public function testTheConfigurationCanReplaceTheDefaultList(): void
+    {
+        $result = $this->simulate(self::SP_THREE, ['skip' => ['consent:Consent', 'core:Log', 'core:AttributeAdd']]);
+
+        $this->assertSame(
+            [SkipList::CONFIGURED_REASON],
+            array_values(array_unique(array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped))),
+        );
+        $this->assertArrayNotHasKey('marker', $result->attributes);
     }
 }

@@ -22,3 +22,15 @@ $metadata['https://sp-two.example.org/sp'] = [
         ],
     ],
 ];
+
+// Interactive and side-effect filters, which a simulation must leave out
+$metadata['https://sp-three.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-three.example.org/sp/acs',
+    'SingleLogoutService' => 'https://sp-three.example.org/sp/slo',
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+    'authproc' => [
+        85 => ['class' => 'consent:Consent', 'store' => 'consent:Cookie'],
+        87 => ['class' => 'core:Log', 'level' => 'info'],
+        88 => ['class' => 'core:AttributeAdd', 'marker' => ['added']],
+    ],
+];

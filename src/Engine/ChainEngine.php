@@ -7,6 +7,7 @@ namespace SimpleSAML\Module\ucoreleasetest\Engine;
 use SimpleSAML\Auth\ProcessingChain;
 use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
+use SimpleSAML\Error\CriticalConfigurationError;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 
@@ -30,6 +31,7 @@ final class ChainEngine
     public function __construct(
         private readonly Configuration $config,
         private readonly MetaDataStorageHandler $metadata,
+        private readonly ?Configuration $moduleConfig = null,
     ) {
     }
 
@@ -58,9 +60,16 @@ final class ChainEngine
             $spEntityId => $spMetadata['authproc'] ?? [],
         ]);
 
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $entries = [];
+        $skipped = [];
         $filters = [];
         foreach ($configured as [$entry, $filterConfig]) {
+            $reason = $skipList->reasonFor($entry->class);
+            if ($reason !== null) {
+                $skipped[] = new SkippedFilter($entry, $reason);
+                continue;
+            }
             $entries[] = $entry;
             $filters[] = $this->build($entry->priority, $filterConfig);
         }
@@ -81,7 +90,20 @@ final class ChainEngine
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries);
+        return new ChainResult($released, $entries, $skipped);
+    }
+
+
+    private function moduleConfig(): Configuration
+    {
+        if ($this->moduleConfig !== null) {
+            return $this->moduleConfig;
+        }
+        try {
+            return Configuration::getConfig('module_ucoreleasetest.php');
+        } catch (CriticalConfigurationError) {
+            return Configuration::loadFromArray([]);
+        }
     }
 
 

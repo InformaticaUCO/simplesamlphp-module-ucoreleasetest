@@ -16,6 +16,25 @@ $result->attributes; // what the SP receives
 $result->filters;    // origin, priority and class of each filter, in run order
 ```
 
+## Skipped filters
+
+Filters that redirect, end the process or touch real systems are removed before they are built, so a simulation
+never prints HTML, calls `exit` or queries a database. They are listed in `$result->skipped` with the reason.
+By default:
+
+| Class | Why |
+| --- | --- |
+| `consent:Consent`, `preprodwarning:Warning`, `privacyidea:PrivacyideaAuthProc` | Interactive: they redirect |
+| `core:Log`, `core:StatisticsWithAttributes` | They write logs or statistics |
+| `ldap:AttributeAddFromLDAP`, `ldap:AttributeAddUsersGroups`, `sqlattribs:SQLAttributes` | They query an external system |
+
+Classes are matched as written in the `authproc` array. In `module_ucoreleasetest.php`, `skip.add` adds classes to
+the list and `skip` replaces it. An entry is `'class'` or `'class' => 'reason'`:
+
+```php
+'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
+```
+
 ## Requirements
 
 - PHP `^8.3`

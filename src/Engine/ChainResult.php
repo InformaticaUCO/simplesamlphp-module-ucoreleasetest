@@ -9,10 +9,12 @@ final readonly class ChainResult
     /**
      * @param array<string, mixed> $attributes The attributes released to the SP
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry> $filters The chain, in the order it runs
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason
      */
     public function __construct(
         public array $attributes,
         public array $filters,
+        public array $skipped = [],
     ) {
     }
 }
