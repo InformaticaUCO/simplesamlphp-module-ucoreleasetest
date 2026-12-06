@@ -1,0 +1,338 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Module\ucoreleasetest\Engine;
+
+use SimpleSAML\Auth\ProcessingChain;
+use SimpleSAML\Auth\ProcessingFilter;
+use SimpleSAML\Configuration;
+use SimpleSAML\Error\CriticalConfigurationError;
+use SimpleSAML\Error\MetadataNotFound;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use Throwable;
+
+use function array_diff_key;
+use function array_filter;
+use function array_key_exists;
+use function array_key_first;
+use function array_keys;
+use function array_slice;
+use function array_values;
+use function count;
+use function in_array;
+use function is_array;
+use function is_string;
+use function method_exists;
+use function min;
+use function sprintf;
+use function usort;
+
+/**
+ * Builds the authproc chain SimpleSAMLphp builds at login for an SP and runs it on given attributes,
+ * with no session, HTTP request or server variables.
+ */
+final class ChainEngine
+{
+    private const string IDP_HOSTED = 'saml20-idp-hosted';
+
+    private const string SP_REMOTE = 'saml20-sp-remote';
+
+
+    public function __construct(
+        private readonly Configuration $config,
+        private readonly MetaDataStorageHandler $metadata,
+        private readonly ?Configuration $moduleConfig = null,
+        private readonly ?bool $supportsFilterName = null,
+    ) {
+    }
+
+
+    /**
+     * @param array<string, mixed> $attributes The user's attributes, as the authsource would give them
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function run(string $spEntityId, array $attributes): ChainResult
+    {
+        $idpEntityId = (string) array_key_first($this->metadata->getList(self::IDP_HOSTED));
+        $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
+        try {
+            $spMetadata = $this->metadata->getMetaData($spEntityId, self::SP_REMOTE);
+        } catch (MetadataNotFound) {
+            throw new UnknownEntityException(sprintf(
+                "The SP '%s' is not in the %s metadata.",
+                $spEntityId,
+                self::SP_REMOTE,
+            ));
+        }
+
+        $nameErrors = [];
+        $configured = $this->mergedChain($nameErrors, [
+            'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
+            $idpEntityId => $idpMetadata['authproc'] ?? [],
+            $spEntityId => $spMetadata['authproc'] ?? [],
+        ]);
+
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
+        $entries = [];
+        $skipped = [];
+        $filters = [];
+        $errors = [];
+        foreach ($configured as [$entry, $filterConfig]) {
+            $reason = $skipList->reasonFor($entry->class);
+            if ($reason !== null) {
+                $skipped[] = new SkippedFilter($entry, $reason);
+                $filters[] = [$entry, $reason];
+                continue;
+            }
+            $entries[] = $entry;
+            try {
+                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
+            }
+        }
+
+        if ($errors !== []) {
+            return new ChainResult($attributes, $entries, [], [...$nameErrors, ...$errors], false, $skipped);
+        }
+
+        $state = [
+            'Attributes' => $attributes,
+            'Source' => $idpMetadata,
+            'Destination' => $spMetadata,
+            'ReturnCall' => [self::class, 'neverResumed'],
+            ProcessingChain::FILTERS_INDEX => [],
+        ];
+        $trace = [];
+        foreach ($filters as [$entry, $filter]) {
+            $stage = FilterError::PRECONDITION;
+            /** @var array<string, mixed> $received */
+            $received = $state['Attributes'];
+            if (is_string($filter)) {
+                $trace[] = new TraceEntry($entry, FilterStatus::Skipped, $received, reason: $filter);
+                continue;
+            }
+            $status = FilterStatus::PreconditionFalse;
+            try {
+                if ($filter->checkPrecondition($state) === true) {
+                    $stage = FilterError::RUN;
+                    $filter->process($state);
+                    $status = FilterStatus::Ran;
+                }
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
+                $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
+                break;
+            }
+            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
+        }
+
+        /** @var array<string, mixed> $released */
+        $released = $state['Attributes'];
+
+        return new ChainResult($released, $entries, $trace, [...$nameErrors, ...$errors], true, $skipped);
+    }
+
+
+    private function moduleConfig(): Configuration
+    {
+        if ($this->moduleConfig !== null) {
+            return $this->moduleConfig;
+        }
+        try {
+            return Configuration::getConfig('module_ucoreleasetest.php');
+        } catch (CriticalConfigurationError) {
+            return Configuration::loadFromArray([]);
+        }
+    }
+
+
+    /**
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
+    private function traceEntry(FilterEntry $filter, FilterStatus $status, array $before, array $after): TraceEntry
+    {
+        $added = [];
+        $changed = [];
+        $removed = [];
+        foreach (array_keys($before + $after) as $name) {
+            $old = array_values((array) ($before[$name] ?? []));
+            $new = array_values((array) ($after[$name] ?? []));
+            $gone = array_values(array_filter($old, static fn (mixed $v): bool => !in_array($v, $new, true)));
+            $came = array_values(array_filter($new, static fn (mixed $v): bool => !in_array($v, $old, true)));
+            $paired = min(count($gone), count($came));
+            for ($i = 0; $i < $paired; $i++) {
+                $changed[$name][] = ['from' => $gone[$i], 'to' => $came[$i]];
+            }
+            if (count($gone) > $paired) {
+                $removed[$name] = array_slice($gone, $paired);
+            }
+            if (count($came) > $paired) {
+                $added[$name] = array_slice($came, $paired);
+            }
+        }
+
+        return new TraceEntry($filter, $status, $after, $added, $changed, $removed);
+    }
+
+
+    /**
+     * The chain runs in place and is never resumed, but SimpleSAMLphp requires a ReturnCall in the state.
+     *
+     * @param array<string, mixed> $state
+     */
+    public static function neverResumed(array $state): void
+    {
+    }
+
+
+    /**
+     * Stable sort by priority, in origin order at equal priority, as ProcessingChain does.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Name errors are appended here
+     * @param array<string, mixed> $chains Raw authproc arrays keyed by origin, in origin order
+     * @return list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
+     */
+    private function mergedChain(array &$errors, array $chains): array
+    {
+        $names = $this->moduleConfig()->getOptionalArray('names', []);
+        $supported = $this->supportsFilterName ?? method_exists(ProcessingFilter::class, 'getFilterName');
+        $merged = [];
+        foreach ($chains as $origin => $chain) {
+            $originNames = $this->namesFor($names[$origin] ?? null);
+            foreach (array_diff_key($originNames, is_array($chain) ? $chain : []) as $priority => $configured) {
+                $errors[] = new FilterError(
+                    new FilterEntry((string) $origin, (int) $priority, ''),
+                    FilterError::NAME,
+                    sprintf(
+                        "The name '%s' is configured for %s at priority %d, but there is no filter there.",
+                        $configured[1],
+                        $origin,
+                        $priority,
+                    ),
+                );
+            }
+            if (!is_array($chain)) {
+                continue;
+            }
+            foreach ($chain as $priority => $filterConfig) {
+                if (is_string($filterConfig)) {
+                    $filterConfig = ['class' => $filterConfig];
+                }
+                if (!is_array($filterConfig)) {
+                    $filterConfig = [];
+                }
+                $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
+                [$name, $source] = $this->resolveName(
+                    $errors,
+                    (string) $origin,
+                    (int) $priority,
+                    $class,
+                    $filterConfig,
+                    $originNames[$priority] ?? null,
+                    $supported,
+                );
+                $merged[] = [
+                    new FilterEntry((string) $origin, (int) $priority, $class, $name, $source),
+                    $filterConfig,
+                ];
+            }
+        }
+
+        usort($merged, static fn (array $a, array $b): int => $a[0]->priority <=> $b[0]->priority);
+
+        return $merged;
+    }
+
+
+    /**
+     * `%name` when SimpleSAMLphp supports it, else the module config, else unnamed.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors
+     * @param array<mixed> $filterConfig
+     * @param array{string|null, string}|null $configured Expected class and name from the module config
+     * @return array{string|null, \SimpleSAML\Module\ucoreleasetest\Engine\NameSource}
+     */
+    private function resolveName(
+        array &$errors,
+        string $origin,
+        int $priority,
+        string $class,
+        array $filterConfig,
+        ?array $configured,
+        bool $supported,
+    ): array {
+        if (array_key_exists('%name', $filterConfig)) {
+            if ($supported && is_string($filterConfig['%name'])) {
+                return [$filterConfig['%name'], NameSource::FilterOption];
+            }
+            $errors[] = new FilterError(
+                new FilterEntry($origin, $priority, $class),
+                FilterError::NAME,
+                sprintf(
+                    "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
+                    . "%s would release it as an attribute.",
+                    $origin,
+                    $priority,
+                    $class,
+                    $class,
+                ),
+            );
+        }
+
+        if ($configured === null) {
+            return [null, NameSource::None];
+        }
+
+        [$expectedClass, $name] = $configured;
+        if ($expectedClass !== null && FilterClass::canonical($expectedClass) !== FilterClass::canonical($class)) {
+            $errors[] = new FilterError(
+                new FilterEntry($origin, $priority, $class),
+                FilterError::NAME,
+                sprintf(
+                    "The name '%s' for filter %s at priority %d expects class '%s', but the filter is '%s'.",
+                    $name,
+                    $origin,
+                    $priority,
+                    $expectedClass,
+                    $class,
+                ),
+            );
+        }
+
+        return [$name, NameSource::Config];
+    }
+
+
+    /**
+     * The module config names of one origin as priority => [expected class or null, name].
+     *
+     * @return array<int|string, array{string|null, string}>
+     */
+    private function namesFor(mixed $originNames): array
+    {
+        $normalised = [];
+        foreach (is_array($originNames) ? $originNames : [] as $priority => $value) {
+            if (is_string($value)) {
+                $normalised[$priority] = [null, $value];
+            } elseif (is_array($value) && is_string($value[0] ?? null) && is_string($value[1] ?? null)) {
+                $normalised[$priority] = [$value[0], $value[1]];
+            }
+        }
+
+        return $normalised;
+    }
+
+
+    /**
+     * @param array<mixed> $filterConfig
+     */
+    private function build(int $priority, array $filterConfig): ProcessingFilter
+    {
+        $state = [ProcessingChain::FILTERS_INDEX => []];
+
+        return ProcessingChain::createAndInsertFilters($state, [$priority => $filterConfig])[0];
+    }
+}
