@@ -1,5 +1,6 @@
 #!/bin/bash
-# Logs in as admin and checks the rules view lists the filters of sandbox/config: vendor/bin/sandbox up first.
+# Logs in as admin, checks the rules view lists the filters of sandbox/config and that the simulator releases what a
+# real login does: vendor/bin/sandbox up first.
 set -euo pipefail
 
 base="${SANDBOX_URL:-http://localhost:${SANDBOX_PORT:-8080}}/simplesaml"
@@ -17,6 +18,37 @@ for expected in 'Sandbox marker' 'Sandbox marker altered' 'core:AttributeAlter' 
 done
 
 grep -q 'ucoreleasetest/rules' <<< "$(fetch "$base/module.php/admin/")" || fail "no rules view in the admin menu"
+
+# The simulator, for the sandbox's student and its own SP, must release what a real login through that SP does
+sp="$base/module.php/saml/sp/metadata/default-sp"
+simulator="$base/module.php/ucoreleasetest/simulate"
+sim_form=$(fetch -G "$simulator" --data-urlencode "sp=$sp")
+csrf=$(sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' <<< "$sim_form")
+[[ -n "$csrf" ]] || fail "no simulator form after the admin login"
+simulated=$(fetch "$simulator" --data-urlencode "csrf=$csrf" --data-urlencode "sp=$sp" \
+    --data-urlencode 'attributes[0][name]=uid' --data-urlencode 'attributes[0][values]=student' \
+    --data-urlencode 'attributes[1][name]=mail' --data-urlencode 'attributes[1][values]=student@example.org' \
+    --data-urlencode 'attributes[2][name]=eduPersonAffiliation' \
+    --data-urlencode "attributes[2][values]=$(printf 'member\nstudent')")
+grep -q 'Produced by Sandbox marker altered' <<< "$simulated" || fail "the simulation does not name the filter"
+
+login_jar=$(mktemp)
+trap 'rm -f "$jar" "$login_jar"' EXIT
+login() { curl -fsS -b "$login_jar" -c "$login_jar" "$@"; }
+login_form=$(login -L -o /dev/null -w '%{url_effective}' -G "$base/module.php/saml/sp/login/default-sp" \
+    --data-urlencode "ReturnTo=$base/module.php/core/welcome")
+response_page=$(login -L "$login_form" --data-urlencode username=student --data-urlencode password=studentpass)
+saml_response=$(sed -n 's/.*name="SAMLResponse" value="\([^"]*\)".*/\1/p' <<< "$response_page" | head -1)
+[[ -n "$saml_response" ]] || fail "the student login through the sandbox SP returned no SAMLResponse"
+
+released="$(dirname "$0")/released.php"
+expected=$(php "$released" saml <<< "$saml_response")
+actual=$(php "$released" html <<< "$simulated")
+[[ "$expected" == *'sandboxMarker=e2e-altered'* ]] || fail "the real login released no sandboxMarker: $expected"
+[[ "$actual" == "$expected" ]] || fail "the simulation released
+$actual
+but the real login released
+$expected"
 
 # Without the admin session the page goes to the login form
 rm -f "$jar"

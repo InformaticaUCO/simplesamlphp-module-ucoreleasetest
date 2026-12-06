@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Module\ucoreleasetest\Controller;
+
+use SimpleSAML\Configuration;
+use SimpleSAML\Error\BadRequest;
+use SimpleSAML\Error\NotFound;
+use SimpleSAML\Locale\Translate;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\admin\Controller\Menu;
+use SimpleSAML\Module\ucoreleasetest\AccessGuard;
+use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
+use SimpleSAML\Module\ucoreleasetest\SpPicker;
+use SimpleSAML\Utils;
+use SimpleSAML\XHTML\Template;
+use Stringable;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+use function array_fill;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function get_debug_type;
+use function is_array;
+use function is_bool;
+use function is_scalar;
+use function is_string;
+use function json_encode;
+use function preg_split;
+use function trim;
+
+/**
+ * Admin page that runs an SP's chain on made-up attributes and shows what it releases and why.
+ * Nothing entered is stored or logged: the result is built from the posted form and only rendered.
+ */
+final class SimulatorController
+{
+    private const int EMPTY_ROWS = 3;
+
+
+    private Configuration $config;
+
+    private Utils\Auth $authUtils;
+
+    private Menu $menu;
+
+    private Configuration $moduleConfig;
+
+    private AccessGuard $guard;
+
+
+    /**
+     * @param array<string, mixed>|null $moduleConfig An array, not a Configuration: SimpleSAMLphp autowires
+     *     every Configuration argument with config.php
+     */
+    public function __construct(
+        ?Configuration $config = null,
+        ?Utils\Auth $authUtils = null,
+        ?Menu $menu = null,
+        ?array $moduleConfig = null,
+        private ?CsrfToken $csrf = null,
+    ) {
+        $this->config = $config ?? Configuration::getInstance();
+        $this->authUtils = $authUtils ?? new Utils\Auth();
+        $this->menu = $menu ?? new Menu();
+        $this->moduleConfig = $moduleConfig === null
+            ? ModuleConfig::load()
+            : Configuration::loadFromArray($moduleConfig);
+        $this->guard = new AccessGuard($this->moduleConfig);
+    }
+
+
+    public function index(Request $request): Response
+    {
+        $denied = $this->guard->check($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+        // Before the login, so a disabled page does not reveal it exists
+        if (!$this->moduleConfig->getOptionalBoolean('enabled', true)) {
+            throw new NotFound();
+        }
+        $this->authUtils->requireAdmin();
+        // After the login, which is what gives the session its ID
+        $this->csrf ??= CsrfToken::forCurrentSession();
+
+        $posted = $request->isMethod('POST');
+        $input = $posted ? $request->request->all() : $request->query->all();
+        if ($posted && !$this->csrf->isValid($input['csrf'] ?? null)) {
+            throw new BadRequest('The form token is missing or wrong: reload the simulator and try again.');
+        }
+        $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
+        $rows = $this->rows($input['attributes'] ?? []);
+
+        $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
+        $result = null;
+        if ($posted && $sp !== null) {
+            try {
+                $result = $this->present($engine->run($sp, $this->attributes($rows)), $sp);
+            } catch (UnknownEntityException $e) {
+                throw new NotFound($e->getMessage());
+            }
+        }
+
+        $t = new Template($this->config, 'ucoreleasetest:simulate.twig');
+        // For the admin menu include
+        $t->addTemplatesFromModule('admin');
+        $t->data['csrf'] = $this->csrf->value();
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sp'] = $sp;
+        $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
+        $t->data['missingSp'] = $posted && $sp === null;
+        $t->data['result'] = $result;
+
+        $this->menu->addOption('logout', $this->authUtils->getAdminLogoutURL(), Translate::noop('Log out'));
+        $template = $this->menu->insert($t);
+        $template->getLocalization()->addModuleDomain('ucoreleasetest');
+
+        return $template;
+    }
+
+
+    /**
+     * The attribute rows as entered, without the empty ones.
+     *
+     * @return list<array{name: string, values: string}>
+     */
+    private function rows(mixed $input): array
+    {
+        $rows = [];
+        foreach (is_array($input) ? $input : [] as $row) {
+            $name = is_array($row) && is_string($row['name'] ?? null) ? trim($row['name']) : '';
+            $values = is_array($row) && is_string($row['values'] ?? null) ? trim($row['values']) : '';
+            if ($name !== '' || $values !== '') {
+                $rows[] = ['name' => $name, 'values' => $values];
+            }
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * One value per line; rows without a name or values are left out, and repeated names merged.
+     *
+     * @param list<array{name: string, values: string}> $rows
+     * @return array<string, list<string>>
+     */
+    private function attributes(array $rows): array
+    {
+        $attributes = [];
+        foreach ($rows as ['name' => $name, 'values' => $values]) {
+            $lines = array_values(array_filter(
+                array_map(trim(...), preg_split('/\R/', $values) ?: []),
+                static fn (string $line): bool => $line !== '',
+            ));
+            if ($name !== '' && $lines !== []) {
+                $attributes[$name] = [...$attributes[$name] ?? [], ...$lines];
+            }
+        }
+
+        return $attributes;
+    }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function present(ChainResult $result, string $sp): array
+    {
+        $errors = ['load' => [], 'name' => []];
+        $failures = [];
+        foreach ($result->errors as $error) {
+            if ($error->stage === FilterError::LOAD || $error->stage === FilterError::NAME) {
+                $errors[$error->stage][] = ['label' => $error->filter->label(), 'message' => $error->message];
+            } else {
+                $failures[] = $error;
+            }
+        }
+
+        $released = [];
+        foreach ($result->attributes as $name => $values) {
+            $released[] = [
+                'name' => (string) $name,
+                'values' => array_map(
+                    fn (mixed $value): array => [
+                        'value' => $this->display($value),
+                        'producer' => $result->producedBy((string) $name, $value)?->label(),
+                    ],
+                    array_values((array) $values),
+                ),
+            ];
+        }
+
+        $trace = [];
+        $failed = false;
+        foreach ($result->trace as $entry) {
+            $failure = null;
+            foreach ($failures as $error) {
+                if ($error->filter === $entry->filter) {
+                    $failure = [
+                        'message' => $error->message,
+                        'received' => $this->displayAttributes($error->attributes ?? []),
+                    ];
+                }
+            }
+            $failed = $failed || $entry->status === FilterStatus::Failed;
+            $trace[] = [
+                'priority' => $entry->filter->priority,
+                'label' => $entry->filter->label(),
+                'class' => $entry->filter->class,
+                'origin' => $entry->filter->origin,
+                'originKind' => $this->originKind($entry->filter, $sp),
+                'status' => match ($entry->status) {
+                    FilterStatus::Ran => 'ran',
+                    FilterStatus::PreconditionFalse => 'precondition',
+                    FilterStatus::Skipped => 'skipped',
+                    FilterStatus::Failed => 'failed',
+                },
+                'reason' => $entry->reason,
+                'failure' => $failure,
+                'added' => $this->displayAttributes($entry->added),
+                'changed' => array_map(
+                    fn (array $changes): array => array_map(
+                        fn (array $change): array => [
+                            'from' => $this->display($change['from']),
+                            'to' => $this->display($change['to']),
+                        ],
+                        $changes,
+                    ),
+                    $entry->changed,
+                ),
+                'removed' => $this->displayAttributes($entry->removed),
+            ];
+        }
+
+        return [
+            'chainRan' => $result->chainRan,
+            'failed' => $failed,
+            'loadErrors' => $errors['load'],
+            'nameErrors' => $errors['name'],
+            'released' => $released,
+            'trace' => $trace,
+        ];
+    }
+
+
+    private function originKind(FilterEntry $filter, string $sp): string
+    {
+        return match ($filter->origin) {
+            'authproc.idp' => 'config',
+            $sp => 'sp',
+            default => 'idp',
+        };
+    }
+
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @return array<string, list<string>>
+     */
+    private function displayAttributes(array $attributes): array
+    {
+        return array_map(
+            fn (mixed $values): array => array_map($this->display(...), array_values((array) $values)),
+            $attributes,
+        );
+    }
+
+
+    /**
+     * Filters may produce non-string values, such as a NameID object for eduPersonTargetedID.
+     */
+    private function display(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => $value,
+            is_bool($value) => $value ? 'true' : 'false',
+            is_scalar($value) => (string) $value,
+            $value instanceof Stringable => (string) $value,
+            is_array($value) => (string) json_encode($value),
+            default => get_debug_type($value),
+        };
+    }
+}

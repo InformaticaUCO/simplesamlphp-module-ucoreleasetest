@@ -4,7 +4,7 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine and the rules view.
+The module is under construction: it has the chain engine, the rules view and the simulator.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -77,6 +77,17 @@ $description = $engine->describe('https://sp.example.org/sp'); // null: config a
 $description->filters; // FilterEntry and raw configuration of each filter, in run order
 ```
 
+## Simulator
+
+An admin page (`module.php/ucoreleasetest/simulate`, also linked from the rules view for the SP shown) runs an SP's
+chain on attributes typed as name and values rows, one value per line. It shows the released attributes, each value
+with the filter that produced it, and a trace of every filter: what it added, changed or removed, or whether its
+precondition was false, it was skipped (with the reason) or it failed (with the error and the attributes it
+received). Filters that fail to load are listed instead of a result.
+
+Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
+admin login and follows `'enabled'` and `'allowed.ips'`.
+
 ## Requirements
 
 - PHP `^8.3`
@@ -118,7 +129,7 @@ To run a SimpleSAMLphp with the module enabled
 composer install
 vendor/bin/sandbox up
 vendor/bin/sandbox smoke
-tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config
+tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches a real login
 ```
 
 `sandbox/` holds the module's configuration for it and two named filters for the e2e script.

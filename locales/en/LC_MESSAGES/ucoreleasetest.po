@@ -46,6 +46,9 @@ msgstr "Add %values% to %attribute%, keeping its existing values without repeati
 msgid "Add %values% to %attribute%, keeping its existing values."
 msgstr "Add %values% to %attribute%, keeping its existing values."
 
+msgid "Added"
+msgstr "Added"
+
 msgid "All of the attributes %attributes% exist"
 msgstr "All of the attributes %attributes% exist"
 
@@ -67,6 +70,12 @@ msgstr "Assertions from %entities% are left as they are."
 msgid "At least one of:"
 msgstr "At least one of:"
 
+msgid "Attribute"
+msgstr "Attribute"
+
+msgid "Attributes received"
+msgstr "Attributes received"
+
 msgid "Attributes whose name matches %pattern%"
 msgstr "Attributes whose name matches %pattern%"
 
@@ -84,6 +93,9 @@ msgstr "Authproc rules"
 
 msgid "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
 msgstr "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
+
+msgid "Changed"
+msgstr "Changed"
 
 msgid "Configuration"
 msgstr "Configuration"
@@ -106,6 +118,9 @@ msgstr "Duplicate name"
 msgid "every value of %attribute% matches one of %values%"
 msgstr "every value of %attribute% matches one of %values%"
 
+msgid "Failed"
+msgstr "Failed"
+
 msgid "Failed to load"
 msgstr "Failed to load"
 
@@ -117,6 +132,9 @@ msgstr "For each of %attributes%, an attribute whose name matches it exists"
 
 msgid "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
 msgstr "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+
+msgid "From the entered attributes"
+msgstr "From the entered attributes"
 
 msgid "Hosted IdP"
 msgstr "Hosted IdP"
@@ -148,6 +166,9 @@ msgstr "Map the values of %source% to %target%:"
 msgid "Name errors"
 msgstr "Name errors"
 
+msgid "No changes"
+msgstr "No changes"
+
 msgid "No filter matches the search."
 msgstr "No filter matches the search."
 
@@ -163,20 +184,41 @@ msgstr "Only when %target% has no values yet."
 msgid "Origin"
 msgstr "Origin"
 
+msgid "Pick a service provider"
+msgstr "Pick a service provider"
+
+msgid "Pick a service provider."
+msgstr "Pick a service provider."
+
+msgid "Precondition false"
+msgstr "Precondition false"
+
 msgid "Precondition:"
 msgstr "Precondition:"
 
 msgid "Priority"
 msgstr "Priority"
 
+msgid "Produced by %filter%"
+msgstr "Produced by %filter%"
+
 msgid "Raw configuration"
 msgstr "Raw configuration"
+
+msgid "Release simulator"
+msgstr "Release simulator"
+
+msgid "Released attributes"
+msgstr "Released attributes"
 
 msgid "Remove every attribute except:"
 msgstr "Remove every attribute except:"
 
 msgid "Remove the values of %subject% that match %pattern%."
 msgstr "Remove the values of %subject% that match %pattern%."
+
+msgid "Removed"
+msgstr "Removed"
 
 msgid "Rename %source% to %destinations%."
 msgstr "Rename %source% to %destinations%."
@@ -189,6 +231,9 @@ msgstr "Replace each value of %subject% that matches %pattern% with %replacement
 
 msgid "Replace each value of %subject% that matches %pattern% with the matched text."
 msgstr "Replace each value of %subject% that matches %pattern% with the matched text."
+
+msgid "Result"
+msgstr "Result"
 
 msgid "Run this PHP code on the attributes:"
 msgstr "Run this PHP code on the attributes:"
@@ -214,14 +259,35 @@ msgstr "Set eduPersonTargetedID to an opaque identifier derived from %attribute%
 msgid "Show chain"
 msgstr "Show chain"
 
+msgid "Simulate"
+msgstr "Simulate"
+
+msgid "Simulate what this SP receives"
+msgstr "Simulate what this SP receives"
+
+msgid "Skipped"
+msgstr "Skipped"
+
 msgid "SP"
 msgstr "SP"
 
 msgid "Stop the login with an error when any of %attributes% has more than one value."
 msgstr "Stop the login with an error when any of %attributes% has more than one value."
 
+msgid "Submit to get more empty rows."
+msgstr "Submit to get more empty rows."
+
+msgid "The chain could not be built: these filters failed to load."
+msgstr "The chain could not be built: these filters failed to load."
+
 msgid "The chain has no filters."
 msgstr "The chain has no filters."
+
+msgid "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
+msgstr "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
+
+msgid "the filter did not run."
+msgstr "the filter did not run."
 
 msgid "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
 msgstr "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
@@ -256,6 +322,9 @@ msgstr "The result goes to %target%, replacing its values."
 msgid "The result is merged into %target%."
 msgstr "The result is merged into %target%."
 
+msgid "The SP receives no attributes."
+msgstr "The SP receives no attributes."
+
 msgid "The values are added to those %target% already has."
 msgstr "The values are added to those %target% already has."
 
@@ -265,8 +334,20 @@ msgstr "The values replace those %target% already has."
 msgid "Then:"
 msgstr "Then:"
 
+msgid "Trace"
+msgstr "Trace"
+
 msgid "Unnamed filter"
 msgstr "Unnamed filter"
+
+msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
+msgstr "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
+
+msgid "Values"
+msgstr "Values"
+
+msgid "Values, one per line"
+msgstr "Values, one per line"
 
 msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
 msgstr "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."

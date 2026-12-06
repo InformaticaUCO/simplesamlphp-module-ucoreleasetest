@@ -1,0 +1,369 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Test\Module\ucoreleasetest\Controller;
+
+use Locale;
+use PHPUnit\Framework\TestCase;
+use SimpleSAML\Configuration;
+use SimpleSAML\Error\BadRequest;
+use SimpleSAML\Error\Exception as SspException;
+use SimpleSAML\Error\NotFound;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\admin\Controller\Menu;
+use SimpleSAML\Module\ucoreleasetest\Controller\RulesController;
+use SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController;
+use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Utils;
+use SimpleSAML\XHTML\Template;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+final class SimulatorControllerTest extends TestCase
+{
+    private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
+
+    private const string SP_ONE = 'https://sp-one.example.org/sp';
+
+    private const string SP_TWO = 'https://sp-two.example.org/sp';
+
+    private const string SP_THREE = 'https://sp-three.example.org/sp';
+
+    private const array STUDENT = [
+        ['uid', 'student01'],
+        ['mail', 'student01@example.org'],
+        ['givenName', 'Ana'],
+        ['sn', 'Example'],
+    ];
+
+
+    private string $defaultLocale;
+
+
+    protected function setUp(): void
+    {
+        $this->defaultLocale = Locale::getDefault();
+        Locale::setDefault('en');
+        $_SERVER['REQUEST_URI'] = '/';
+        $this->useLanguage('en');
+    }
+
+
+    protected function tearDown(): void
+    {
+        Locale::setDefault($this->defaultLocale);
+        putenv('SIMPLESAMLPHP_CONFIG_DIR');
+        Configuration::clearInternalState();
+        MetaDataStorageHandler::clearInternalState();
+    }
+
+
+    public function testTheFormPostsTheCsrfTokenAndWarnsToUseMadeUpAttributes(): void
+    {
+        $html = $this->html($this->get());
+
+        $this->assertMatchesRegularExpression('#<form method="post"[^>]*>#', $html);
+        $this->assertStringContainsString('name="csrf" value="' . $this->token()->value() . '"', $html);
+        $this->assertStringContainsString('Use made-up attributes only', $html);
+    }
+
+
+    public function testReleasedAttributesAreShownWithTheFilterThatProducedEachValue(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#data-attribute="mail".*?<code>student01@alumni\.example\.org</code>.*?core:AttributeAlter \(55\)#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#data-attribute="uid".*?<code>student01</code>.*?From the entered attributes#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('data-attribute="givenName"', $html);
+    }
+
+
+    public function testEachRowCanHaveSeveralValuesOnePerLine(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [
+            ['uid', 'staff01'],
+            ['eduPersonAffiliation', "staff\r\nmember\n"],
+        ]));
+
+        $this->assertMatchesRegularExpression('#data-attribute="staffOnly".*?<code>yes</code>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#data-attribute="eduPersonAffiliation".*?<code>staff</code>.*?<code>member</code>.*?</tr>#s',
+            $html,
+        );
+    }
+
+
+    public function testTheTraceShowsEachFilterWithWhatItAddedChangedOrRemoved(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<td>50</td>.*?core:AttributeAdd \(50\).*?config\.php.*?Added.*?eduPersonAffiliation.*?member.*?</tr>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td>55</td>.*?' . preg_quote(self::SP_THREE, '#') . '.*?Changed.*?mail.*?'
+            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</tr>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<td>99</td>.*?Removed.*?givenName.*?Ana.*?</tr>#s', $html);
+        $this->assertMatchesRegularExpression('#<td>60</td>.*?Hosted IdP.*?</tr>#s', $html);
+    }
+
+
+    public function testTheTraceMarksFiltersWhosePreconditionWasFalse(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression('#<td>87</td>(?:(?!</tr>).)*Precondition false#s', $html);
+        $this->assertDoesNotMatchRegularExpression('#<td>86</td>(?:(?!</tr>).)*Precondition false#s', $html);
+    }
+
+
+    public function testTheTraceMarksSkippedFiltersWithTheReason(): void
+    {
+        $html = $this->html($this->simulate('https://sp-four.example.org/sp', self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<td>85</td>(?:(?!</tr>).)*Skipped(?:(?!</tr>).)*Interactive: it redirects the user#s',
+            $html,
+        );
+    }
+
+
+    public function testAFailingFilterIsMarkedWithItsErrorAndTheAttributesItReceived(): void
+    {
+        $html = $this->html($this->simulate('https://sp-throws.example.org/sp', self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<td>72</td>(?:(?!</tr>).)*Failed(?:(?!</tr>).)*The filter failed'
+            . '(?:(?!</tr>).)*Attributes received(?:(?!</tr>).)*before(?:(?!</tr>).)*</tr>#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('<td>73</td>', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+        $this->assertStringContainsString('The chain stopped at a failing filter', $html);
+    }
+
+
+    public function testLoadErrorsAreShownInsteadOfAResult(): void
+    {
+        $html = $this->html($this->simulate('https://sp-broken-load.example.org/sp', self::STUDENT));
+
+        $this->assertStringContainsString('The chain could not be built', $html);
+        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
+        $this->assertStringContainsString('nomodule:NoSuchFilter (73)', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+        $this->assertStringNotContainsString('Trace', $html);
+    }
+
+
+    public function testTheInputIsKeptAfterSubmit(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [['eduPersonAffiliation', "staff\nmember"], ['a"b', 'x<y']]));
+
+        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
+        $this->assertStringContainsString('value="eduPersonAffiliation"', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*>staff\nmember</textarea>#', $html);
+        $this->assertStringContainsString('value="a&quot;b"', $html);
+        $this->assertStringContainsString('>x&lt;y</textarea>', $html);
+    }
+
+
+    public function testThereAreAlwaysEmptyRowsToAddAttributes(): void
+    {
+        $html = $this->html($this->get());
+
+        $this->assertStringContainsString('name="attributes[0][name]"', $html);
+        $this->assertStringContainsString('name="attributes[2][values]"', $html);
+        $this->assertStringContainsString('value=""', $html);
+    }
+
+
+    public function testAPostWithoutAValidTokenIsRejectedAndNothingRuns(): void
+    {
+        $request = Request::create('/', 'POST', ['csrf' => 'forged', 'sp' => self::SP_ONE, 'attributes' => []]);
+
+        $this->expectException(BadRequest::class);
+
+        $this->controller()->index($request);
+    }
+
+
+    public function testWithoutAnSpTheFormAsksForOne(): void
+    {
+        $html = $this->html($this->simulate('', self::STUDENT));
+
+        $this->assertStringContainsString('Pick a service provider.', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testAnUnknownSpIsNotFound(): void
+    {
+        $this->expectException(NotFound::class);
+
+        $this->simulate('https://typo.example.org/sp', self::STUDENT);
+    }
+
+
+    public function testTheSpInTheQueryIsPicked(): void
+    {
+        $html = $this->html($this->get(['sp' => self::SP_TWO]));
+
+        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
+        $this->assertStringContainsString('<option value="' . self::SP_ONE . '">Library portal', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testTheRulesViewLinksToTheSimulatorForTheSpBeingViewed(): void
+    {
+        $rules = new RulesController(Configuration::getInstance(), $this->createStub(Utils\Auth::class), new Menu(), []);
+
+        $html = $this->html($rules->index(new Request(['sp' => self::SP_TWO])));
+
+        $this->assertStringContainsString('ucoreleasetest/simulate?sp=' . urlencode(self::SP_TWO) . '"', $html);
+    }
+
+
+    public function testAccessIsDeniedWithoutTheAdminLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->once())->method('requireAdmin')->willThrowException(new SspException('Not admin'));
+
+        $this->expectException(SspException::class);
+        $this->expectExceptionMessage('Not admin');
+
+        $this->get([], [], $auth);
+    }
+
+
+    public function testTheModuleMasterSwitchTurnsThePageOffBeforeTheLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->never())->method('requireAdmin');
+
+        $this->expectException(NotFound::class);
+
+        $this->get([], ['enabled' => false], $auth);
+    }
+
+
+    public function testAClientOutsideTheAllowedRangesGets403BeforeTheLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->never())->method('requireAdmin');
+        $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '203.0.113.9']);
+
+        $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']], $auth)->index($request);
+
+        $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
+    public function testThePageIsRenderedInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertStringContainsString('<title>Simulador de atributos</title>', $html);
+        $this->assertStringContainsString('Usa solo atributos inventados', $html);
+        $this->assertStringContainsString('Atributos liberados', $html);
+    }
+
+
+    public function testEveryTemplateMessageIsInTheCatalogue(): void
+    {
+        $source = (string) file_get_contents(__DIR__ . '/../../../templates/simulate.twig');
+        preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
+        $used = array_map(stripslashes(...), $matches[1]);
+        $po = (string) file_get_contents(__DIR__ . '/../../../locales/es/LC_MESSAGES/ucoreleasetest.po');
+        preg_match_all('/^msgid "(.+)"$/m', $po, $ids);
+
+        $this->assertNotSame([], $used);
+        $this->assertSame([], array_values(array_diff($used, array_map(stripcslashes(...), $ids[1]))));
+    }
+
+
+    private function useLanguage(string $language): void
+    {
+        putenv('SIMPLESAMLPHP_CONFIG_DIR=' . self::INSTALLATION . '/config');
+        Configuration::clearInternalState();
+        MetaDataStorageHandler::clearInternalState();
+        $config = Configuration::getInstance()->toArray();
+        $config['language.default'] = $language;
+        Configuration::setPreLoadedConfig(
+            Configuration::loadFromArray($config, '[ARRAY]', 'simplesaml'),
+            'config.php',
+        );
+    }
+
+
+    private function token(): CsrfToken
+    {
+        return new CsrfToken('fixture-secret', 'fixture-session');
+    }
+
+
+    /**
+     * @param array<string, string> $query
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function get(array $query = [], array $moduleConfig = [], ?Utils\Auth $auth = null): Response
+    {
+        return $this->controller($moduleConfig, $auth)->index(Request::create('/', 'GET', $query));
+    }
+
+
+    /**
+     * @param list<array{string, string}> $rows Attribute name and values, one per line
+     * @param array<string, mixed> $extra
+     */
+    private function simulate(string $sp, array $rows, array $extra = []): Response
+    {
+        $attributes = [];
+        foreach ($rows as [$name, $values]) {
+            $attributes[] = ['name' => $name, 'values' => $values];
+        }
+        $request = Request::create('/', 'POST', $extra + [
+            'csrf' => $this->token()->value(),
+            'sp' => $sp,
+            'attributes' => $attributes,
+        ]);
+
+        return $this->controller()->index($request);
+    }
+
+
+    private function html(Response $response): string
+    {
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $this->assertInstanceOf(Template::class, $response);
+
+        return $response->getContents();
+    }
+
+
+    /**
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function controller(array $moduleConfig = [], ?Utils\Auth $auth = null): SimulatorController
+    {
+        return new SimulatorController(
+            Configuration::getInstance(),
+            $auth ?? $this->createStub(Utils\Auth::class),
+            new Menu(),
+            $moduleConfig,
+            $this->token(),
+        );
+    }
+}
