@@ -4,7 +4,8 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine, release cases for PHPUnit and a CLI, and the rules view.
+The module is under construction: it has the chain engine, release cases for PHPUnit and a CLI, the rules view and the
+simulator.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -60,6 +61,49 @@ Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` a
 ```php
 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
 ```
+
+## Rules view
+
+An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the
+chain in run order: priority, name (class plus priority when unnamed), class, origin and raw configuration of each
+filter. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose key
+contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
+
+It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
+
+`describe()` is the engine operation behind it: the chain without building or running it.
+
+```php
+$description = $engine->describe('https://sp.example.org/sp'); // null: config and IdP filters only
+$description->filters; // FilterEntry and raw configuration of each filter, in run order
+```
+
+## Simulator
+
+An admin page (`module.php/ucoreleasetest/simulate`, also linked from the rules view for the SP shown) runs an SP's
+chain on attributes typed as name and values rows, one value per line. It shows the released attributes, each value
+with the filter that produced it, and a trace of every filter: what it added, changed or removed, or whether its
+precondition was false, it was skipped (with the reason) or it failed (with the error and the attributes it
+received). Filters that fail to load are listed instead of a result.
+
+For an SP with `authorize:Authorize`, it shows the filter's rules and whether the user is allowed or denied, and on a
+denial the attributes the filter blames and no released attributes. The engine runs the real filter, but its denial
+throws instead of redirecting to the 403 page, so the trace ends there with status `Denied` and
+`$result->authorizations` holds each filter's rules and outcome. A subclass of the filter would still redirect: add it to
+`skip.add`.
+
+Attributes can also be pasted as JSON or YAML (attribute name to list of values), which fills the rows without
+running anything, or loaded from a shared user fixture (`users:` of the release cases). For the latter, set
+`'cases.path'` in `module_ucoreleasetest.php` to a case file or a directory of them; the simulator lists each user
+as `<file>: <user>`. Without the option, or when the path cannot be read, there is no fixture list.
+
+Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
+admin login and follows `'enabled'` and `'allowed.ips'`.
+
+*Download as release case* (shown after a simulation that ran) gives `simulation.yaml`: a case with the SP, the
+attributes of the submitted form and the released attributes as `expected`, in the format below. It is built from the
+form at that moment, not from stored state, with the same serializer (`CaseSerializer`) the format has, so you can
+commit it as a regression test. It is not offered when a filter failed or could not be loaded.
 
 ## Release cases
 
@@ -276,22 +320,6 @@ release-cases:
     - vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
 ```
 
-## Rules view
-
-An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the
-chain in run order: priority, name (class plus priority when unnamed), class, origin and raw configuration of each
-filter. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose key
-contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
-
-It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
-
-`describe()` is the engine operation behind it: the chain without building or running it.
-
-```php
-$description = $engine->describe('https://sp.example.org/sp'); // null: config and IdP filters only
-$description->filters; // FilterEntry and raw configuration of each filter, in run order
-```
-
 ## Requirements
 
 - PHP `^8.3`
@@ -333,7 +361,7 @@ To run a SimpleSAMLphp with the module enabled
 composer install
 vendor/bin/sandbox up
 vendor/bin/sandbox smoke
-tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config
+tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches a real login
 ```
 
 `sandbox/` holds the module's configuration for it and two named filters for the e2e script.

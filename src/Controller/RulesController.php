@@ -16,13 +16,13 @@ use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\Module\ucoreleasetest\RulesView\RawConfig;
 use SimpleSAML\Module\ucoreleasetest\RulesView\Renderers;
+use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 use function array_map;
-use function implode;
 use function is_string;
 use function stripos;
 use function trim;
@@ -132,7 +132,7 @@ final class RulesController
         $t->addTemplatesFromModule('admin');
         $t->data['filters'] = $filters;
         $t->data['nameErrors'] = array_map(static fn (FilterError $e): string => $e->message, $description->errors);
-        $t->data['sps'] = $this->pickerOptions($engine->serviceProviderNames(), $this->term($request, 'spq'), $sp);
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), $this->term($request, 'spq'), $sp);
         $t->data['sp'] = $sp;
         $t->data['q'] = $term;
         $t->data['spq'] = $this->term($request, 'spq');
@@ -160,31 +160,5 @@ final class RulesController
     {
         // The masked text, so a secret cannot be found by searching for it
         return stripos($filter['label'] . "\n" . $filter['class'] . "\n" . $filter['config'], $term) !== false;
-    }
-
-
-    /**
-     * @param array<string, list<string>> $names
-     * @return list<array{entityId: string, label: string}>
-     */
-    private function pickerOptions(array $names, string $term, ?string $picked): array
-    {
-        $options = [];
-        foreach ($names as $entityId => $displayNames) {
-            $entityId = (string) $entityId;
-            if (
-                $term !== ''
-                && $entityId !== $picked
-                && stripos(implode("\n", [$entityId, ...$displayNames]), $term) === false
-            ) {
-                continue;
-            }
-            $options[] = [
-                'entityId' => $entityId,
-                'label' => isset($displayNames[0]) ? $displayNames[0] . ' (' . $entityId . ')' : $entityId,
-            ];
-        }
-
-        return $options;
     }
 }

@@ -8,6 +8,7 @@ use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 
 use function array_map;
@@ -108,6 +109,11 @@ final class CaseRunner
                 $error->filter->origin,
                 $error->message,
             );
+        }
+        foreach ($chain->trace as $entry) {
+            if ($entry->status === FilterStatus::Denied) {
+                $errors[] = sprintf('denied by %s at %s', $entry->filter->label(), $entry->filter->origin);
+            }
         }
 
         return new CaseResult($case, AttributeDiff::between(

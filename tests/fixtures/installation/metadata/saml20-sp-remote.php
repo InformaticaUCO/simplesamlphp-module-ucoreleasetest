@@ -15,6 +15,8 @@ $metadata['https://sp-two.example.org/sp'] = [
     'AssertionConsumerService' => 'https://sp-two.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-two.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+    'attributes.NameFormat' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:basic',
+    'attributeencodings' => ['uid' => 'base64'],
     'authproc' => [
         80 => ['class' => 'core:AttributeAdd', 'chainOrder' => ['sp']],
         95 => [
@@ -137,5 +139,28 @@ $metadata['https://sp-secret.example.org/sp'] = [
         41 => ['class' => 'core:AttributeAdd', 'note' => ['<b>not markup</b>']],
         42 => ['class' => 'core:PHP', 'code' => "\$attributes['x'] = ['<i>y</i>'];\n"],
         43 => ['class' => 'core:AttributeAdd', 'apiToken' => ['fixture-api-token']],
+    ],
+];
+
+// Only staff and faculty get in; the filter after it runs only for them
+$metadata['https://sp-authorize.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-authorize.example.org/sp/acs',
+    'authproc' => [
+        70 => ['class' => 'authorize:Authorize', 'eduPersonAffiliation' => ['/^staff$/', '/^faculty$/']],
+        75 => ['class' => 'core:AttributeAdd', 'afterAuthorize' => ['yes']],
+    ],
+];
+
+// Alumni are kept out, and banned users of this SP
+$metadata['https://sp-authorize-deny.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-authorize-deny.example.org/sp/acs',
+    'authproc' => [
+        70 => [
+            'class' => 'authorize:Authorize',
+            'deny' => true,
+            'regex' => false,
+            'eduPersonAffiliation' => ['alum'],
+            'eduPersonEntitlement' => ['banned', 'spEntityIDs' => ['https://sp-authorize-deny.example.org/sp']],
+        ],
     ],
 ];

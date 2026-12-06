@@ -1,0 +1,3 @@
+{%- for option in sps %}
+            <option value="{{ option.entityId }}"{% if option.entityId == sp %} selected{% endif %}>{{ option.label }}</option>
+{%- endfor %}

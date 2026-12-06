@@ -10,6 +10,7 @@ use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\authorize\Auth\Process\Authorize;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use Throwable;
 
@@ -19,6 +20,7 @@ use function array_key_exists;
 use function array_key_first;
 use function array_keys;
 use function array_map;
+use function array_replace;
 use function array_slice;
 use function array_values;
 use function count;
@@ -64,6 +66,47 @@ final class ChainEngine
         $nameErrors = [];
         [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId, $nameErrors);
 
+        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $nameErrors);
+    }
+
+
+    /**
+     * Runs one filter on its own, built and run as in a chain: same builder, skip list and error handling.
+     * It sees the SP's metadata, but not the rest of the chain.
+     *
+     * @param array<mixed> $filterConfig The filter as written in an authproc array, class included
+     * @param array<string, mixed> $attributes The user's attributes
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function runFilter(
+        string $spEntityId,
+        array $filterConfig,
+        array $attributes,
+        ?FilterEntry $entry = null,
+    ): ChainResult {
+        $idpMetadata = $this->metadata->getMetaData($this->idpEntityId(), self::IDP_HOSTED);
+        $spMetadata = $this->spMetadata($spEntityId);
+        $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
+        $entry ??= new FilterEntry('', 0, $class);
+
+        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata, []);
+    }
+
+
+    /**
+     * @param list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}> $configured
+     * @param array<string, mixed> $attributes
+     * @param array<mixed> $idpMetadata
+     * @param array<mixed> $spMetadata
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors
+     */
+    private function simulate(
+        array $configured,
+        array $attributes,
+        array $idpMetadata,
+        array $spMetadata,
+        array $nameErrors,
+    ): ChainResult {
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $entries = [];
         $skipped = [];
@@ -78,7 +121,14 @@ final class ChainEngine
             }
             $entries[] = $entry;
             try {
-                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+                $filter = $this->build($entry->priority, $filterConfig);
+                if ($filter::class === Authorize::class) {
+                    $filter = $this->build(
+                        $entry->priority,
+                        array_replace($filterConfig, ['class' => SimulatedAuthorize::class]),
+                    );
+                }
+                $filters[] = [$entry, $filter];
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
             }
@@ -96,6 +146,7 @@ final class ChainEngine
             ProcessingChain::FILTERS_INDEX => [],
         ];
         $trace = [];
+        $denial = null;
         foreach ($filters as [$entry, $filter]) {
             $stage = FilterError::PRECONDITION;
             /** @var array<string, mixed> $received */
@@ -111,6 +162,10 @@ final class ChainEngine
                     $filter->process($state);
                     $status = FilterStatus::Ran;
                 }
+            } catch (AccessDenied $e) {
+                $denial = $e;
+                $trace[] = new TraceEntry($entry, FilterStatus::Denied, $received);
+                break;
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
                 $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
@@ -119,10 +174,148 @@ final class ChainEngine
             $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
         }
 
-        /** @var array<string, mixed> $released */
-        $released = $state['Attributes'];
+        /** @var array<string, mixed> $released A denied login sends the SP nothing */
+        $released = $denial === null ? $state['Attributes'] : [];
 
-        return new ChainResult($released, $entries, $trace, [...$nameErrors, ...$errors], true, $skipped);
+        return new ChainResult(
+            $released,
+            $entries,
+            $trace,
+            [...$nameErrors, ...$errors],
+            true,
+            $skipped,
+            $this->authorizations($filters, $trace, $denial),
+        );
+    }
+
+
+    /**
+     * @param list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, \SimpleSAML\Auth\ProcessingFilter|string}> $filters
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace
+     * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck>
+     */
+    private function authorizations(array $filters, array $trace, ?AccessDenied $denial): array
+    {
+        $checks = [];
+        foreach ($filters as [$entry, $filter]) {
+            if (!$filter instanceof SimulatedAuthorize) {
+                continue;
+            }
+            $status = null;
+            foreach ($trace as $traced) {
+                if ($traced->filter === $entry) {
+                    $status = $traced->status;
+                }
+            }
+            $checks[] = new AuthorizeCheck(
+                $entry,
+                $filter->rules(),
+                $filter->denies(),
+                $filter->usesRegex(),
+                $filter->spEntityIds(),
+                match ($status) {
+                    FilterStatus::Ran => AuthorizeOutcome::Allowed,
+                    FilterStatus::Denied => AuthorizeOutcome::Denied,
+                    FilterStatus::PreconditionFalse => AuthorizeOutcome::PreconditionFalse,
+                    default => AuthorizeOutcome::NotRun,
+                },
+                $status === FilterStatus::Denied ? $denial->failedAttributes ?? [] : [],
+            );
+        }
+
+        return $checks;
+    }
+
+
+    /**
+     * The metadata of the hosted IdP and of the SP, which decide how the attributes are encoded.
+     *
+     * @return array{array<mixed>, array<mixed>}
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function metadataFor(string $spEntityId): array
+    {
+        return [
+            $this->metadata->getMetaData($this->idpEntityId(), self::IDP_HOSTED),
+            $this->spMetadata($spEntityId),
+        ];
+    }
+
+
+    /**
+     * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, loading each filter to find the ones that fail, without running them.
+     *
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function describe(?string $spEntityId): ChainDescription
+    {
+        $idpEntityId = $this->idpEntityId();
+        $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
+        $chains = [
+            'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
+            $idpEntityId => $idpMetadata['authproc'] ?? [],
+        ];
+        if ($spEntityId !== null) {
+            $chains[$spEntityId] = $this->spMetadata($spEntityId)['authproc'] ?? [];
+        }
+
+        $errors = [];
+        $filters = [];
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
+        foreach ($this->mergedChain($errors, $chains) as [$entry, $filterConfig]) {
+            $skipReason = $skipList->reasonFor($entry->class);
+            $loadError = null;
+            if ($skipReason === null) {
+                try {
+                    $this->build($entry->priority, $filterConfig);
+                } catch (Throwable $e) {
+                    $loadError = $e->getMessage();
+                }
+            }
+            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
+        }
+
+        return new ChainDescription($idpEntityId, $filters, $errors);
+    }
+
+
+    /**
+     * @return list<string> The entity IDs of the SPs in the metadata
+     */
+    public function serviceProviders(): array
+    {
+        return array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE)));
+    }
+
+
+    /**
+     * @return array<string, list<string>> Each SP entity ID with its display names, English first
+     */
+    public function serviceProviderNames(): array
+    {
+        $names = [];
+        foreach ($this->metadata->getList(self::SP_REMOTE) as $entityId => $metadata) {
+            $found = [];
+            foreach ([$metadata['name'] ?? null, $metadata['UIInfo']['DisplayName'] ?? null] as $source) {
+                if (is_string($source)) {
+                    $found[] = $source;
+                } elseif (is_array($source)) {
+                    ksort($source);
+                    // English first: it is the one shown
+                    $source = ['en' => $source['en'] ?? null] + $source;
+                    $found = [...$found, ...array_filter($source, is_string(...))];
+                }
+            }
+            $names[(string) $entityId] = array_values(array_unique($found));
+        }
+
+        return $names;
+    }
+
+
+    private function idpEntityId(): string
+    {
+        return (string) array_key_first($this->metadata->getList(self::IDP_HOSTED));
     }
 
 
@@ -231,79 +424,27 @@ final class ChainEngine
 
 
     /**
-     * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, loading each filter to find the ones that fail, without running them.
-     *
-     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors Name errors are appended here
+     * @return array{
+     *     array<string, mixed>,
+     *     array<string, mixed>,
+     *     list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
+     * } The hosted IdP metadata, the SP metadata and the configured chain
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException
      */
-    public function describe(?string $spEntityId): ChainDescription
+    private function configure(string $spEntityId, array &$nameErrors): array
     {
         $idpEntityId = $this->idpEntityId();
         $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
-        $chains = [
+        $spMetadata = $this->spMetadata($spEntityId);
+
+        $configured = $this->mergedChain($nameErrors, [
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
-        ];
-        if ($spEntityId !== null) {
-            $chains[$spEntityId] = $this->spMetadata($spEntityId)['authproc'] ?? [];
-        }
+            $spEntityId => $spMetadata['authproc'] ?? [],
+        ]);
 
-        $errors = [];
-        $filters = [];
-        $skipList = SkipList::fromConfiguration($this->moduleConfig());
-        foreach ($this->mergedChain($errors, $chains) as [$entry, $filterConfig]) {
-            $skipReason = $skipList->reasonFor($entry->class);
-            $loadError = null;
-            if ($skipReason === null) {
-                try {
-                    $this->build($entry->priority, $filterConfig);
-                } catch (Throwable $e) {
-                    $loadError = $e->getMessage();
-                }
-            }
-            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
-        }
-
-        return new ChainDescription($idpEntityId, $filters, $errors);
-    }
-
-
-    /**
-     * @return list<string> The entity IDs of the SPs in the metadata
-     */
-    public function serviceProviders(): array
-    {
-        return array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE)));
-    }
-
-
-    /**
-     * @return array<string, list<string>> Each SP entity ID with its display names, English first
-     */
-    public function serviceProviderNames(): array
-    {
-        $names = [];
-        foreach ($this->metadata->getList(self::SP_REMOTE) as $entityId => $metadata) {
-            $found = [];
-            foreach ([$metadata['name'] ?? null, $metadata['UIInfo']['DisplayName'] ?? null] as $source) {
-                if (is_string($source)) {
-                    $found[] = $source;
-                } elseif (is_array($source)) {
-                    ksort($source);
-                    // English first: it is the one shown
-                    $source = ['en' => $source['en'] ?? null] + $source;
-                    $found = [...$found, ...array_filter($source, is_string(...))];
-                }
-            }
-            $names[(string) $entityId] = array_values(array_unique($found));
-        }
-
-        return $names;
-    }
-
-
-    private function idpEntityId(): string
-    {
-        return (string) array_key_first($this->metadata->getList(self::IDP_HOSTED));
+        return [$idpMetadata, $spMetadata, $configured];
     }
 
 
@@ -322,30 +463,6 @@ final class ChainEngine
                 self::SP_REMOTE,
             ));
         }
-    }
-
-
-    /**
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors Name errors are appended here
-     * @return array{
-     *     array<string, mixed>,
-     *     array<string, mixed>,
-     *     list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
-     * } The hosted IdP metadata, the SP metadata and the configured chain
-     */
-    private function configure(string $spEntityId, array &$nameErrors): array
-    {
-        $idpEntityId = $this->idpEntityId();
-        $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
-        $spMetadata = $this->spMetadata($spEntityId);
-
-        $configured = $this->mergedChain($nameErrors, [
-            'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
-            $idpEntityId => $idpMetadata['authproc'] ?? [],
-            $spEntityId => $spMetadata['authproc'] ?? [],
-        ]);
-
-        return [$idpMetadata, $spMetadata, $configured];
     }
 
 

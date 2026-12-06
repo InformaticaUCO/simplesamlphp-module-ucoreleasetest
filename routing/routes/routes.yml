@@ -5,3 +5,15 @@ ucoreleasetest-rules:
   defaults:
     _controller: 'SimpleSAML\Module\ucoreleasetest\Controller\RulesController::index'
   methods: [GET]
+
+ucoreleasetest-simulate:
+  path: /simulate
+  defaults:
+    _controller: 'SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController::index'
+  methods: [GET, POST]
+
+ucoreleasetest-simulate-filter:
+  path: /simulate/filter
+  defaults:
+    _controller: 'SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController::filter'
+  methods: [GET, POST]

@@ -167,6 +167,21 @@ final class CaseRunnerTest extends TestCase
     }
 
 
+    public function testADeniedLoginFailsTheCaseNamingTheFilter(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'denied',
+            'https://sp-authorize.example.org/sp',
+            ['uid' => ['student01']],
+            ['uid' => ['student01']],
+        ));
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['denied by authorize:Authorize (70) at https://sp-authorize.example.org/sp'], $result->errors);
+    }
+
+
     public function testAnUnknownSpFailsTheCase(): void
     {
         $result = $this->runner()->run(new ReleaseCase(

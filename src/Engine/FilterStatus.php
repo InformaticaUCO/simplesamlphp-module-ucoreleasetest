@@ -10,4 +10,6 @@ enum FilterStatus
     case PreconditionFalse;
     case Skipped;
     case Failed;
+    /** An authorize:Authorize filter denied access: the login stops there */
+    case Denied;
 }

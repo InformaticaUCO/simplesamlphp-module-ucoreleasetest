@@ -934,4 +934,110 @@ final class ChainEngineTest extends TestCase
             array_map(static fn (FilterError $e): array => [$e->filter->priority, $e->stage], $check->errors),
         );
     }
+
+
+    /**
+     * @param array<mixed> $filterConfig
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function runFilter(array $filterConfig, array $moduleConfig = []): ChainResult
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray($moduleConfig),
+        );
+
+        return $engine->runFilter(self::SP_ONE, $filterConfig, self::USER);
+    }
+
+
+    public function testASingleFilterRunsAloneOnTheGivenAttributes(): void
+    {
+        $result = $this->runFilter(['class' => 'core:AttributeAdd', 'marker' => ['added']]);
+
+        $this->assertTrue($result->chainRan);
+        $this->assertSame(['added'], $result->attributes['marker']);
+        $this->assertSame(['student01'], $result->attributes['uid']);
+        $this->assertCount(1, $result->trace);
+        $this->assertSame(FilterStatus::Ran, $result->trace[0]->status);
+        $this->assertSame('core:AttributeAdd', $result->trace[0]->filter->class);
+        $this->assertSame(['marker' => ['added']], $result->trace[0]->added);
+    }
+
+
+    public function testASingleFilterOfTheChainIsNotRunWithTheRestOfTheChain(): void
+    {
+        $result = $this->runFilter(['class' => 'core:AttributeAdd', 'marker' => ['added']]);
+
+        $this->assertArrayNotHasKey('chainOrder', $result->attributes);
+    }
+
+
+    public function testASingleFilterHonoursThePrecondition(): void
+    {
+        $result = $this->runFilter([
+            'class' => 'core:AttributeAdd',
+            'marker' => ['added'],
+            '%precondition' => 'return in_array("nobody", $attributes["uid"] ?? [], true);',
+        ]);
+
+        $this->assertSame(FilterStatus::PreconditionFalse, $result->trace[0]->status);
+        $this->assertArrayNotHasKey('marker', $result->attributes);
+    }
+
+
+    public function testASingleFilterOnTheSkipListIsNotRun(): void
+    {
+        $result = $this->runFilter(['class' => 'consent:Consent', 'store' => 'consent:Cookie']);
+
+        $this->assertSame(FilterStatus::Skipped, $result->trace[0]->status);
+        $this->assertStringContainsString('Interactive', (string) $result->trace[0]->reason);
+        $this->assertSame(self::USER, $result->attributes);
+    }
+
+
+    public function testASingleFilterThatCannotBeBuiltIsALoadError(): void
+    {
+        $result = $this->runFilter(['class' => 'nomodule:NoSuchFilter']);
+
+        $this->assertFalse($result->chainRan);
+        $this->assertCount(1, $result->errors);
+        $this->assertSame(FilterError::LOAD, $result->errors[0]->stage);
+        $this->assertStringContainsString('nomodule', $result->errors[0]->message);
+    }
+
+
+    public function testASingleFilterThatThrowsIsReportedWithTheAttributesItReceived(): void
+    {
+        $result = $this->runFilter(['class' => ThrowingFilter::class]);
+
+        $this->assertSame(FilterStatus::Failed, $result->trace[0]->status);
+        $this->assertSame(FilterError::RUN, $result->errors[0]->stage);
+        $this->assertSame('The filter failed', $result->errors[0]->message);
+        $this->assertSame(self::USER, $result->errors[0]->attributes);
+    }
+
+
+    public function testASingleFilterWithoutAClassIsALoadError(): void
+    {
+        $result = $this->runFilter(['marker' => ['added']]);
+
+        $this->assertFalse($result->chainRan);
+        $this->assertSame(FilterError::LOAD, $result->errors[0]->stage);
+    }
+
+
+    public function testASingleFilterOfAnUnknownSpIsAnError(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+        );
+
+        $this->expectException(UnknownEntityException::class);
+
+        $engine->runFilter('https://typo.example.org/sp', ['class' => 'core:AttributeAdd'], self::USER);
+    }
 }

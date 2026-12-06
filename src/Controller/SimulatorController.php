@@ -1,0 +1,627 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Module\ucoreleasetest\Controller;
+
+use InvalidArgumentException;
+use SimpleSAML\Configuration;
+use SimpleSAML\Error\BadRequest;
+use SimpleSAML\Error\NotFound;
+use SimpleSAML\Locale\Translate;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\admin\Controller\Menu;
+use SimpleSAML\Module\ucoreleasetest\AccessGuard;
+use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeOutcome;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
+use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\FilterConfigParser;
+use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
+use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
+use SimpleSAML\Module\ucoreleasetest\SpPicker;
+use SimpleSAML\Utils;
+use SimpleSAML\XHTML\Template;
+use Stringable;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+use function array_fill;
+use function array_filter;
+use function array_is_list;
+use function array_keys;
+use function array_map;
+use function array_values;
+use function get_debug_type;
+use function implode;
+use function is_array;
+use function is_bool;
+use function is_scalar;
+use function is_string;
+use function json_encode;
+use function preg_split;
+use function trim;
+
+/**
+ * Admin page that runs an SP's chain on made-up attributes and shows what it releases and why.
+ * Nothing entered is stored or logged: the result is built from the posted form and only rendered.
+ */
+final class SimulatorController
+{
+    private const int EMPTY_ROWS = 3;
+
+    private const string CASE_FILE = 'simulation.yaml';
+
+
+    private Configuration $config;
+
+    private Utils\Auth $authUtils;
+
+    private Menu $menu;
+
+    private Configuration $moduleConfig;
+
+    private AccessGuard $guard;
+
+
+    /**
+     * @param array<string, mixed>|null $moduleConfig An array, not a Configuration: SimpleSAMLphp autowires
+     *     every Configuration argument with config.php
+     */
+    public function __construct(
+        ?Configuration $config = null,
+        ?Utils\Auth $authUtils = null,
+        ?Menu $menu = null,
+        ?array $moduleConfig = null,
+        private ?CsrfToken $csrf = null,
+    ) {
+        $this->config = $config ?? Configuration::getInstance();
+        $this->authUtils = $authUtils ?? new Utils\Auth();
+        $this->menu = $menu ?? new Menu();
+        $this->moduleConfig = $moduleConfig === null
+            ? ModuleConfig::load()
+            : Configuration::loadFromArray($moduleConfig);
+        $this->guard = new AccessGuard($this->moduleConfig);
+    }
+
+
+    public function index(Request $request): Response
+    {
+        $denied = $this->enter($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $posted = $request->isMethod('POST');
+        $input = $posted ? $request->request->all() : $request->query->all();
+        if ($posted && !$this->token()->isValid($input['csrf'] ?? null)) {
+            throw new BadRequest('The form token is missing or wrong: reload the simulator and try again.');
+        }
+        $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
+        $rows = $this->rows($input['attributes'] ?? []);
+
+        [$fixtures, $fixtureError] = $this->fixtures();
+        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
+        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
+        $fillError = null;
+        if ($fill === 'paste') {
+            [$filled, $fillError] = $this->pasted($paste);
+        } elseif ($fill === 'fixture') {
+            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
+            $filled = $fixtures[$key] ?? null;
+            $fillError = $filled === null ? 'fixture' : null;
+        }
+        if ($fill !== null && isset($filled)) {
+            $rows = $this->rowsOf($filled);
+        }
+
+        $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
+        $result = null;
+        if ($posted && $fill === null && $sp !== null) {
+            try {
+                $result = $this->present($engine, $engine->run($sp, $entered = $this->attributes($rows)), $sp, $entered);
+            } catch (UnknownEntityException $e) {
+                throw new NotFound($e->getMessage());
+            }
+            if (isset($input['download']) && $result['downloadable']) {
+                return $this->download($sp, $this->attributes($rows), $result['released']);
+            }
+        }
+
+        $t = new Template($this->config, 'ucoreleasetest:simulate.twig');
+        // For the admin menu include
+        $t->addTemplatesFromModule('admin');
+        $t->data['csrf'] = $this->token()->value();
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sp'] = $sp;
+        $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
+        $t->data['missingSp'] = $posted && $fill === null && $sp === null;
+        $t->data['result'] = $result;
+        $t->data['paste'] = $paste;
+        $t->data['fixtures'] = array_keys($fixtures ?? []);
+        $t->data['fixtureError'] = $fixtureError;
+        $t->data['fillError'] = $fillError;
+
+        return $this->withMenu($t);
+    }
+
+
+    /**
+     * The shared user fixtures of the release cases the module is pointed at.
+     *
+     * @return array{array<string, array<string, list<mixed>>>|null, string|null} The fixtures, or null with the
+     *     reason they cannot be read; null without a reason when no cases path is configured
+     */
+    private function fixtures(): array
+    {
+        $path = $this->moduleConfig->getOptionalString('cases.path', null);
+        if ($path === null || $path === '') {
+            return [null, null];
+        }
+        try {
+            return [CaseFile::usersIn($path), null];
+        } catch (CaseFileException $e) {
+            return [null, $e->getMessage()];
+        }
+    }
+
+
+    /**
+     * Attributes pasted as JSON or YAML: attribute name to list of values.
+     *
+     * @return array{array<string, list<string>>|null, string|null} The attributes, or null with the error
+     */
+    private function pasted(string $text): array
+    {
+        $parsed = trim($text) === '' ? [] : FilterConfigParser::parse($text);
+        if ($parsed === null) {
+            return [null, 'parse'];
+        }
+        $attributes = [];
+        foreach ($parsed as $name => $values) {
+            if (!is_string($name) || !is_array($values) || !array_is_list($values)) {
+                return [null, 'shape'];
+            }
+            foreach ($values as $value) {
+                if (!is_scalar($value)) {
+                    return [null, 'shape'];
+                }
+            }
+            $attributes[$name] = array_map($this->display(...), $values);
+        }
+
+        return [$attributes, null];
+    }
+
+
+    /**
+     * @param array<string, list<mixed>> $attributes
+     * @return list<array{name: string, values: string}>
+     */
+    private function rowsOf(array $attributes): array
+    {
+        $rows = [];
+        foreach ($attributes as $name => $values) {
+            $rows[] = ['name' => (string) $name, 'values' => implode("\n", array_map($this->display(...), $values))];
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * Tests one filter alone on made-up attributes: one of the SP's chain or one pasted as JSON or YAML.
+     */
+    public function filter(Request $request): Response
+    {
+        $denied = $this->enter($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $posted = $request->isMethod('POST');
+        $input = $posted ? $request->request->all() : $request->query->all();
+        if ($posted && !$this->token()->isValid($input['csrf'] ?? null)) {
+            throw new BadRequest('The form token is missing or wrong: reload the filter test and try again.');
+        }
+        $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
+        $picked = is_string($input['filter'] ?? null) ? $input['filter'] : '';
+        $config = is_string($input['config'] ?? null) ? $input['config'] : '';
+        $rows = $this->rows($input['attributes'] ?? []);
+        $attributes = $this->attributes($rows);
+
+        $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
+        $chain = [];
+        $result = null;
+        $error = null;
+        try {
+            $chain = $sp === null ? [] : $engine->describe($sp)->filters;
+            if ($posted && $sp !== null) {
+                [$entry, $filterConfig, $error] = $this->chosenFilter($chain, $picked, $config);
+                if ($filterConfig !== null) {
+                    $result = $this->present(null, $engine->runFilter($sp, $filterConfig, $attributes, $entry), $sp, $attributes);
+                }
+            }
+        } catch (UnknownEntityException $e) {
+            throw new NotFound($e->getMessage());
+        }
+
+        $t = new Template($this->config, 'ucoreleasetest:simulate-filter.twig');
+        // For the admin menu include
+        $t->addTemplatesFromModule('admin');
+        $t->data['csrf'] = $this->token()->value();
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sp'] = $sp;
+        $t->data['chain'] = array_map(
+            static fn (DescribedFilter $f): array => [
+                'value' => self::filterKey($f->filter),
+                'label' => $f->filter->label() . ' - ' . $f->filter->origin,
+            ],
+            $chain,
+        );
+        $t->data['picked'] = $picked;
+        $t->data['config'] = $config;
+        $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
+        $t->data['before'] = $this->displayAttributes($attributes);
+        $t->data['error'] = $error;
+        $t->data['result'] = $result;
+
+        return $this->withMenu($t);
+    }
+
+
+    /**
+     * The pasted configuration when there is one, else the picked filter of the chain.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter> $chain
+     * @return array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry|null, array<mixed>|null, string|null} The filter, its configuration and the
+     *     reason there is none: 'invalid', 'noclass' or 'none'
+     */
+    private function chosenFilter(array $chain, string $picked, string $pasted): array
+    {
+        if (trim($pasted) !== '') {
+            $config = FilterConfigParser::parse($pasted);
+            if ($config === null) {
+                return [null, null, 'invalid'];
+            }
+
+            return FilterConfigParser::hasClass($config) ? [null, $config, null] : [null, null, 'noclass'];
+        }
+        foreach ($chain as $described) {
+            if (self::filterKey($described->filter) === $picked) {
+                return [$described->filter, $described->config, null];
+            }
+        }
+
+        return [null, null, 'none'];
+    }
+
+
+    private static function filterKey(FilterEntry $filter): string
+    {
+        return $filter->priority . '@' . $filter->origin;
+    }
+
+
+    /**
+     * The checks every page of the simulator starts with.
+     */
+    private function enter(Request $request): ?Response
+    {
+        $denied = $this->guard->check($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+        // Before the login, so a disabled page does not reveal it exists
+        if (!$this->moduleConfig->getOptionalBoolean('enabled', true)) {
+            throw new NotFound();
+        }
+        $this->authUtils->requireAdmin();
+
+        return null;
+    }
+
+
+    /**
+     * Created after the login, which is what gives the session its ID.
+     */
+    private function token(): CsrfToken
+    {
+        return $this->csrf ??= CsrfToken::forCurrentSession();
+    }
+
+
+    private function withMenu(Template $t): Template
+    {
+        $this->menu->addOption('logout', $this->authUtils->getAdminLogoutURL(), Translate::noop('Log out'));
+        $template = $this->menu->insert($t);
+        $template->getLocalization()->addModuleDomain('ucoreleasetest');
+
+        return $template;
+    }
+
+
+    /**
+     * The simulation as a release case file, built from the submitted form and the result just computed.
+     *
+     * @param array<string, list<string>> $attributes
+     * @param list<array{name: string, values: list<array{value: string, producer: string|null}>}> $released
+     */
+    private function download(string $sp, array $attributes, array $released): Response
+    {
+        $expected = [];
+        foreach ($released as $attribute) {
+            $expected[$attribute['name']] = array_map(
+                static fn (array $value): string => $value['value'],
+                $attribute['values'],
+            );
+        }
+        $case = new ReleaseCase(self::CASE_FILE, 'simulated user', $sp, $attributes, $expected);
+
+        return new Response(CaseSerializer::toYaml([$case]), Response::HTTP_OK, [
+            'Content-Type' => 'text/yaml; charset=UTF-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, self::CASE_FILE),
+        ]);
+    }
+
+
+    /**
+     * The attribute rows as entered, without the empty ones.
+     *
+     * @return list<array{name: string, values: string}>
+     */
+    private function rows(mixed $input): array
+    {
+        $rows = [];
+        foreach (is_array($input) ? $input : [] as $row) {
+            $name = is_array($row) && is_string($row['name'] ?? null) ? trim($row['name']) : '';
+            $values = is_array($row) && is_string($row['values'] ?? null) ? trim($row['values']) : '';
+            if ($name !== '' || $values !== '') {
+                $rows[] = ['name' => $name, 'values' => $values];
+            }
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * One value per line; rows without a name or values are left out, and repeated names merged.
+     *
+     * @param list<array{name: string, values: string}> $rows
+     * @return array<string, list<string>>
+     */
+    private function attributes(array $rows): array
+    {
+        $attributes = [];
+        foreach ($rows as ['name' => $name, 'values' => $values]) {
+            $lines = array_values(array_filter(
+                array_map(trim(...), preg_split('/\R/', $values) ?: []),
+                static fn (string $line): bool => $line !== '',
+            ));
+            if ($name !== '' && $lines !== []) {
+                $attributes[$name] = [...$attributes[$name] ?? [], ...$lines];
+            }
+        }
+
+        return $attributes;
+    }
+
+
+    /**
+     * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine|null $engine Null for a single filter, which has no before-SP or SAML view
+     * @param array<string, list<string>> $entered
+     * @return array{
+     *     downloadable: bool,
+     *     released: list<array{name: string, values: list<array{value: string, producer: string|null}>}>,
+     *     ...
+     * }
+     */
+    private function present(?ChainEngine $engine, ChainResult $result, string $sp, array $entered): array
+    {
+        $errors = ['load' => [], 'name' => []];
+        $failures = [];
+        foreach ($result->errors as $error) {
+            if ($error->stage === FilterError::LOAD || $error->stage === FilterError::NAME) {
+                $errors[$error->stage][] = ['label' => $error->filter->label(), 'message' => $error->message];
+            } else {
+                $failures[] = $error;
+            }
+        }
+
+        $released = [];
+        foreach ($result->attributes as $name => $values) {
+            $released[] = [
+                'name' => (string) $name,
+                'values' => array_map(
+                    fn (mixed $value): array => [
+                        'value' => $this->display($value),
+                        'producer' => $result->producedBy((string) $name, $value)?->label(),
+                    ],
+                    array_values((array) $values),
+                ),
+            ];
+        }
+
+        $trace = [];
+        $failed = false;
+        foreach ($result->trace as $entry) {
+            $failure = null;
+            foreach ($failures as $error) {
+                if ($error->filter === $entry->filter) {
+                    $failure = [
+                        'message' => $error->message,
+                        'received' => $this->displayAttributes($error->attributes ?? []),
+                    ];
+                }
+            }
+            $failed = $failed || $entry->status === FilterStatus::Failed;
+            $trace[] = [
+                'priority' => $entry->filter->priority,
+                'label' => $entry->filter->label(),
+                'class' => $entry->filter->class,
+                'origin' => $entry->filter->origin,
+                'originKind' => $this->originKind($entry->filter, $sp),
+                'status' => match ($entry->status) {
+                    FilterStatus::Ran => 'ran',
+                    FilterStatus::PreconditionFalse => 'precondition',
+                    FilterStatus::Skipped => 'skipped',
+                    FilterStatus::Failed => 'failed',
+                    FilterStatus::Denied => 'denied',
+                },
+                'reason' => $entry->reason,
+                'failure' => $failure,
+                'added' => $this->displayAttributes($entry->added),
+                'changed' => array_map(
+                    fn (array $changes): array => array_map(
+                        fn (array $change): array => [
+                            'from' => $this->display($change['from']),
+                            'to' => $this->display($change['to']),
+                        ],
+                        $changes,
+                    ),
+                    $entry->changed,
+                ),
+                'removed' => $this->displayAttributes($entry->removed),
+            ];
+        }
+
+        $beforeSp = null;
+        $saml = null;
+        $completed = $result->chainRan && !$failed && !$result->denied();
+        if ($engine !== null && $completed) {
+            $beforeSp = $this->beforeSp($result, $sp, $entered);
+            $saml = $this->saml($engine, $result, $sp);
+        }
+
+        return [
+            'chainRan' => $result->chainRan,
+            'downloadable' => $completed,
+            'failed' => $failed,
+            'denied' => $result->denied(),
+            'authorizations' => array_map(
+                fn (AuthorizeCheck $check): array => [
+                    'label' => $check->filter->label(),
+                    'origin' => $check->filter->origin,
+                    'originKind' => $this->originKind($check->filter, $sp),
+                    'deny' => $check->deny,
+                    'regex' => $check->regex,
+                    'rules' => $check->rules,
+                    'spEntityIds' => $check->spEntityIds,
+                    'outcome' => match ($check->outcome) {
+                        AuthorizeOutcome::Allowed => 'allowed',
+                        AuthorizeOutcome::Denied => 'denied',
+                        AuthorizeOutcome::PreconditionFalse => 'precondition',
+                        AuthorizeOutcome::NotRun => 'notRun',
+                    },
+                    'failedAttributes' => $check->failedAttributes,
+                ],
+                $result->authorizations,
+            ),
+            'beforeSp' => $beforeSp,
+            'saml' => $saml,
+            'loadErrors' => $errors['load'],
+            'nameErrors' => $errors['name'],
+            'released' => $released,
+            'trace' => $trace,
+        ];
+    }
+
+
+    /**
+     * The attributes after the last filter that is not the SP's own, read from the trace: no second run.
+     * Filters of the SP with a lower priority number have already run by then.
+     *
+     * @param array<string, list<string>> $entered
+     * @return array{after: string|null, attributes: array<string, list<string>>}
+     */
+    private function beforeSp(ChainResult $result, string $sp, array $entered): array
+    {
+        $last = null;
+        foreach ($result->trace as $entry) {
+            if ($entry->filter->origin !== $sp) {
+                $last = $entry;
+            }
+        }
+
+        return $last === null
+            ? ['after' => null, 'attributes' => $this->displayAttributes($entered)]
+            : ['after' => $last->filter->label(), 'attributes' => $this->displayAttributes($last->attributes)];
+    }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function saml(ChainEngine $engine, ChainResult $result, string $sp): array
+    {
+        [$idpMetadata, $spMetadata] = $engine->metadataFor($sp);
+        try {
+            $statement = AttributeStatement::build(
+                $idpMetadata,
+                $spMetadata,
+                $this->displayAttributes($result->attributes),
+            );
+        } catch (InvalidArgumentException $e) {
+            throw new BadRequest($e->getMessage());
+        }
+
+        $attributes = [];
+        foreach ($statement->attributes as $name => $values) {
+            $attributes[] = ['name' => (string) $name, 'encoding' => $statement->encodings[$name], 'values' => $values];
+        }
+
+        return ['nameFormat' => $statement->nameFormat, 'included' => $statement->included, 'attributes' => $attributes];
+    }
+
+
+    private function originKind(FilterEntry $filter, string $sp): string
+    {
+        return match ($filter->origin) {
+            '' => 'pasted',
+            'authproc.idp' => 'config',
+            $sp => 'sp',
+            default => 'idp',
+        };
+    }
+
+
+    /**
+     * @param array<string, mixed> $attributes
+     * @return array<string, list<string>>
+     */
+    private function displayAttributes(array $attributes): array
+    {
+        return array_map(
+            fn (mixed $values): array => array_map($this->display(...), array_values((array) $values)),
+            $attributes,
+        );
+    }
+
+
+    /**
+     * Filters may produce non-string values, such as a NameID object for eduPersonTargetedID.
+     */
+    private function display(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => $value,
+            is_bool($value) => $value ? 'true' : 'false',
+            is_scalar($value) => (string) $value,
+            $value instanceof Stringable => (string) $value,
+            is_array($value) => (string) json_encode($value),
+            default => get_debug_type($value),
+        };
+    }
+}

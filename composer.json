@@ -39,7 +39,8 @@
   },
   "require-dev": {
     "informaticauco/simplesamlphp-sandbox": "^1.0",
-    "simplesamlphp/simplesamlphp-test-framework": "^1.11"
+    "simplesamlphp/simplesamlphp-test-framework": "^1.11",
+    "simplesamlphp/simplesamlphp-module-authorize": "^1.8"
   },
   "suggest": {
     "phpunit/phpunit": "To run release cases as PHPUnit tests with ReleaseCaseTestCase"

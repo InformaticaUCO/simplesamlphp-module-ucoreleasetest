@@ -1,0 +1,16 @@
+<table class="pure-table">
+    <thead>
+        <tr>
+            <th>{{ 'Attribute'|trans }}</th>
+            <th>{{ 'Values, one per line'|trans }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {%- for row in rows %}
+        <tr>
+            <td><input type="text" name="attributes[{{ loop.index0 }}][name]" value="{{ row.name }}" aria-label="{{ 'Attribute'|trans }}"></td>
+            <td><textarea name="attributes[{{ loop.index0 }}][values]" rows="2" aria-label="{{ 'Values, one per line'|trans }}">{{ row.values }}</textarea></td>
+        </tr>
+        {%- endfor %}
+    </tbody>
+</table>
