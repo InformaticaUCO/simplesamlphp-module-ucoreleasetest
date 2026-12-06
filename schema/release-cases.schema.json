@@ -70,6 +70,27 @@
         "ordered": {
           "description": "Compare the order of each attribute's values. Default false.",
           "type": "boolean"
+        },
+        "nameId": {
+          "description": "The NameID the SP receives. Not checked when left out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["format"],
+          "properties": {
+            "format": {
+              "description": "The NameID format.",
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "description": "The NameID value. Not allowed with the transient format, which is random on every login.",
+              "type": "string"
+            }
+          },
+          "if": {
+            "properties": { "format": { "const": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient" } }
+          },
+          "then": { "not": { "required": ["value"] } }
         }
       }
     }

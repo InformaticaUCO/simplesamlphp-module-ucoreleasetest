@@ -89,7 +89,10 @@ denied by a filter, the chain fails at a filter or the chain cannot be built (on
 load, linking to its card in the rules view), with chips counting the attributes added (+), changed (~) and removed
 (−) that filter the list. The *Sent* tab is a diff against the entered attributes: added, changed (previous values
 struck), removed (grouped under the filter that removed them) and unchanged, with the last filter that touched each
-attribute linked to its trace step. *SAML assertion* shows the statement as the IdP would encode it, and *Trace* every
+attribute linked to its trace step. Above the attributes, the NameID the SP receives, decided as SimpleSAMLphp's SAML2
+IdP does for a plain AuthnRequest (`Saml\NameId`): the format from the SP's `NameIDFormat`, else the IdP's, else
+transient, and the value the chain set for that format, with the filter that set it; when none did, a random transient
+value, marked as an example. *SAML assertion* shows the statement as the IdP would encode it, and *Trace* every
 filter: what it added, changed or removed, or whether its precondition was false, it was skipped (with the reason) or
 it failed (with the error and the attributes it received).
 
@@ -147,6 +150,9 @@ cases:
     absent: [eduPersonTargetedID]
     mode: subset
     ordered: false
+    nameId:                 # optional
+      format: urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
+      value: student01      # not with the transient format
 ```
 
 | Key | Required | Meaning |
@@ -158,6 +164,7 @@ cases:
 | `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode. An attribute in both `absent` and `expected` is a case file error |
 | `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
 | `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
+| `nameId` | no | The NameID the SP receives: `format`, and `value` when it is reproducible. Not checked when left out. A `value` with the transient format, which is random on every login, is a case file error. The failure output shows the expected and the released NameID |
 | `description` | no | What the case checks. Shown first in the failure output |
 
 `users` is per file: a case refers to the fixtures of its own file.
@@ -264,7 +271,8 @@ The output is plain text, with no colours, so it reads the same in a terminal an
 
 ### Golden files
 
-A golden file records what an SP receives in one case: its attributes, with names and values sorted, so the same
+A golden file records what an SP receives in one case: its attributes, with names and values sorted, and its NameID
+(the format, and the value when it is reproducible: a transient NameID records the format only), so the same
 configuration always gives the same file. They let a reviewer see in the pull request diff what changes for each SP.
 
 ```bash
@@ -369,7 +377,7 @@ tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the
 ```
 
 `sandbox/` holds a demo with made-up data: a chain of config.php filters (including `saml:SubjectID` and
-`core:TargetedID`), three SPs with their own filters and `attributes` (`sandbox/metadata`), and release cases whose
+`core:TargetedID`), four SPs with their own filters and `attributes` (`sandbox/metadata`), and release cases whose
 users the simulator offers as fixtures (`sandbox/release-cases`). Every user of the release cases can log in to the
 sandbox, with the password `<name>pass`.
 

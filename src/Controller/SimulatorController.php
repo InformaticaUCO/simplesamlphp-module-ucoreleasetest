@@ -33,6 +33,7 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
@@ -565,10 +566,16 @@ final class SimulatorController
                     $entry->changed,
                 ),
                 'removed' => $this->displayAttributes($entry->removed),
+                'nameIds' => array_map(
+                    static fn (string $format, string $value): array => ['format' => $format, 'value' => $value],
+                    array_keys($entry->nameIds),
+                    array_values($entry->nameIds),
+                ),
             ];
         }
 
         $saml = null;
+        $nameId = null;
         $diff = null;
         $completed = $result->chainRan && !$failed && !$result->denied();
         if ($completed) {
@@ -576,6 +583,9 @@ final class SimulatorController
         }
         if ($engine !== null && $completed) {
             $saml = $this->saml($engine, $result, $sp);
+            $nameId = $this->nameId($engine, $result, $sp);
+        } elseif ($engine === null && $completed) {
+            $nameId = $this->producedNameId($result);
         }
         $failedAt = null;
         $deniedBy = null;
@@ -597,6 +607,7 @@ final class SimulatorController
             $trace[$index]['quiet'] = match ($entry->status) {
                 FilterStatus::PreconditionFalse, FilterStatus::Skipped => true,
                 FilterStatus::Ran => !$trace[$index]['allowed'] && $entry->unreproducible === null
+                    && $entry->nameIds === []
                     && !($entry->added !== [] || $entry->changed !== [] || $entry->removed !== []),
                 default => false,
             };
@@ -639,6 +650,7 @@ final class SimulatorController
             'deniedBy' => $deniedBy,
             'diff' => $diff,
             'saml' => $saml,
+            'nameId' => $nameId,
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
             'released' => $released,
@@ -750,6 +762,51 @@ final class SimulatorController
         }
 
         return ['nameFormat' => $statement->nameFormat, 'included' => $statement->included, 'attributes' => $attributes];
+    }
+
+
+    /**
+     * @return array{format: string, value: string, requested: string, origin: string,
+     *     by: array{label: string, step: string}|null, example: bool}|null
+     */
+    private function nameId(ChainEngine $engine, ChainResult $result, string $sp): ?array
+    {
+        [$idpMetadata, $spMetadata] = $engine->metadataFor($sp);
+        $nameId = NameId::decide($idpMetadata, $spMetadata, $result);
+
+        return $nameId === null ? null : [
+            'format' => $nameId->format,
+            'value' => $nameId->value,
+            'requested' => $nameId->requested,
+            'origin' => $nameId->origin,
+            'by' => $nameId->producer === null ? null : $this->filterRef($nameId->producer),
+            'example' => !$nameId->reproducible,
+        ];
+    }
+
+
+    /**
+     * The NameID a single filter leaves in the state: no metadata decides anything, so there is no origin.
+     *
+     * @return array{format: string, value: string, requested: string, origin: null,
+     *     by: array{label: string, step: string}|null, example: bool}|null
+     */
+    private function producedNameId(ChainResult $result): ?array
+    {
+        foreach ($result->nameIds as $format => $value) {
+            $by = $result->nameIdProducer($format);
+
+            return [
+                'format' => $format,
+                'value' => $value,
+                'requested' => $format,
+                'origin' => null,
+                'by' => $by === null ? null : $this->filterRef($by),
+                'example' => !NameId::reproducible($result, $format),
+            ];
+        }
+
+        return null;
     }
 
 

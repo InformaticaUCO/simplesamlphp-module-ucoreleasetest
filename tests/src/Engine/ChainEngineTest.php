@@ -20,6 +20,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
@@ -47,6 +48,12 @@ final class ChainEngineTest extends TestCase
     private const string SP_RANDOM = 'https://sp-random.example.org/sp';
 
     private const string RANDOM_REASON = 'A random value per login.';
+
+    private const string SP_IDENTIFIERS = 'https://sp-identifiers.example.org/sp';
+
+    private const string PERSISTENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent';
+
+    private const string TRANSIENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient';
 
 
     /** @return array<string, mixed> */
@@ -1081,5 +1088,44 @@ final class ChainEngineTest extends TestCase
             $names,
         );
         $this->assertSame(['Ana'], $diff->removed[0]->attributes['givenName']);
+    }
+
+
+    public function testAStepThatSetsANameIdRecordsItAndTheResultKeepsItsProducer(): void
+    {
+        $result = $this->simulate(self::SP_IDENTIFIERS);
+
+        $set = $this->traceAt($result, self::SP_IDENTIFIERS, 72)->nameIds;
+        $this->assertSame([self::PERSISTENT], array_keys($set));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{40}$/', $set[self::PERSISTENT]);
+        $this->assertSame([], $this->traceAt($result, self::SP_IDENTIFIERS, 73)->nameIds);
+        $this->assertSame([], $this->traceAt($result, self::SP_IDENTIFIERS, 70)->nameIds);
+        $this->assertSame($set, $result->nameIds);
+        $this->assertSame(72, $result->nameIdProducer(self::PERSISTENT)?->priority);
+        $this->assertNull($result->nameIdProducer(self::TRANSIENT));
+    }
+
+
+    public function testANameIdAReproducibleStepTakesFromAnExampleValueIsAnExample(): void
+    {
+        $sp = 'https://sp-random-nameid.example.org/sp';
+        $result = $this->simulate($sp, self::randomConfig());
+
+        $this->assertSame((array) $result->attributes['loginToken'], [$result->nameIds[self::PERSISTENT]]);
+        $this->assertNull($this->traceAt($result, $sp, 71)->unreproducible);
+        $this->assertFalse(NameId::reproducible($result, self::PERSISTENT));
+        $this->assertSame(self::RANDOM_REASON, $result->nameIdExample(self::PERSISTENT));
+        $this->assertNull($this->simulate(self::SP_IDENTIFIERS)->nameIdExample(self::PERSISTENT));
+    }
+
+
+    public function testAChainThatSetsNoNameIdLeavesTheResultWithout(): void
+    {
+        $result = $this->simulate(self::SP_ONE);
+
+        $this->assertSame([], $result->nameIds);
+        foreach ($result->trace as $entry) {
+            $this->assertSame([], $entry->nameIds);
+        }
     }
 }

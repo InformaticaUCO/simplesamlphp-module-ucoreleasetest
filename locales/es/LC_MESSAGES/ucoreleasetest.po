@@ -330,3 +330,27 @@ msgstr "Con avisos"
 
 msgid "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
 msgstr "Sin lista propia: solo deja pasar los atributos que lista cada SP en sus metadatos."
+
+msgid "A random value, different on every login."
+msgstr "Un valor aleatorio, distinto en cada inicio de sesión."
+
+msgid "Format from the SP's NameIDFormat"
+msgstr "Formato del NameIDFormat del SP"
+
+msgid "Format from the IdP's NameIDFormat"
+msgstr "Formato del NameIDFormat del IdP"
+
+msgid "Transient by default: neither the SP nor the IdP sets a NameIDFormat"
+msgstr "Transitorio por defecto: ni el SP ni el IdP fijan un NameIDFormat"
+
+msgid "Set by"
+msgstr "Lo fija"
+
+msgid "No filter produced a NameID of the format %format%: a random transient value is sent instead."
+msgstr "Ningún filtro ha producido un NameID con el formato %format%: se envía en su lugar un valor transitorio aleatorio."
+
+msgid "No filter produced a NameID: a random transient value is sent."
+msgstr "Ningún filtro ha producido un NameID: se envía un valor transitorio aleatorio."
+
+msgid "Subject NameID"
+msgstr "NameID del sujeto"

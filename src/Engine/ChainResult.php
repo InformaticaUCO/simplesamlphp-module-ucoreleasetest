@@ -27,6 +27,7 @@ final readonly class ChainResult
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck> $authorizations The chain's
      *     authorize:Authorize filters, in run order
+     * @param array<string, string> $nameIds The NameID values the chain left in the state, by format
      */
     public function __construct(
         public array $attributes,
@@ -36,7 +37,35 @@ final readonly class ChainResult
         public bool $chainRan = true,
         public array $skipped = [],
         public array $authorizations = [],
+        public array $nameIds = [],
     ) {
+    }
+
+
+    /**
+     * The filter that last set or changed the NameID of the format, or null when none did.
+     */
+    public function nameIdProducer(string $format): ?FilterEntry
+    {
+        return $this->nameIdStep($format)?->filter;
+    }
+
+
+    /**
+     * The trace entry of the filter that last set or changed the NameID of the format, or null when none did.
+     */
+    public function nameIdStep(string $format): ?TraceEntry
+    {
+        if (!array_key_exists($format, $this->nameIds)) {
+            return null;
+        }
+        foreach (array_reverse($this->trace) as $entry) {
+            if (array_key_exists($format, $entry->nameIds)) {
+                return $entry;
+            }
+        }
+
+        return null;
     }
 
 
@@ -93,14 +122,25 @@ final readonly class ChainResult
 
 
     /**
+     * Why the NameID the chain left for the format is only an example, or null when a real login sends the same
+     * value: a non-reproducible step set it, or the step that set it took an example attribute value.
+     */
+    public function nameIdExample(string $format): ?string
+    {
+        return array_key_exists($format, $this->nameIds) ? $this->examples()[1][$format] ?? null : null;
+    }
+
+
+    /**
      * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it
-     * or carried its value into another attribute (rename or copy).
+     * or carried its value into another attribute (rename or copy). The same for each NameID, by format.
      *
-     * @return array<string, string>
+     * @return array{array<string, string>, array<string, string|null>} By attribute, and by NameID format
      */
     private function examples(): array
     {
         $examples = [];
+        $nameIds = [];
         $before = [];
         foreach ($this->trace as $entry) {
             if ($entry->status === FilterStatus::Ran) {
@@ -120,12 +160,15 @@ final readonly class ChainResult
                         $examples[$name] = $reason;
                     }
                 }
+                foreach ($entry->nameIds as $format => $value) {
+                    $nameIds[$format] = $entry->unreproducible ?? self::copiedFrom([$value], $exampleValues);
+                }
             }
             $examples = array_intersect_key($examples, $entry->attributes);
             $before = $entry->attributes;
         }
 
-        return $examples;
+        return [$examples, $nameIds];
     }
 
 
@@ -158,7 +201,7 @@ final readonly class ChainResult
     public function sentDiff(array $entered): SentDiff
     {
         $attributes = [];
-        $examples = $this->examples();
+        [$examples] = $this->examples();
         foreach ($this->attributes as $name => $values) {
             $name = (string) $name;
             $values = array_values((array) $values);
