@@ -764,10 +764,6 @@
     color: #ffffff;
 }
 
-.urt-diff--del .urt-vals .urt-val {
-    text-decoration: line-through;
-}
-
 .urt-diff--add .urt-val,
 .urt-diff--chg .urt-val,
 .urt-diff--del .urt-val {
@@ -779,8 +775,9 @@
 }
 
 .urt-diff-group > .urt-by {
+    --urt-pad: 0 var(--urt-s2) 0.2rem;
     display: block;
-    padding: 0 var(--urt-s2) 0.2rem;
+    padding: var(--urt-pad);
     font-weight: 600;
 }
 
