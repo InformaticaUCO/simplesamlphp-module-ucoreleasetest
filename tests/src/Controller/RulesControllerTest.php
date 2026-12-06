@@ -20,13 +20,18 @@ use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function count;
+use function preg_match_all;
+use function preg_quote;
+use function urlencode;
+
 require_once __DIR__ . '/../../../hooks/hook_adminmenu.php';
 
 final class RulesControllerTest extends TestCase
 {
     private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
 
-    private const string IDP = 'https://idp.example.org/saml2/idp/metadata.php';
+    private const string SP_ONE = 'https://sp-one.example.org/sp';
 
     private const string SP_TWO = 'https://sp-two.example.org/sp';
 
@@ -55,216 +60,208 @@ final class RulesControllerTest extends TestCase
     }
 
 
-    public function testWithoutAnSpListsTheConfigAndIdpFiltersInRunOrder(): void
+    public function testWithoutAnSpListsOneCardPerConfigAndIdpFilterInRunOrder(): void
     {
         $html = $this->page();
 
         $this->assertMatchesRegularExpression(
-            '#core:AttributeAdd \(50\).*core:AttributeAdd \(60\).*saml:SubjectID \(65\).*'
-            . 'core:AttributeAdd \(80\).*core:AttributeAdd \(80\).*DisplayNameFromParts \(90\)#s',
+            '#<span class="urt-prio"[^>]*>50</span>.*<span class="urt-prio"[^>]*>60</span>.*'
+            . '<span class="urt-prio"[^>]*>65</span>.*<span class="urt-prio"[^>]*>80</span>.*'
+            . '<span class="urt-prio"[^>]*>80</span>.*<span class="urt-prio"[^>]*>90</span>#s',
             $html,
         );
-        $this->assertStringContainsString('<code>' . DisplayNameFromParts::class . '</code>', $html);
-        $this->assertStringContainsString('config.php', $html);
-        $this->assertStringContainsString(self::IDP, $html);
+        $this->assertSame(6, $this->visible($html));
+        $this->assertStringContainsString(
+            '<h3 class="urt-card-title urt-card-title--class">core:AttributeAdd</h3>',
+            $html,
+        );
+        $this->assertStringContainsString(DisplayNameFromParts::class, $html);
         $this->assertStringNotContainsString('staffOnly', $html);
     }
 
 
-    public function testShowsEachFiltersRawConfiguration(): void
-    {
-        $html = $this->page();
-
-        $this->assertStringContainsString('identifyingAttribute: &quot;uid&quot;', $html);
-        $this->assertStringContainsString("eduPersonAffiliation:\n  - &quot;member&quot;", $html);
-    }
-
-
-    public function testWithAnSpAddsItsFiltersAndKeepsItPicked(): void
+    public function testACardHasTheOriginLaneAndAMetaLine(): void
     {
         $html = $this->page(['sp' => self::SP_TWO]);
 
-        $this->assertStringContainsString('core:AttributeAdd (95)', $html);
-        $this->assertStringContainsString('staffOnly', $html);
-        $this->assertStringContainsString('%precondition', $html);
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp">', $html);
+        $this->assertStringContainsString('urt-o-config', $html);
+        $this->assertStringContainsString('urt-o-idp', $html);
+        $this->assertStringContainsString('urt-o-sp', $html);
+        $this->assertMatchesRegularExpression('#<p class="urt-meta"><span class="urt-origin"[^>]*>SP</span>#', $html);
+        $this->assertMatchesRegularExpression(
+            '#<p class="urt-meta"><span class="urt-origin"[^>]*>config.php</span>#',
+            $html,
+        );
     }
 
 
-    public function testCoreFiltersAreDescribedInPlainLanguage(): void
+    public function testANamedFilterShowsItsNameAndClass(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-five.example.org/sp'], supportsName: true);
+
+        $this->assertStringContainsString('<h3 class="urt-card-title">Mark as reviewed</h3>', $html);
+        $this->assertStringContainsString('<span class="urt-cls">core:AttributeAdd</span>', $html);
+        $this->assertStringNotContainsString('<dt>%name</dt>', $html);
+        $this->assertStringNotContainsString('urt-badge', $html);
+    }
+
+
+    public function testConfigurationIsShownAsTypedTokens(): void
     {
         $html = $this->page();
 
         $this->assertStringContainsString(
-            'Add &quot;member&quot; to eduPersonAffiliation, keeping its existing values.',
+            '<dt><b class="urt-attr">eduPersonAffiliation</b></dt>'
+            . '<dd><span class="urt-vals"><code class="urt-val">member</code></span></dd>',
             $html,
         );
-        $this->assertStringContainsString('Raw configuration', $html);
+        $this->assertStringContainsString('<dt>identifyingAttribute</dt>', $html);
+        $this->assertStringNotContainsString('<dt>class</dt>', $html);
     }
 
 
-    public function testRawConfigurationStaysAvailableForRenderedFilters(): void
+    public function testNestedArraysAreFoldedAndPositionalEntriesShareARow(): void
     {
-        $html = $this->page();
-
-        $this->assertMatchesRegularExpression(
-            '#Add &quot;member&quot; to eduPersonAffiliation.*?<details>.*?'
-            . 'eduPersonAffiliation:\n  - &quot;member&quot;#s',
-            $html,
-        );
-    }
-
-
-    public function testOtherFiltersShowOnlyTheirRawConfiguration(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
-        $this->assertSame(1, preg_match('#ldap:AttributeAddFromLDAP.*?</tr>#s', $html, $row));
-        $this->assertStringContainsString('ldap.hostname: &quot;ldap.example.org&quot;', $row[0]);
-        $this->assertStringNotContainsString('<details>', $row[0]);
-    }
-
-
-    public function testPlainLanguageIsTranslated(): void
-    {
-        $this->useLanguage('es');
-
-        $html = $this->page();
+        $html = $this->page(['sp' => self::SP_ONE]);
 
         $this->assertStringContainsString(
-            'Añade &quot;member&quot; a eduPersonAffiliation, conservando sus valores actuales.',
+            '<dt>0–2</dt><dd><span class="urt-vals"><b class="urt-attr">uid</b> '
+            . '<b class="urt-attr">mail</b> <code class="urt-val">urn:oasis:names:tc:SAML:attribute:subject-id</code>',
             $html,
         );
-        $this->assertStringContainsString('Configuración sin procesar', $html);
-    }
-
-
-    public function testValuesInPlainLanguageAreEscaped(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
-        $this->assertStringContainsString(
-            'Add &quot;&lt;b&gt;not markup&lt;/b&gt;&quot; to note, keeping its existing values.',
-            $html,
-        );
-    }
-
-
-    public function testPhpFilterShowsItsCodeEscaped(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
         $this->assertMatchesRegularExpression(
-            '#Run this PHP code on the attributes:\s*<pre>\$attributes\[&\#039;x&\#039;\] = '
-            . '\[&\#039;&lt;i&gt;y&lt;/i&gt;&\#039;\];#',
-            $html,
+            '#eduPersonEntitlement</b></dt>.*<details class="urt-fold"><summary>#s',
+            $this->page(['sp' => 'https://sp-authorize-deny.example.org/sp']),
         );
     }
 
 
-    public function testPickerWorksWithoutJavaScript(): void
-    {
-        $html = $this->page();
-
-        $this->assertMatchesRegularExpression('#<form method="get"[^>]*>.*<select name="sp"#s', $html);
-        $this->assertStringContainsString('<button type="submit"', $html);
-        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\ssrc=)|\son[a-z]+\s*=/i', $html);
-    }
-
-
-    public function testUnnamedFiltersAreFlaggedAndShownAsClassPlusPriority(): void
-    {
-        $html = $this->page();
-
-        $this->assertSame(6, substr_count($html, 'Unnamed filter'));
-        $this->assertStringContainsString('core:AttributeAdd (50)', $html);
-    }
-
-
-    public function testAFilterThatFailsToLoadShowsItsErrorInPlaceAndThePageRenders(): void
-    {
-        $html = $this->page(['sp' => 'https://sp-broken-load.example.org/sp']);
-
-        $this->assertStringContainsString('Failed to load', $html);
-        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
-        $this->assertSame(2, substr_count($html, 'Failed to load'));
-        $this->assertMatchesRegularExpression(
-            '#core:AttributeConditionalAdd \(71\).*Failed to load.*core:AttributeAdd \(72\).*'
-            . 'nomodule:NoSuchFilter \(73\).*Failed to load#s',
-            $html,
-        );
-    }
-
-
-    public function testNameErrorsAreListed(): void
-    {
-        $html = $this->page(['sp' => 'https://sp-five.example.org/sp']);
-
-        $this->assertStringContainsString('Name errors', $html);
-        $this->assertStringContainsString('does not support it', $html);
-    }
-
-
-    public function testNoNameErrorsSectionWhenThereAreNone(): void
-    {
-        $this->assertStringNotContainsString('Name errors', $this->page());
-    }
-
-
-    public function testSkippedFiltersAreMarkedNotSimulatedWithTheReason(): void
-    {
-        $html = $this->page(['sp' => 'https://sp-four.example.org/sp']);
-
-        $this->assertSame(2, substr_count($html, 'Not simulated'));
-        $this->assertStringContainsString('Interactive: it redirects the user', $html);
-        $this->assertStringContainsString('It writes logs or statistics', $html);
-    }
-
-
-    public function testPreconditionIsShownOnTheFiltersThatHaveOne(): void
+    public function testThePreconditionIsAKey(): void
     {
         $html = $this->page(['sp' => self::SP_TWO]);
 
-        $this->assertSame(1, substr_count($html, 'Precondition:'));
+        $this->assertSame(1, substr_count($html, '<dt>%precondition</dt>'));
         $this->assertStringContainsString('in_array(&quot;staff&quot;', $html);
     }
 
 
-    public function testSearchMatchesTheFilterClass(): void
+    public function testEveryCardHasATestLinkAndAStableId(): void
     {
-        $html = $this->page(['q' => 'subjectid']);
+        $html = $this->page(['sp' => self::SP_TWO]);
 
-        $this->assertStringContainsString('saml:SubjectID (65)', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (60)', $html);
+        $this->assertSame(8, substr_count($html, 'class="urt-link"'));
+        $this->assertMatchesRegularExpression(
+            '#<a class="urt-link" href="[^"]*simulate/filter\?sp=[^"]*&amp;filter=95%40[^"]*">Test</a>#',
+            $html,
+        );
+        preg_match_all('#<li class="urt-card [^"]*" id="(urt-f[0-9a-f]+)"#', $html, $ids);
+        $this->assertCount(8, $ids[1]);
+        $this->assertSame($ids[1], array_values(array_unique($ids[1])));
     }
 
 
-    public function testSearchMatchesAnAttributeName(): void
+    public function testAFilterThatFailsToLoadHasTheBadgeAndItsError(): void
     {
-        $html = $this->page(['q' => 'schacHomeOrganization']);
+        $html = $this->page(['sp' => 'https://sp-broken-load.example.org/sp']);
 
-        $this->assertStringContainsString('core:AttributeAdd (60)', $html);
-        $this->assertStringContainsString('saml:SubjectID (65)', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+        $this->assertSame(2, substr_count($html, '<span class="urt-badge urt-badge--err">Does not load</span>'));
+        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
+        $this->assertStringContainsString('urt-card--err', $html);
     }
 
 
-    public function testSearchMatchesAnAttributeValue(): void
+    public function testAnUnsupportedNameGetsTheBadgeAndKeepsTheKey(): void
     {
-        $html = $this->page(['q' => 'example.org']);
+        $html = $this->page(['sp' => 'https://sp-five.example.org/sp'], supportsName: false);
 
-        $this->assertStringContainsString('core:AttributeAdd (60)', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+        $this->assertSame(1, substr_count($html, '<span class="urt-badge urt-badge--err">%name unsupported</span>'));
+        $this->assertStringContainsString('<dt>%name</dt>', $html);
+        $this->assertStringContainsString(
+            '<h3 class="urt-card-title urt-card-title--class">core:AttributeAdd</h3>',
+            $html,
+        );
     }
 
 
-    public function testSearchWithinAnSpChain(): void
+    public function testSkippedFiltersHaveTheGreyBadgeWithTheReason(): void
     {
-        $html = $this->page(['sp' => self::SP_TWO, 'q' => 'staffonly']);
+        $html = $this->page(['sp' => 'https://sp-four.example.org/sp']);
 
-        $this->assertStringContainsString('core:AttributeAdd (95)', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+        $this->assertSame(2, substr_count($html, 'urt-badge--off'));
+        $this->assertMatchesRegularExpression(
+            '#<span class="urt-badge urt-badge--off" title="Interactive: it redirects the user[^"]*">'
+            . 'Skipped when simulating</span>#',
+            $html,
+        );
+        $this->assertStringContainsString('It writes logs or statistics', $html);
+    }
+
+
+    public function testNothingElseGetsABadge(): void
+    {
+        $html = $this->page();
+
+        $this->assertStringNotContainsString('urt-badge', $html);
+        $this->assertStringNotContainsString('Unnamed filter', $html);
+        $this->assertStringNotContainsString('Duplicate name', $html);
+        $this->assertStringNotContainsString('Name errors', $html);
+    }
+
+
+    public function testChipsCountByOriginAndWarnings(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-broken-load.example.org/sp']);
+
+        $this->assertMatchesRegularExpression('#data-urt-origin=""[^>]*aria-pressed="true"[^>]*>All <span class="urt-count">9</span>#', $html);
+        $this->assertMatchesRegularExpression('#data-urt-origin="config"[^>]*>config.php <span class="urt-count">3</span>#', $html);
+        $this->assertMatchesRegularExpression('#data-urt-origin="idp"[^>]*>IdP <span class="urt-count">3</span>#', $html);
+        $this->assertMatchesRegularExpression('#data-urt-origin="sp"[^>]*>SP <span class="urt-count">3</span>#', $html);
+        $this->assertMatchesRegularExpression('#data-urt-flag="warn"[^>]*>With warnings <span class="urt-count">2</span>#', $html);
+    }
+
+
+    public function testOriginChipFiltersWithoutJavaScript(): void
+    {
+        $html = $this->page(['sp' => self::SP_TWO, 'origin' => 'sp']);
+
+        $this->assertMatchesRegularExpression('#data-urt-origin="sp"[^>]*aria-pressed="true"#', $html);
+        $this->assertSame(2, $this->visible($html));
+        $this->assertStringContainsString('staffOnly', $html);
+        $this->assertMatchesRegularExpression(
+            '#<button type="submit" class="urt-chip[^"]*" name="origin" value="idp"#',
+            $html,
+        );
+    }
+
+
+    public function testWarningChipFiltersWithoutJavaScript(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-broken-load.example.org/sp', 'flag' => 'warn']);
+
+        $this->assertSame(2, $this->visible($html));
+        $this->assertMatchesRegularExpression('#data-urt-flag="warn"[^>]*aria-pressed="true"#', $html);
+    }
+
+
+    public function testSearchMatchesClassAttributeNameAndValue(): void
+    {
+        $byClass = $this->page(['q' => 'subjectid']);
+        $this->assertSame(1, $this->visible($byClass));
+
+        $byName = $this->page(['q' => 'schacHomeOrganization']);
+        $this->assertSame(2, $this->visible($byName));
+
+        $byValue = $this->page(['q' => 'example.org']);
+        $this->assertSame(1, $this->visible($byValue));
+    }
+
+
+    public function testSearchWithoutAMatchShowsTheEmptyState(): void
+    {
+        $html = $this->page(['q' => 'zzzz']);
+
+        $this->assertStringContainsString('No filter matches the search.', $html);
+        $this->assertSame(0, $this->visible($html));
     }
 
 
@@ -272,17 +269,57 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['sp' => self::SP_SECRET, 'q' => 'fixture-bind-password']);
 
-        $this->assertStringNotContainsString('ldap:AttributeAddFromLDAP', $html);
+        $this->assertSame(0, $this->visible($html));
         $this->assertStringContainsString('No filter matches the search.', $html);
     }
 
 
-    public function testSearchKeepsItsTermInTheForm(): void
+    public function testSearchKeepsItsTermAndTheSpInTheForm(): void
     {
-        $html = $this->page(['q' => 'a"b']);
+        $html = $this->page(['sp' => self::SP_TWO, 'q' => 'a"b']);
 
         $this->assertStringContainsString('name="q"', $html);
         $this->assertStringContainsString('value="a&quot;b"', $html);
+        $this->assertStringContainsString('<input type="hidden" name="sp" value="' . self::SP_TWO . '">', $html);
+    }
+
+
+    public function testSecretsAreMaskedAndValuesEscaped(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET]);
+
+        $this->assertStringContainsString('<code class="urt-val">ldap.example.org</code>', $html);
+        $this->assertStringContainsString('<code class="urt-val">********</code>', $html);
+        $this->assertSame(2, substr_count($html, '********'));
+        $this->assertStringNotContainsString('fixture-bind-password', $html);
+        $this->assertStringNotContainsString('fixture-api-token', $html);
+        $this->assertStringContainsString('&lt;b&gt;not markup&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('<b>not markup', $html);
+        $this->assertStringContainsString('&lt;i&gt;y&lt;/i&gt;', $html);
+    }
+
+
+    public function testThePageIsRenderedInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->page(['sp' => 'https://sp-four.example.org/sp']);
+
+        $this->assertStringContainsString('<title>Reglas de authproc</title>', $html);
+        $this->assertStringContainsString('Todos', $html);
+        $this->assertStringContainsString('Con avisos', $html);
+        $this->assertStringContainsString('Se omite al simular', $html);
+        $this->assertStringContainsString('Probar</a>', $html);
+    }
+
+
+    public function testPickerWorksWithoutJavaScript(): void
+    {
+        $html = $this->page();
+
+        $this->assertMatchesRegularExpression('#<form[^>]* method="get"[^>]*>[^<]*<input[^>]* name="spq"#', $html);
+        $this->assertStringContainsString('<button type="submit"', $html);
+        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\ssrc=)|\son[a-z]+\s*=/i', $html);
     }
 
 
@@ -290,8 +327,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'sp-two']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
-        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -299,9 +336,9 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'BIBLIOTECA']);
 
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
         $this->assertStringContainsString('Library portal', $html);
-        $this->assertStringNotContainsString('<option value="' . self::SP_TWO . '"', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
     }
 
 
@@ -309,8 +346,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'intranet']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
-        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -318,8 +355,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['sp' => self::SP_TWO, 'spq' => 'biblioteca']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '" aria-current="true"#', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -328,35 +365,6 @@ final class RulesControllerTest extends TestCase
         $this->expectException(NotFound::class);
 
         $this->page(['sp' => 'https://typo.example.org/sp']);
-    }
-
-
-    public function testSecretsAreMasked(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
-        $this->assertStringContainsString('ldap.hostname: &quot;ldap.example.org&quot;', $html);
-        $this->assertStringContainsString('ldap.password: ********', $html);
-        $this->assertStringNotContainsString('fixture-bind-password', $html);
-    }
-
-
-    public function testSecretsAreMaskedInPlainLanguageToo(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
-        $this->assertStringContainsString('apiToken: ********', $html);
-        $this->assertStringContainsString('to apiToken, keeping its existing values.', $html);
-        $this->assertStringNotContainsString('fixture-api-token', $html);
-    }
-
-
-    public function testConfigurationIsEscaped(): void
-    {
-        $html = $this->page(['sp' => self::SP_SECRET]);
-
-        $this->assertStringContainsString('&lt;b&gt;not markup&lt;/b&gt;', $html);
-        $this->assertStringNotContainsString('<b>not markup', $html);
     }
 
 
@@ -415,18 +423,6 @@ final class RulesControllerTest extends TestCase
     }
 
 
-    public function testThePageIsRenderedInSpanish(): void
-    {
-        $this->useLanguage('es');
-
-        $html = $this->page();
-
-        $this->assertStringContainsString('<title>Reglas de authproc</title>', $html);
-        $this->assertStringContainsString('Configuración (config.php)', $html);
-        $this->assertStringContainsString('Prioridad', $html);
-    }
-
-
     public function testTheAdminMenuEntryIsTranslated(): void
     {
         $this->useLanguage('es');
@@ -482,12 +478,23 @@ final class RulesControllerTest extends TestCase
 
     public function testEveryTemplateMessageIsInTheCatalogue(): void
     {
-        $source = (string) file_get_contents(__DIR__ . '/../../../templates/rules.twig');
-        preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
-        $used = array_map(stripslashes(...), $matches[1]);
+        $used = [];
+        foreach (glob(__DIR__ . '/../../../templates/{,includes/}*.twig', GLOB_BRACE) ?: [] as $template) {
+            preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", (string) file_get_contents($template), $matches);
+            $used = [...$used, ...array_map(stripslashes(...), $matches[1])];
+        }
 
         $this->assertNotSame([], $used);
         $this->assertSame([], array_values(array_diff($used, array_keys($this->catalogue('es')))));
+        $this->assertSame([], array_values(array_diff($used, array_keys($this->catalogue('en')))));
+    }
+
+
+    private function visible(string $html): int
+    {
+        preg_match_all('#<li class="urt-card [^"]*" id="[^"]*"(?! hidden)#', $html, $matches);
+
+        return count($matches[0]);
     }
 
 
@@ -509,9 +516,9 @@ final class RulesControllerTest extends TestCase
      * @param array<string, string> $query
      * @param array<string, mixed> $moduleConfig
      */
-    private function page(array $query = [], array $moduleConfig = []): string
+    private function page(array $query = [], array $moduleConfig = [], bool $supportsName = false): string
     {
-        $response = $this->controller($moduleConfig)->index(new Request($query));
+        $response = $this->controller($moduleConfig, supportsName: $supportsName)->index(new Request($query));
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertInstanceOf(Template::class, $response);
@@ -523,13 +530,17 @@ final class RulesControllerTest extends TestCase
     /**
      * @param array<string, mixed> $moduleConfig
      */
-    private function controller(array $moduleConfig = [], ?Utils\Auth $auth = null): RulesController
-    {
+    private function controller(
+        array $moduleConfig = [],
+        ?Utils\Auth $auth = null,
+        bool $supportsName = false,
+    ): RulesController {
         return new RulesController(
             Configuration::getInstance(),
             $auth ?? $this->createStub(Utils\Auth::class),
             new Menu(),
             $moduleConfig,
+            $supportsName,
         );
     }
 

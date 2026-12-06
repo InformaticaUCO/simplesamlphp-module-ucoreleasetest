@@ -913,4 +913,36 @@ final class ChainEngineTest extends TestCase
 
         $engine->runFilter('https://typo.example.org/sp', ['class' => 'core:AttributeAdd'], self::USER);
     }
+
+
+    public function testTheSentDiffTellsAddedChangedUnchangedAndRemovedAttributes(): void
+    {
+        $result = $this->simulate(self::SP_THREE);
+
+        $diff = $result->sentDiff(self::USER);
+
+        $byName = [];
+        foreach ($diff->attributes as $row) {
+            $byName[$row->name] = $row;
+        }
+        $this->assertSame('unchanged', $byName['uid']->status);
+        $this->assertNull($byName['uid']->by);
+        $this->assertSame('changed', $byName['mail']->status);
+        $this->assertSame(['student01@example.org'], $byName['mail']->previous);
+        $this->assertSame(['student01@alumni.example.org'], $byName['mail']->values);
+        $this->assertSame(55, $byName['mail']->by?->priority);
+        $this->assertSame('added', $byName['tag']->status);
+        $this->assertSame(86, $byName['tag']->by?->priority);
+        $this->assertArrayNotHasKey('givenName', $byName);
+
+        $this->assertCount(1, $diff->removed);
+        $this->assertSame(99, $diff->removed[0]->filter->priority);
+        $names = array_keys($diff->removed[0]->attributes);
+        sort($names);
+        $this->assertSame(
+            ['displayName', 'eduPersonAffiliation', 'givenName', 'schacHomeOrganization', 'sn', self::SUBJECT_ID],
+            $names,
+        );
+        $this->assertSame(['Ana'], $diff->removed[0]->attributes['givenName']);
+    }
 }

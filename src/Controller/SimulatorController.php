@@ -21,6 +21,10 @@ use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\RemovedAttributes;
+use SimpleSAML\Module\ucoreleasetest\Engine\SentAttribute;
+use SimpleSAML\Module\ucoreleasetest\Engine\SentDiff;
+use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\FilterConfigParser;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
@@ -43,6 +47,7 @@ use function array_is_list;
 use function array_keys;
 use function array_map;
 use function array_values;
+use function count;
 use function get_debug_type;
 use function implode;
 use function is_array;
@@ -51,6 +56,8 @@ use function is_scalar;
 use function is_string;
 use function json_encode;
 use function preg_split;
+use function sha1;
+use function substr;
 use function trim;
 
 /**
@@ -111,20 +118,9 @@ final class SimulatorController
         $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
         $rows = $this->rows($input['attributes'] ?? []);
 
-        [$fixtures, $fixtureError] = $this->fixtures();
-        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
-        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
-        $fillError = null;
-        if ($fill === 'paste') {
-            [$filled, $fillError] = $this->pasted($paste);
-        } elseif ($fill === 'fixture') {
-            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
-            $filled = $fixtures[$key] ?? null;
-            $fillError = $filled === null ? 'fixture' : null;
-        }
-        if ($fill !== null && isset($filled)) {
-            $rows = $this->rowsOf($filled);
-        }
+        $form = $this->fill($input, $posted, $rows);
+        $rows = $form['rows'];
+        $fill = $form['fill'];
 
         $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
         $result = null;
@@ -143,17 +139,83 @@ final class SimulatorController
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['csrf'] = $this->token()->value();
-        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
+        $t->data['spq'] = SpPicker::term($request);
         $t->data['sp'] = $sp;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
         $t->data['missingSp'] = $posted && $fill === null && $sp === null;
         $t->data['result'] = $result;
-        $t->data['paste'] = $paste;
-        $t->data['fixtures'] = array_keys($fixtures ?? []);
-        $t->data['fixtureError'] = $fixtureError;
-        $t->data['fillError'] = $fillError;
+        $this->addFillData($t, $form);
 
         return $this->withMenu($t);
+    }
+
+
+    /**
+     * What the example-user chips and the pasted attributes do to the rows of the input column.
+     *
+     * @param array<array-key, mixed> $input
+     * @param list<array{name: string, values: string}> $rows
+     * @return array{
+     *     rows: list<array{name: string, values: string}>,
+     *     fill: string|null,
+     *     paste: string,
+     *     fillError: string|null,
+     *     fixtures: list<array{key: string, attributes: object}>,
+     *     picked: string|null,
+     *     fixtureError: string|null
+     * }
+     */
+    private function fill(array $input, bool $posted, array $rows): array
+    {
+        [$fixtures, $fixtureError] = $this->fixtures();
+        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
+        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
+        if ($posted && $fill === null && is_string($input['fixture'] ?? null) && $input['fixture'] !== '') {
+            $fill = 'fixture';
+        }
+        $fillError = null;
+        $filled = null;
+        if ($fill === 'paste') {
+            [$filled, $fillError] = $this->pasted($paste);
+        } elseif ($fill === 'fixture') {
+            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
+            $filled = $fixtures[$key] ?? null;
+            $fillError = $filled === null ? 'fixture' : null;
+        }
+        if ($fill !== null && $filled !== null) {
+            $rows = $this->rowsOf($filled);
+        }
+
+        return [
+            'rows' => $rows,
+            'fill' => $fill,
+            'paste' => $paste,
+            'fillError' => $fillError,
+            'fixtures' => array_map(
+                fn (string $key, array $attributes): array => [
+                    'key' => $key,
+                    'attributes' => (object) $this->displayAttributes($attributes),
+                ],
+                array_keys($fixtures ?? []),
+                array_values($fixtures ?? []),
+            ),
+            'picked' => $fill === 'fixture' && is_string($input['fixture'] ?? null) ? $input['fixture'] : null,
+            'fixtureError' => $fixtureError,
+        ];
+    }
+
+
+    /**
+     * @param array<string, mixed> $form
+     */
+    private function addFillData(Template $t, array $form): void
+    {
+        $t->data['paste'] = $form['paste'];
+        $t->data['fixtures'] = $form['fixtures'];
+        $t->data['pickedFixture'] = $form['picked'];
+        $t->data['fixtureError'] = $form['fixtureError'];
+        $t->data['fillError'] = $form['fillError'];
     }
 
 
@@ -239,6 +301,8 @@ final class SimulatorController
         $picked = is_string($input['filter'] ?? null) ? $input['filter'] : '';
         $config = is_string($input['config'] ?? null) ? $input['config'] : '';
         $rows = $this->rows($input['attributes'] ?? []);
+        $form = $this->fill($input, $posted, $rows);
+        $rows = $form['rows'];
         $attributes = $this->attributes($rows);
 
         $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
@@ -247,7 +311,7 @@ final class SimulatorController
         $error = null;
         try {
             $chain = $sp === null ? [] : $engine->describe($sp)->filters;
-            if ($posted && $sp !== null) {
+            if ($posted && $form['fill'] === null && $sp !== null) {
                 [$entry, $filterConfig, $error] = $this->chosenFilter($chain, $picked, $config);
                 if ($filterConfig !== null) {
                     $result = $this->present(null, $engine->runFilter($sp, $filterConfig, $attributes, $entry), $sp, $attributes);
@@ -261,7 +325,8 @@ final class SimulatorController
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['csrf'] = $this->token()->value();
-        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
+        $t->data['spq'] = SpPicker::term($request);
         $t->data['sp'] = $sp;
         $t->data['chain'] = array_map(
             static fn (DescribedFilter $f): array => [
@@ -273,7 +338,7 @@ final class SimulatorController
         $t->data['picked'] = $picked;
         $t->data['config'] = $config;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
-        $t->data['before'] = $this->displayAttributes($attributes);
+        $this->addFillData($t, $form);
         $t->data['error'] = $error;
         $t->data['result'] = $result;
 
@@ -310,7 +375,7 @@ final class SimulatorController
 
     private static function filterKey(FilterEntry $filter): string
     {
-        return $filter->priority . '@' . $filter->origin;
+        return $filter->id();
     }
 
 
@@ -420,7 +485,7 @@ final class SimulatorController
 
 
     /**
-     * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine|null $engine Null for a single filter, which has no before-SP or SAML view
+     * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine|null $engine Null for a single filter, which has no SAML view
      * @param array<string, list<string>> $entered
      * @return array{
      *     downloadable: bool,
@@ -434,7 +499,11 @@ final class SimulatorController
         $failures = [];
         foreach ($result->errors as $error) {
             if ($error->stage === FilterError::LOAD || $error->stage === FilterError::NAME) {
-                $errors[$error->stage][] = ['label' => $error->filter->label(), 'message' => $error->message];
+                $errors[$error->stage][] = [
+                    'label' => $error->filter->label(),
+                    'message' => $error->message,
+                    'card' => $this->errorCard($error, $sp),
+                ];
             } else {
                 $failures[] = $error;
             }
@@ -497,22 +566,49 @@ final class SimulatorController
             ];
         }
 
-        $beforeSp = null;
         $saml = null;
+        $diff = null;
         $completed = $result->chainRan && !$failed && !$result->denied();
+        if ($completed) {
+            $diff = $this->diff($result->sentDiff($entered));
+        }
         if ($engine !== null && $completed) {
-            $beforeSp = $this->beforeSp($result, $sp, $entered);
             $saml = $this->saml($engine, $result, $sp);
+        }
+        $failedAt = null;
+        $deniedBy = null;
+        foreach ($result->trace as $entry) {
+            if ($entry->status === FilterStatus::Failed) {
+                $failedAt = $this->filterRef($entry->filter);
+            } elseif ($entry->status === FilterStatus::Denied) {
+                $deniedBy = $this->filterRef($entry->filter);
+            }
+        }
+        foreach ($result->trace as $index => $entry) {
+            $trace[$index]['step'] = $this->stepId($entry->filter);
+            $trace[$index]['allowed'] = false;
+            foreach ($result->authorizations as $check) {
+                if ($check->filter === $entry->filter && $check->outcome === AuthorizeOutcome::Allowed) {
+                    $trace[$index]['allowed'] = true;
+                }
+            }
+            $trace[$index]['quiet'] = match ($entry->status) {
+                FilterStatus::PreconditionFalse, FilterStatus::Skipped => true,
+                FilterStatus::Ran => !$trace[$index]['allowed'] && !($entry->added !== [] || $entry->changed !== [] || $entry->removed !== []),
+                default => false,
+            };
         }
 
         return [
             'chainRan' => $result->chainRan,
-            'downloadable' => $completed,
+            'single' => $engine === null,
+            'downloadable' => $completed && $engine !== null,
             'failed' => $failed,
             'denied' => $result->denied(),
             'authorizations' => array_map(
                 fn (AuthorizeCheck $check): array => [
                     'label' => $check->filter->label(),
+                    'step' => $this->stepId($check->filter),
                     'origin' => $check->filter->origin,
                     'originKind' => $this->originKind($check->filter, $sp),
                     'deny' => $check->deny,
@@ -529,7 +625,16 @@ final class SimulatorController
                 ],
                 $result->authorizations,
             ),
-            'beforeSp' => $beforeSp,
+            'skipped' => count(array_filter(
+                $result->trace,
+                static fn (TraceEntry $entry): bool => $entry->status === FilterStatus::Skipped,
+            )),
+            'failedAt' => $failedAt === null ? null : [
+                ...$failedAt,
+                'message' => $failures === [] ? '' : $failures[0]->message,
+            ],
+            'deniedBy' => $deniedBy,
+            'diff' => $diff,
             'saml' => $saml,
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
@@ -540,24 +645,81 @@ final class SimulatorController
 
 
     /**
-     * The attributes after the last filter that is not the SP's own, read from the trace: no second run.
-     * Filters of the SP with a lower priority number have already run by then.
-     *
-     * @param array<string, list<string>> $entered
-     * @return array{after: string|null, attributes: array<string, list<string>>}
+     * @return array{
+     *     rows: list<array{name: string, status: string, values: list<string>, previous: list<string>,
+     *         by: array{label: string, step: string}|null}>,
+     *     removed: list<array{by: array{label: string, step: string}, rows: array<string, list<string>>}>,
+     *     added: int,
+     *     changed: int,
+     *     removedCount: int
+     * }
      */
-    private function beforeSp(ChainResult $result, string $sp, array $entered): array
+    private function diff(SentDiff $diff): array
     {
-        $last = null;
-        foreach ($result->trace as $entry) {
-            if ($entry->filter->origin !== $sp) {
-                $last = $entry;
-            }
-        }
+        return [
+            'rows' => array_map(
+                fn (SentAttribute $attribute): array => [
+                    'name' => $attribute->name,
+                    'status' => $attribute->status,
+                    'values' => array_map($this->display(...), $attribute->values),
+                    'previous' => array_map($this->display(...), $attribute->previous),
+                    'by' => $attribute->by === null ? null : $this->filterRef($attribute->by),
+                ],
+                $diff->attributes,
+            ),
+            'removed' => array_map(
+                fn (RemovedAttributes $group): array => [
+                    'by' => $this->filterRef($group->filter),
+                    'rows' => $this->displayAttributes($group->attributes),
+                ],
+                $diff->removed,
+            ),
+            'added' => $diff->count(SentAttribute::ADDED),
+            'changed' => $diff->count(SentAttribute::CHANGED),
+            'removedCount' => $diff->removedCount(),
+        ];
+    }
 
-        return $last === null
-            ? ['after' => null, 'attributes' => $this->displayAttributes($entered)]
-            : ['after' => $last->filter->label(), 'attributes' => $this->displayAttributes($last->attributes)];
+
+    /**
+     * @return array{label: string, step: string}
+     */
+    private function filterRef(FilterEntry $filter): array
+    {
+        return ['label' => $filter->label(), 'step' => $this->stepId($filter)];
+    }
+
+
+    private function stepId(FilterEntry $filter): string
+    {
+        return 'urt-step-' . substr(sha1($filter->id()), 0, 10);
+    }
+
+
+    /**
+     * A filter that failed to load, as the data of its compact card, which links to its card in the rules view.
+     *
+     * @return array<string, mixed>
+     */
+    private function errorCard(FilterError $error, string $sp): array
+    {
+        $filter = $error->filter;
+
+        return [
+            'id' => $filter->id(),
+            'anchor' => $filter->anchor(),
+            'priority' => $filter->priority,
+            'name' => $filter->name,
+            'class' => $filter->class,
+            'origin' => $filter->origin,
+            'originKind' => $this->originKind($filter, $sp),
+            'loadError' => $error->message,
+            'unsupportedName' => false,
+            'skipReason' => null,
+            'warning' => true,
+            'hidden' => false,
+            'tokens' => [],
+        ];
     }
 
 

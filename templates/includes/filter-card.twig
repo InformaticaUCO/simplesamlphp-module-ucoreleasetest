@@ -1,0 +1,37 @@
+{% import "@ucoreleasetest/includes/config-tokens.twig" as tokens %}
+{%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans, 'pasted': 'Pasted filter'|trans} %}
+{%- set compact = compact|default(false) %}
+{%- set tag = compact ? 'article' : 'li' %}
+<{{ tag }} class="urt-card urt-o-{{ filter.originKind }}{% if filter.loadError is not null %} urt-card--err{% endif %}"{% if not compact %} id="{{ filter.anchor }}"{% if filter.hidden %} hidden="hidden"{% endif %} data-urt-card-origin="{{ filter.originKind }}" data-urt-flags="{% if filter.warning %}warn{% endif %}"{% endif %}>
+<span class="urt-prio" title="{{ 'Priority'|trans }}">{{ filter.priority }}</span>
+<div class="urt-card-id"><div class="urt-card-head">
+{%- set title = filter.name ?? filter.class -%}
+{%- set titleClass = filter.name is not null ? 'urt-card-title' : 'urt-card-title urt-card-title--class' -%}
+{%- if compact and filter.originKind != 'pasted' -%}
+<h3 class="{{ titleClass }}"><a class="urt-card-link" href="{{ moduleURL('ucoreleasetest/rules', {'sp': sp}) }}#{{ filter.anchor }}">{{ title }}</a></h3>
+{%- else -%}
+<h3 class="{{ titleClass }}">{{ title }}</h3>
+{%- endif -%}
+{%- if filter.loadError is not null -%}
+<span class="urt-badge urt-badge--err">{{ 'Does not load'|trans }}</span>
+{%- endif -%}
+{%- if filter.unsupportedName -%}
+<span class="urt-badge urt-badge--err">{{ '%name unsupported'|trans }}</span>
+{%- endif -%}
+{%- if filter.skipReason is not null -%}
+<span class="urt-badge urt-badge--off" title="{{ filter.skipReason }}">{{ 'Skipped when simulating'|trans }}</span>
+{%- endif -%}
+</div>
+<p class="urt-meta"><span class="urt-origin"{% if filter.originKind != 'config' %} title="{{ filter.origin }}"{% endif %}>{{ originLabels[filter.originKind] }}</span>{% if filter.name is not null %}<span class="urt-cls">{{ filter.class }}</span>{% endif %}</p></div>
+<div class="urt-card-cfg">
+{%- if filter.loadError is not null -%}
+<p class="urt-note urt-note--err"><code>{{ filter.loadError }}</code></p>
+{%- endif -%}
+{%- if not compact and filter.tokens is not empty -%}
+{{ tokens.kv(filter.tokens) }}
+{%- endif -%}
+</div>
+{%- if not compact and sp is not null %}
+<div class="urt-card-actions"><a class="urt-link" href="{{ moduleURL('ucoreleasetest/simulate/filter', {'sp': sp, 'filter': filter.id}) }}">{{ 'Test'|trans }}</a></div>
+{%- endif %}
+</{{ tag }}>

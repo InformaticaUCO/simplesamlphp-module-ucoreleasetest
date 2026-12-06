@@ -1,0 +1,129 @@
+{% import "@ucoreleasetest/includes/macros.twig" as macros %}
+{%- macro by(ref) -%}
+<a class="urt-by" href="#{{ ref.step }}" data-urt-step="{{ ref.step }}">{{ ref.label }}</a>
+{%- endmacro -%}
+
+{%- macro chip(kind, text, title, count) -%}
+<button type="button" class="urt-tchip{% if kind != '' %} urt-tchip--{{ kind }}{% endif %}" data-urt-diff-filter="{{ kind }}" aria-pressed="{{ kind == '' ? 'true' : 'false' }}" title="{{ title }}"{% if count == 0 %} disabled="disabled"{% endif %}>{{ text }}</button>
+{%- endmacro -%}
+
+{%- set diff = result.diff -%}
+{%- set kinds = {'added': 'add', 'changed': 'chg', 'unchanged': 'same'} -%}
+
+{%- if result.nameErrors is not empty %}
+<div class="message-box warning">
+    <strong>{{ 'Name errors'|trans }}</strong>
+    <ul>
+        {%- for error in result.nameErrors %}
+        <li>{{ error.message }}</li>
+        {%- endfor %}
+    </ul>
+</div>
+{%- endif %}
+
+{%- if not result.chainRan %}
+<section data-urt-result="unbuilt">
+<div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single ? 'The filter does not load'|trans : 'The chain cannot be built'|trans }}</strong></div></div>
+{%- for error in result.loadErrors %}
+{%- include "@ucoreleasetest/includes/filter-card.twig" with {'filter': error.card, 'compact': true, 'sp': sp} only %}
+{%- endfor %}
+</section>
+{%- else %}
+<section data-urt-result="{{ result.failed ? 'failed' : (result.denied ? 'denied' : 'allowed') }}">
+{%- if result.failed %}
+<div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single ? 'The filter fails'|trans : 'The chain fails'|trans }}</strong>{% if not result.single %} <span>· {{ 'at'|trans }} {{ _self.by(result.failedAt) }}</span>{% endif %}</div>
+<div class="urt-verdict-extra"><p class="urt-pre">{{ macros.val(result.failedAt.message, false) }}</p></div></div>
+{%- elseif result.denied %}
+<div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'Access denied'|trans }}</strong> <span>· {{ 'by'|trans }} <a href="#{{ result.deniedBy.step }}" data-urt-step="{{ result.deniedBy.step }}">{{ result.deniedBy.label }}</a></span></div>
+<div class="urt-verdict-extra">
+{%- for check in result.authorizations|filter(c => c.outcome == 'denied') %}
+{%- for attribute in check.failedAttributes %}
+<p class="urt-pre"><b class="urt-attr">{{ attribute }}</b> {% for pattern in check.rules[attribute] ?? [] %}{{ macros.val(pattern, false) }}{% if not loop.last %} {% endif %}{% endfor %}</p>
+{%- endfor %}
+{%- endfor %}
+</div></div>
+{%- else %}
+{%- set notRun = result.single and result.authorizations is empty and result.trace[0].status in ['skipped', 'precondition'] %}
+<div class="urt-verdict urt-verdict--{{ notRun ? 'off' : 'ok' }}" role="status"><span class="urt-verdict-icon" aria-hidden="true">{{ notRun ? '–' : '✓' }}</span>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single and result.authorizations is empty ? (notRun ? 'Filter not run'|trans : 'Filter run'|trans) : 'Access allowed'|trans }}</strong> <span>{{ diff.rows|length == 1 ? '1 attribute'|trans : '%count% attributes'|trans({'%count%': diff.rows|length}) }}</span>
+<span class="urt-tally" role="group" aria-label="{{ 'Filter attributes'|trans }}">
+{{- _self.chip('', 'All'|trans, 'All'|trans, 1) -}}
+{{- _self.chip('add', '+' ~ diff.added, 'New'|trans, diff.added) -}}
+{{- _self.chip('chg', '~' ~ diff.changed, 'Changed'|trans, diff.changed) -}}
+{{- _self.chip('del', '−' ~ diff.removedCount, 'Removed'|trans, diff.removedCount) -}}
+</span>
+{%- if result.skipped > 0 and not result.single %}
+<button type="button" class="urt-badge urt-badge--off urt-badge--btn" data-urt-show-skipped="1">{{ '%count% skipped'|trans({'%count%': result.skipped}) }}</button>
+{%- endif %}</div>
+{%- if result.downloadable %}
+<button type="submit" form="urt-sim-form" name="download" value="1" class="urt-btn urt-btn--quiet">{{ 'Download case'|trans }}</button>
+{%- endif %}</div>
+{%- endif %}
+
+{%- if result.failed or result.denied %}
+<div class="urt-panel">
+{%- include "@ucoreleasetest/includes/trace.twig" %}
+</div>
+{%- else %}
+<div class="urt-panel"><div class="urt-tabs urt-tabs--sub" role="tablist" aria-label="{{ 'Result'|trans }}">
+<button type="button" class="urt-tab" role="tab" id="urt-r-tab-released" data-urt-tab="released" aria-controls="urt-r-panel-released" aria-selected="true">{{ result.single ? 'Attributes'|trans : 'Sent'|trans }} <span class="urt-count">{{ diff.rows|length }}</span></button>
+{%- if not result.single %}
+<button type="button" class="urt-tab" role="tab" id="urt-r-tab-saml" data-urt-tab="saml" aria-controls="urt-r-panel-saml" aria-selected="false">{{ 'SAML assertion'|trans }}</button>
+{%- endif %}
+<button type="button" class="urt-tab" role="tab" id="urt-r-tab-trace" data-urt-tab="trace" aria-controls="urt-r-panel-trace" aria-selected="false">{{ 'Trace'|trans }}</button>
+</div>
+
+<div role="tabpanel" id="urt-r-panel-released" aria-labelledby="urt-r-tab-released">
+{%- if diff.rows is empty and diff.removed is empty %}
+<p class="urt-empty">{{ 'No attributes.'|trans }}</p>
+{%- else %}
+<ul class="urt-diffs">
+{%- for row in diff.rows %}
+{%- set kind = kinds[row.status] %}
+<li class="urt-diff urt-diff--{{ kind }}" data-attribute="{{ row.name }}">{{ macros.mark(kind) }}<span class="urt-diff-name"><b class="urt-attr">{{ row.name }}</b>{% if row.by is not null %}{{ _self.by(row.by) }}{% endif %}</span>{{ macros.vals(row.values, row.previous) }}</li>
+{%- endfor %}
+{%- for group in diff.removed %}
+<li class="urt-diff-group urt-diff--del">{{ _self.by(group.by) }}<ul class="urt-diffs">
+{%- for name, values in group.rows %}
+<li class="urt-diff urt-diff--del" data-attribute="{{ name }}">{{ macros.mark('del') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
+{%- endfor %}
+</ul></li>
+{%- endfor %}
+</ul>
+{%- endif %}
+</div>
+
+{%- if not result.single %}
+<div role="tabpanel" id="urt-r-panel-saml" aria-labelledby="urt-r-tab-saml" hidden="hidden">
+{%- if result.saml is null %}
+<p class="urt-empty">{{ 'No attributes.'|trans }}</p>
+{%- elseif not result.saml.included %}
+<p class="urt-empty">{{ 'The SP\'s metadata turns the attributes off (simplesaml.attributes), so the assertion carries none.'|trans }}</p>
+{%- else %}
+<p class="urt-caption">NameFormat <code>{{ result.saml.nameFormat }}</code></p>
+{%- if result.saml.attributes is empty %}
+<p class="urt-empty">{{ 'No attributes.'|trans }}</p>
+{%- else %}
+<div class="urt-scroll"><table class="urt-table">
+<thead><tr><th scope="col">{{ 'Name'|trans }}</th><th scope="col">{{ 'Encoding'|trans }}</th><th scope="col">{{ 'Values'|trans }}</th></tr></thead>
+<tbody>
+{%- for attribute in result.saml.attributes %}
+<tr data-saml-attribute="{{ attribute.name }}"><td><b class="urt-attr">{{ attribute.name }}</b></td><td>{{ attribute.encoding }}</td><td>{{ macros.vals(attribute.values, []) }}</td></tr>
+{%- endfor %}
+</tbody></table></div>
+{%- endif %}
+{%- endif %}
+</div>
+
+{%- endif %}
+
+<div role="tabpanel" id="urt-r-panel-trace" aria-labelledby="urt-r-tab-trace" hidden="hidden">
+{%- include "@ucoreleasetest/includes/trace.twig" %}
+</div>
+</div>
+{%- endif %}
+</section>
+{%- endif %}
