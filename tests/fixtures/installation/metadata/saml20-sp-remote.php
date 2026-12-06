@@ -93,3 +93,13 @@ $metadata['https://sp-three.example.org/sp'] = [
         99 => ['class' => 'core:AttributeLimit', 'uid', 'mail', 'chainOrder', 'tag'],
     ],
 ];
+
+// Interactive and side-effect filters, which a simulation must leave out
+$metadata['https://sp-four.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-four.example.org/sp/acs',
+    'authproc' => [
+        85 => ['class' => 'consent:Consent', 'store' => 'consent:Cookie'],
+        87 => ['class' => 'core:Log', 'level' => 'info'],
+        88 => ['class' => 'core:AttributeAdd', 'marker' => ['added']],
+    ],
+];

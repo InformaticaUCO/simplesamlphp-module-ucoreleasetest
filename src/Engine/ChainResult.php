@@ -15,6 +15,7 @@ final readonly class ChainResult
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace One entry per filter, same order
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors
      * @param bool $chainRan False when load errors kept the chain from running
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason
      */
     public function __construct(
         public array $attributes,
@@ -22,6 +23,7 @@ final readonly class ChainResult
         public array $trace = [],
         public array $errors = [],
         public bool $chainRan = true,
+        public array $skipped = [],
     ) {
     }
 
