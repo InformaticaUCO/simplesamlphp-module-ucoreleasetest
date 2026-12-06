@@ -150,6 +150,18 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testPhpFilterShowsItsCodeEscaped(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET]);
+
+        $this->assertMatchesRegularExpression(
+            '#Run this PHP code on the attributes:\s*<pre>\$attributes\[&\#039;x&\#039;\] = '
+            . '\[&\#039;&lt;i&gt;y&lt;/i&gt;&\#039;\];#',
+            $html,
+        );
+    }
+
+
     public function testPickerWorksWithoutJavaScript(): void
     {
         $html = $this->page();

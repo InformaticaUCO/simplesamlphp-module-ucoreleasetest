@@ -4,6 +4,9 @@
 
 {% macro sentence(line) %}
     <li>{{ line.message|trans(line.params) }}
+    {%- if line.code is not null %}
+        <pre>{{ line.code }}</pre>
+    {%- endif %}
     {%- if line.children is not empty %}
         <ul>
             {%- for child in line.children %}

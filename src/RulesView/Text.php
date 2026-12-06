@@ -99,4 +99,16 @@ final class Text
             $params,
         );
     }
+
+
+    /**
+     * @param list<string> $entities
+     */
+    public static function ignoredEntities(array $entities): Sentence
+    {
+        return new Sentence(
+            'Assertions from %entities% are left as they are.',
+            ['%entities%' => self::quoted($entities)],
+        );
+    }
 }

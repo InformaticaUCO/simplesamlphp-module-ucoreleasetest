@@ -135,5 +135,6 @@ $metadata['https://sp-secret.example.org/sp'] = [
             'ldap.password' => 'fixture-bind-password',
         ],
         41 => ['class' => 'core:AttributeAdd', 'note' => ['<b>not markup</b>']],
+        42 => ['class' => 'core:PHP', 'code' => "\$attributes['x'] = ['<i>y</i>'];\n"],
     ],
 ];
