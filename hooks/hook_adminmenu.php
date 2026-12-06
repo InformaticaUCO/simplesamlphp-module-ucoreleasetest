@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use SimpleSAML\Locale\Translate;
 use SimpleSAML\Module;
+use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\XHTML\Template;
 
 /**
@@ -11,6 +12,10 @@ use SimpleSAML\XHTML\Template;
  */
 function ucoreleasetest_hook_adminmenu(Template &$template): void
 {
+    $config = ModuleConfig::load();
+    if (!$config->getOptionalBoolean('enabled', true) || !$config->getOptionalBoolean('rules.enabled', true)) {
+        return;
+    }
     $template->getLocalization()->addModuleDomain('ucoreleasetest');
     $template->data['menu']['ucoreleasetest'] = [
         'url' => Module::getModuleURL('ucoreleasetest/rules'),

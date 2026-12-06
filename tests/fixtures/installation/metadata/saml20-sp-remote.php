@@ -136,5 +136,6 @@ $metadata['https://sp-secret.example.org/sp'] = [
         ],
         41 => ['class' => 'core:AttributeAdd', 'note' => ['<b>not markup</b>']],
         42 => ['class' => 'core:PHP', 'code' => "\$attributes['x'] = ['<i>y</i>'];\n"],
+        43 => ['class' => 'core:AttributeAdd', 'apiToken' => ['fixture-api-token']],
     ],
 ];

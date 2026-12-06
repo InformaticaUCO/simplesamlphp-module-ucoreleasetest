@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SimpleSAML\Test\Module\ucoreleasetest\Controller;
 
 use Locale;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\Exception as SspException;
@@ -379,6 +380,16 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testSecretsAreMaskedInPlainLanguageToo(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET]);
+
+        $this->assertStringContainsString('apiToken: ********', $html);
+        $this->assertStringContainsString('to apiToken, keeping its existing values.', $html);
+        $this->assertStringNotContainsString('fixture-api-token', $html);
+    }
+
+
     public function testConfigurationIsEscaped(): void
     {
         $html = $this->page(['sp' => self::SP_SECRET]);
@@ -467,6 +478,33 @@ final class RulesControllerTest extends TestCase
             'Reglas de authproc',
             Translate::translateSingularGettext($template->data['menu']['ucoreleasetest']['name']),
         );
+    }
+
+
+    /**
+     * @return array<string, array{array<string, bool>}>
+     */
+    public static function switchesOff(): array
+    {
+        return [
+            'rules view off' => [['rules.enabled' => false]],
+            'module off' => [['enabled' => false]],
+        ];
+    }
+
+
+    /**
+     * @param array<string, bool> $moduleConfig
+     */
+    #[DataProvider('switchesOff')]
+    public function testTheAdminMenuHasNoEntryWhenThePageIsOff(array $moduleConfig): void
+    {
+        Configuration::setPreLoadedConfig(Configuration::loadFromArray($moduleConfig), 'module_ucoreleasetest.php');
+        $template = new Template(Configuration::getInstance(), 'admin:status.twig');
+
+        ucoreleasetest_hook_adminmenu($template);
+
+        $this->assertArrayNotHasKey('ucoreleasetest', $template->data['menu'] ?? []);
     }
 
 

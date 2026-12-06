@@ -40,6 +40,26 @@ final class RawConfig
 
 
     /**
+     * The configuration with the value of every secret key, at any depth, replaced by MASK.
+     *
+     * @param array<mixed> $config
+     * @return array<mixed>
+     */
+    public static function mask(array $config): array
+    {
+        foreach ($config as $key => $value) {
+            if (is_string($key) && self::isSecret($key)) {
+                $config[$key] = self::MASK;
+            } elseif (is_array($value)) {
+                $config[$key] = self::mask($value);
+            }
+        }
+
+        return $config;
+    }
+
+
+    /**
      * @param array<mixed> $config
      * @return list<string>
      */

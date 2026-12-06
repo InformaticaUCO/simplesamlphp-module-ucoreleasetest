@@ -76,6 +76,22 @@ final class RawConfigTest extends TestCase
     }
 
 
+    #[DataProvider('secretKeys')]
+    public function testMaskReplacesSecretValuesAndKeepsTheRest(string $key): void
+    {
+        $config = ['class' => 'core:AttributeAdd', $key => ['s3cr3t'], 'nested' => ['uid' => ['x'], $key => 's']];
+
+        $this->assertSame(
+            [
+                'class' => 'core:AttributeAdd',
+                $key => RawConfig::MASK,
+                'nested' => ['uid' => ['x'], $key => RawConfig::MASK],
+            ],
+            RawConfig::mask($config),
+        );
+    }
+
+
     public function testLeavesOtherKeysAlone(): void
     {
         $this->assertSame('identifyingAttribute: "uid"', RawConfig::render(['identifyingAttribute' => 'uid']));

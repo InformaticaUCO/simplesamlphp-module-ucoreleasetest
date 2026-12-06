@@ -43,6 +43,15 @@ final class CardinalityRendererTest extends RendererTestCase
     }
 
 
+    public function testPreconditionDoesNotHideTheRendering(): void
+    {
+        $this->assertSame(
+            'The number of values of mail must be exactly 1; otherwise the login is stopped with an error.',
+            $this->rendered(['mail' => [1, 1], '%precondition' => 'return true;']),
+        );
+    }
+
+
     public function testUnreadableConfigurationHasNoRendering(): void
     {
         $this->assertNull($this->renderer()->render(['mail' => 'x']));

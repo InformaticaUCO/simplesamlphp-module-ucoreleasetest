@@ -12,6 +12,7 @@ use function array_key_exists;
 use function is_array;
 use function is_int;
 use function is_string;
+use function str_starts_with;
 
 final class CardinalityRenderer implements FilterRenderer
 {
@@ -49,7 +50,8 @@ final class CardinalityRenderer implements FilterRenderer
 
         $sentences = [];
         foreach ($config as $attribute => $rules) {
-            if ($attribute === 'class' || $attribute === '%ignoreEntities') {
+            // Other % options, such as %precondition, are removed by SimpleSAMLphp before the filter runs
+            if ($attribute === 'class' || (is_string($attribute) && str_starts_with($attribute, '%'))) {
                 continue;
             }
             if (!is_string($attribute) || !is_array($rules)) {

@@ -100,7 +100,9 @@ final class RulesController
         $filters = [];
         foreach ($description->filters as $described) {
             $entry = $described->filter;
-            $precondition = $described->config['%precondition'] ?? null;
+            // Masked once, so a renderer cannot put a secret into a sentence
+            $config = RawConfig::mask($described->config);
+            $precondition = $config['%precondition'] ?? null;
             $filter = [
                 'priority' => $entry->priority,
                 'label' => $entry->label(),
@@ -111,13 +113,13 @@ final class RulesController
                     $description->idpEntityId => 'idp',
                     default => 'sp',
                 },
-                'sentences' => Renderers::render($entry->class, $described->config),
+                'sentences' => Renderers::render($entry->class, $config),
                 'unnamed' => $entry->name === null,
                 'duplicate' => $entry->name !== null && $nameCounts[$entry->name] > 1,
                 'loadError' => $described->loadError,
                 'skipReason' => $described->skipReason,
                 'precondition' => is_string($precondition) ? $precondition : null,
-                'config' => RawConfig::render($described->config),
+                'config' => RawConfig::render($config),
             ];
             if ($term !== '' && !$this->matches($filter, $term)) {
                 continue;
