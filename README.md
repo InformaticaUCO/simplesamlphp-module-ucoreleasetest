@@ -79,9 +79,45 @@ cases:
       mail: [student01@example.org]
 ```
 
-The comparison is exact: the case fails when an expected attribute is missing, when the SP receives an attribute the
-case does not list, or when an attribute has other values (in the same order). A filter that fails to load or run, or
-a filter name error, fails the case too.
+### Case keys
+
+```yaml
+users:                      # shared user fixtures, by key
+  student:
+    uid: [student01]
+    mail: [student01@example.org]
+
+cases:
+  student does not get the id:
+    description: Students must not receive eduPersonTargetedID   # shown when the case fails
+    sp: https://sp.example.org/sp
+    user: student           # a key of `users`; or `attributes:` with the values inline
+    expected:
+      uid: [student01]
+    absent: [eduPersonTargetedID]
+    mode: subset
+    ordered: false
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `sp` | yes | The SP's entity ID |
+| `user` | one of `user` and `attributes` | Key of a fixture in the file's `users` |
+| `attributes` | one of `user` and `attributes` | The user's attributes, attribute name to a list of values |
+| `expected` | no | The attributes the SP receives, in the same shape. Default: none |
+| `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode |
+| `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
+| `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
+| `description` | no | What the case checks. Shown first in the failure output |
+
+`users` is per file: a case refers to the fixtures of its own file.
+
+Case files are validated against [`schema/release-cases.schema.json`](schema/release-cases.schema.json), which also
+works in editors. An unknown key, a wrong type, a wrong `mode` or an unknown `user` fails with the file, the case and
+the path of the error (`typo.yaml: case 'student' at /cases/student: ...`), so a typo is never a silent pass.
+
+A failing case lists what is missing, extra or different. A filter that fails to load or run, or a filter name error,
+fails the case too.
 
 Use only made-up users in case files: they are committed to the repository.
 
@@ -144,6 +180,8 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 | `--config=<dir>` | Directory with the installation's `config.php` |
 | `--metadata=<dir>` | Directory with the flat-file metadata |
 | `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
+| `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
+| `--write-golden` | Write the golden files instead of comparing (needs `--golden`) |
 | `--require-names` | Fail when a filter has no name |
 
 Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
@@ -172,6 +210,25 @@ as `ERROR` and makes the run fail (exit code `1`):
 Two filters with the same name in one chain give a `WARN` and do not fail the run.
 
 The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
+
+### Golden files
+
+A golden file records what an SP receives in one case: its attributes, with names and values sorted, so the same
+configuration always gives the same file. They let a reviewer see in the pull request diff what changes for each SP.
+
+```bash
+# After changing the configuration: write the files and commit them with the change
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases \
+    --golden=tests/golden --write-golden
+
+# In CI: fail when the committed files are out of date
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases --golden=tests/golden
+```
+
+There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`. Without
+`--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
+(`STALE`), or when it does not exist (`MISSING`). Review workflow: change the configuration, run with
+`--write-golden`, commit the changed golden files, and review their diff in the pull request.
 
 Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up
 users.

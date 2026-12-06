@@ -8,12 +8,20 @@ use PHPUnit\Framework\TestCase;
 use SimpleSAML\Auth\ProcessingFilter;
 
 use function array_slice;
+use function file_get_contents;
 use function file_put_contents;
+use function glob;
+use function is_file;
 use function is_resource;
 use function method_exists;
+use function mkdir;
 use function proc_close;
 use function proc_open;
+use function random_int;
+use function rmdir;
+use function str_replace;
 use function stream_get_contents;
+use function strpos;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -77,6 +85,110 @@ final class CliTest extends TestCase
         } finally {
             unlink($file);
         }
+    }
+
+
+    private function goldenDir(): string
+    {
+        $dir = sys_get_temp_dir() . '/golden' . random_int(0, PHP_INT_MAX);
+        mkdir($dir);
+
+        return $dir;
+    }
+
+
+    private function removeDir(string $dir): void
+    {
+        foreach (glob("$dir/*") ?: [] as $entry) {
+            is_file($entry) ? unlink($entry) : $this->removeDir($entry);
+        }
+        rmdir($dir);
+    }
+
+
+    public function testWritingGoldenFilesWritesOneDeterministicFilePerCase(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            [$code, $stdout] = $this->cli([
+                ...$this->options('passing', self::CLEAN),
+                "--golden=$dir",
+                '--write-golden',
+            ]);
+
+            $this->assertSame(0, $code);
+            $this->assertStringContainsString('3 cases, 0 failed', $stdout);
+            $files = glob("$dir/*/*.json") ?: [];
+            $this->assertCount(3, $files);
+            $content = (string) file_get_contents($dir . '/sp-one/student-gets-uid-mail-and-subject-id.json');
+            $this->assertStringContainsString('"sp": "https://sp-one.example.org/sp"', $content);
+            $this->assertLessThan(strpos($content, '"uid"'), strpos($content, '"chainOrder"'));
+            $this->assertStringEndsWith("}\n", $content);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testGoldenFilesThatMatchPass(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
+
+            $this->assertSame(0, $code);
+            $this->assertStringContainsString('3 cases, 0 failed', $stdout);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testAStaleGoldenFileFailsWithTheDiffAndTheCommandToUpdate(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            $file = $dir . '/sp-one/student-gets-uid-mail-and-subject-id.json';
+            file_put_contents($file, str_replace('"uid"', '"mail"', (string) file_get_contents($file)));
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
+
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString(
+                'STALE sp-one.yaml > https://sp-one.example.org/sp > student gets uid',
+                $stdout,
+            );
+            $this->assertStringContainsString('-        "mail"', $stdout);
+            $this->assertStringContainsString('+        "uid"', $stdout);
+            $this->assertStringContainsString('--write-golden', $stdout);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testAMissingGoldenFileFailsUnlessWriting(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
+
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString('MISSING sp-one.yaml', $stdout);
+            $this->assertStringContainsString('--write-golden', $stdout);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testWriteGoldenWithoutADirectoryIsAUsageError(): void
+    {
+        [$code, , $stderr] = $this->cli([...$this->options('passing'), '--write-golden']);
+
+        $this->assertSame(2, $code);
+        $this->assertStringContainsString('--golden', $stderr);
     }
 
 

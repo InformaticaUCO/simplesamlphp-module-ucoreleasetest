@@ -14,6 +14,9 @@ final readonly class ReleaseCase
      * @param string $name The case's key in the file
      * @param array<string, list<mixed>> $attributes The user's attributes
      * @param array<string, list<mixed>> $expected The attributes the SP must receive
+     * @param list<string> $absent Attributes the SP must not receive
+     * @param bool $subset Check only the expected and absent attributes, not that there are no others
+     * @param bool $ordered Compare the order of each attribute's values
      */
     public function __construct(
         public string $file,
@@ -21,6 +24,10 @@ final readonly class ReleaseCase
         public string $spEntityId,
         public array $attributes,
         public array $expected,
+        public array $absent = [],
+        public bool $subset = false,
+        public bool $ordered = false,
+        public ?string $description = null,
     ) {
     }
 

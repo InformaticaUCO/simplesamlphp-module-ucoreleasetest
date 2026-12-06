@@ -307,4 +307,89 @@ final class CaseRunnerTest extends TestCase
             $check->warnings,
         );
     }
+
+
+    /**
+     * @param array<string, list<mixed>> $expected
+     * @param list<string> $absent
+     */
+    private function sp(
+        array $expected,
+        array $absent = [],
+        bool $subset = false,
+        bool $ordered = false,
+        ?string $description = null,
+    ): CaseResult {
+        return $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'case',
+            'https://sp-one.example.org/sp',
+            ['uid' => ['student01'], 'mail' => ['student01@example.org']],
+            $expected,
+            $absent,
+            $subset,
+            $ordered,
+            $description,
+        ));
+    }
+
+
+    public function testAnAbsentAttributeThatTheSpReceivesFailsTheCase(): void
+    {
+        $result = $this->sp(
+            ['uid' => ['student01'], 'chainOrder' => ['config', 'idp']],
+            absent: ['mail'],
+            subset: true,
+        );
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
+    }
+
+
+    public function testAnAbsentAttributeThatTheSpDoesNotReceivePasses(): void
+    {
+        $result = $this->sp([], absent: ['eduPersonAffiliation'], subset: true);
+
+        $this->assertTrue($result->passed(), $result->failureMessage());
+    }
+
+
+    public function testSubsetModeIgnoresAttributesTheCaseDoesNotList(): void
+    {
+        $this->assertTrue($this->sp(['uid' => ['student01']], subset: true)->passed());
+        $this->assertFalse($this->sp(['uid' => ['student01']])->passed());
+    }
+
+
+    public function testSubsetModeStillFailsOnMissingAndDifferentAttributes(): void
+    {
+        $result = $this->sp(['uid' => ['other'], 'eduPersonAffiliation' => ['member']], subset: true);
+
+        $this->assertSame(['eduPersonAffiliation' => ['member']], $result->diff->missing);
+        $this->assertSame(['uid'], array_keys($result->diff->different));
+        $this->assertSame([], $result->diff->extra);
+    }
+
+
+    public function testValueOrderIsIgnoredUnlessTheCaseAsksForIt(): void
+    {
+        $expected = ['uid' => ['student01'], 'chainOrder' => ['idp', 'config']];
+
+        $this->assertTrue($this->sp($expected, subset: true)->passed());
+        $this->assertFalse($this->sp($expected, subset: true, ordered: true)->passed());
+    }
+
+
+    public function testTheDescriptionIsShownOnFailure(): void
+    {
+        $result = $this->sp(['uid' => ['other']], subset: true, description: 'Students keep their uid');
+
+        $this->assertSame(
+            "inline.yaml > https://sp-one.example.org/sp > case\n"
+            . "  description: Students keep their uid\n"
+            . '  different: uid: expected ["other"], released ["student01"]',
+            $result->failureMessage(),
+        );
+    }
 }

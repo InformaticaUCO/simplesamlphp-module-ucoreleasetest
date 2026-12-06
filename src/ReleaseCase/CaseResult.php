@@ -43,6 +43,9 @@ final readonly class CaseResult
     public function failureMessage(): string
     {
         $lines = [$this->case->label()];
+        if ($this->case->description !== null) {
+            $lines[] = "  description: {$this->case->description}";
+        }
         foreach ($this->errors as $error) {
             $lines[] = "  error:     $error";
         }

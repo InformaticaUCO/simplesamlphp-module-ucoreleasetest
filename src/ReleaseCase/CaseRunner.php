@@ -107,6 +107,12 @@ final class CaseRunner
             );
         }
 
-        return new CaseResult($case, AttributeDiff::between($case->expected, $chain->attributes), $chain, $errors);
+        return new CaseResult($case, AttributeDiff::between(
+            $case->expected,
+            $chain->attributes,
+            $case->absent,
+            $case->subset,
+            $case->ordered,
+        ), $chain, $errors);
     }
 }
