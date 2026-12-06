@@ -75,16 +75,17 @@ final readonly class SkipList
 
     /**
      * @param array<mixed> $entries
+     * @param string $default The reason of an entry given without one
      * @return array<string, string>
      */
-    private static function reasons(array $entries): array
+    public static function reasons(array $entries, string $default = self::CONFIGURED_REASON): array
     {
         $reasons = [];
         foreach ($entries as $key => $value) {
             if (is_int($key) && is_string($value)) {
-                $reasons[$value] = self::CONFIGURED_REASON;
+                $reasons[$value] = $default;
             } elseif (is_string($key)) {
-                $reasons[$key] = is_string($value) && $value !== '' ? $value : self::CONFIGURED_REASON;
+                $reasons[$key] = is_string($value) && $value !== '' ? $value : $default;
             }
         }
 

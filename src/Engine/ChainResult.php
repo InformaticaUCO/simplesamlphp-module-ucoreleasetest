@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\Engine;
 
+use function array_intersect_key;
 use function array_key_exists;
+use function array_keys;
 use function array_reverse;
 use function array_values;
 use function end;
 use function in_array;
+use function is_string;
 use function ksort;
+use function str_contains;
 
 final readonly class ChainResult
 {
@@ -89,6 +93,64 @@ final readonly class ChainResult
 
 
     /**
+     * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it
+     * or carried its value into another attribute (rename or copy).
+     *
+     * @return array<string, string>
+     */
+    private function examples(): array
+    {
+        $examples = [];
+        $before = [];
+        foreach ($this->trace as $entry) {
+            if ($entry->status === FilterStatus::Ran) {
+                $exampleValues = [];
+                foreach ($examples as $name => $reason) {
+                    foreach ((array) ($before[$name] ?? []) as $value) {
+                        if (is_string($value) && $value !== '') {
+                            $exampleValues[$value] ??= $reason;
+                        }
+                    }
+                }
+                foreach (array_keys($entry->added + $entry->changed) as $name) {
+                    $name = (string) $name;
+                    $reason = $entry->unreproducible ?? $examples[$name]
+                        ?? self::copiedFrom((array) ($entry->attributes[$name] ?? []), $exampleValues);
+                    if ($reason !== null) {
+                        $examples[$name] = $reason;
+                    }
+                }
+            }
+            $examples = array_intersect_key($examples, $entry->attributes);
+            $before = $entry->attributes;
+        }
+
+        return $examples;
+    }
+
+
+    /**
+     * @param array<mixed> $values
+     * @param array<string, string> $exampleValues Reason by example value
+     */
+    private static function copiedFrom(array $values, array $exampleValues): ?string
+    {
+        foreach ($values as $value) {
+            if (!is_string($value)) {
+                continue;
+            }
+            foreach ($exampleValues as $example => $reason) {
+                if (str_contains($value, (string) $example)) {
+                    return $reason;
+                }
+            }
+        }
+
+        return null;
+    }
+
+
+    /**
      * The released attributes against the entered ones, and what each filter took out, read from the trace.
      *
      * @param array<string, mixed> $entered The attributes the simulation started from
@@ -96,6 +158,7 @@ final readonly class ChainResult
     public function sentDiff(array $entered): SentDiff
     {
         $attributes = [];
+        $examples = $this->examples();
         foreach ($this->attributes as $name => $values) {
             $name = (string) $name;
             $values = array_values((array) $values);
@@ -112,6 +175,7 @@ final readonly class ChainResult
                 $values,
                 $status === SentAttribute::CHANGED ? $previous : [],
                 $status === SentAttribute::UNCHANGED || $touching === [] ? null : end($touching),
+                $status === SentAttribute::UNCHANGED ? null : $examples[$name] ?? null,
             );
         }
 

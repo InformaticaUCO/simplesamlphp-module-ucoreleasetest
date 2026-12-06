@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Test\Module\ucoreleasetest\Engine;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
@@ -14,11 +15,13 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\NonReproducible;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 
 final class ChainEngineTest extends TestCase
@@ -40,6 +43,119 @@ final class ChainEngineTest extends TestCase
     private const string SP_CLASS_REF = 'https://sp-class-ref.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
+
+    private const string SP_RANDOM = 'https://sp-random.example.org/sp';
+
+    private const string RANDOM_REASON = 'A random value per login.';
+
+
+    /** @return array<string, mixed> */
+    private static function randomConfig(): array
+    {
+        return ['nonreproducible.add' => [RandomLoginToken::class => self::RANDOM_REASON]];
+    }
+
+
+    public function testAStepWithANonReproducibleOutputIsMarkedWithItsReason(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM, self::randomConfig());
+
+        $this->assertSame(self::RANDOM_REASON, $this->traceAt($result, self::SP_RANDOM, 70)->unreproducible);
+        $this->assertNull($this->traceAt($result, self::SP_RANDOM, 71)->unreproducible);
+        $this->assertNull($this->traceAt($result, 'authproc.idp', 50)->unreproducible);
+    }
+
+
+    public function testTheTransientNameIdFilterIsMarkedWithoutConfiguration(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM);
+
+        $this->assertSame('A random NameID per login.', $this->traceAt($result, self::SP_RANDOM, 72)->unreproducible);
+        $this->assertNull($this->traceAt($result, self::SP_RANDOM, 70)->unreproducible);
+    }
+
+
+    public function testAFilterListedWithoutAReasonIsMarkedAsNotReproducibleByTheConfiguration(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM, ['nonreproducible.add' => [RandomLoginToken::class]]);
+
+        $this->assertSame(
+            NonReproducible::CONFIGURED_REASON,
+            $this->traceAt($result, self::SP_RANDOM, 70)->unreproducible,
+        );
+    }
+
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2?: list<string>}>
+     */
+    public static function derivedRandomValues(): array
+    {
+        return [
+            'renamed by AttributeMap' => ['https://sp-random-map.example.org/sp', 'token'],
+            'renamed by AttributeMap along with a real one' => [
+                'https://sp-random-map-many.example.org/sp',
+                'token',
+                ['email'],
+            ],
+            'altered by AttributeAlter' => ['https://sp-random-alter.example.org/sp', 'loginToken'],
+            'copied by AttributeCopy' => ['https://sp-random-copy.example.org/sp', 'tokenCopy'],
+        ];
+    }
+
+
+    /**
+     * @param list<string> $real
+     */
+    #[DataProvider('derivedRandomValues')]
+    public function testAValueALaterStepDerivesFromANonReproducibleOneIsStillAnExample(
+        string $sp,
+        string $name,
+        array $real = [],
+    ): void {
+        $diff = $this->simulate($sp, self::randomConfig())->sentDiff(self::USER);
+
+        $examples = [];
+        foreach ($diff->attributes as $row) {
+            $examples[$row->name] = $row->example;
+        }
+        $this->assertArrayHasKey($name, $examples);
+        $this->assertSame(self::RANDOM_REASON, $examples[$name]);
+        $this->assertNull($examples['uid']);
+        foreach ($real as $other) {
+            $this->assertArrayHasKey($other, $examples);
+            $this->assertNull($examples[$other], $other);
+        }
+    }
+
+
+    public function testAStepThatDropsAnExampleAndAddsAnUnrelatedAttributeDoesNotMarkIt(): void
+    {
+        $diff = $this->simulate('https://sp-random-php.example.org/sp', self::randomConfig())->sentDiff(self::USER);
+
+        $examples = [];
+        foreach ($diff->attributes as $row) {
+            $examples[$row->name] = $row->example;
+        }
+        $this->assertArrayNotHasKey('loginToken', $examples);
+        $this->assertArrayHasKey('greeting', $examples);
+        $this->assertNull($examples['greeting']);
+    }
+
+
+    public function testTheSentDiffMarksAnAttributeFromANonReproducibleStepAsAnExample(): void
+    {
+        $diff = $this->simulate(self::SP_RANDOM, self::randomConfig())->sentDiff(self::USER);
+
+        $byName = [];
+        foreach ($diff->attributes as $row) {
+            $byName[$row->name] = $row;
+        }
+        $this->assertSame(self::RANDOM_REASON, $byName['loginToken']->example);
+        $this->assertNull($byName['fixed']->example);
+        $this->assertNull($byName['uid']->example);
+    }
+
 
     private const array USER = [
         'uid' => ['student01'],

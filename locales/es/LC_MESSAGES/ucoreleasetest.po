@@ -250,6 +250,12 @@ msgstr "Simular"
 msgid "Simulator"
 msgstr "Simulador"
 
+msgid "Not reproducible"
+msgstr "No reproducible"
+
+msgid "Example"
+msgstr "Ejemplo"
+
 msgid "Skipped when simulating"
 msgstr "Se omite al simular"
 

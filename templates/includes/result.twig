@@ -83,7 +83,7 @@
 <ul class="urt-diffs">
 {%- for row in diff.rows %}
 {%- set kind = kinds[row.status] %}
-<li class="urt-diff urt-diff--{{ kind }}" data-attribute="{{ row.name }}">{{ macros.mark(kind) }}<span class="urt-diff-name"><b class="urt-attr">{{ row.name }}</b>{% if row.by is not null %}{{ _self.by(row.by) }}{% endif %}</span>{{ macros.vals(row.values, row.previous) }}</li>
+<li class="urt-diff urt-diff--{{ kind }}" data-attribute="{{ row.name }}">{{ macros.mark(kind) }}<span class="urt-diff-name"><b class="urt-attr">{{ row.name }}</b>{% if row.by is not null %}{{ _self.by(row.by) }}{% endif %}</span>{{ macros.vals(row.values, row.previous) }}{% if row.example is not null %}<span class="urt-example" title="{{ row.example }}">{{ 'Example'|trans }}</span>{% endif %}</li>
 {%- endfor %}
 {%- for group in diff.removed %}
 <li class="urt-diff-group urt-diff--del">{{ _self.by(group.by) }}<ul class="urt-diffs">

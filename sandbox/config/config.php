@@ -24,6 +24,10 @@ $config['authproc.idp'][30] = [
     'identifyingAttribute' => 'uid',
     'scopeAttribute' => 'schacHomeOrganization',
 ];
+$config['authproc.idp'][32] = [
+    'class' => 'core:TargetedID',
+    'identifyingAttribute' => 'uid',
+];
 $config['authproc.idp'][35] = ['class' => 'core:AttributeDump'];
 
 // tests/e2e/sandbox.sh checks these two.
