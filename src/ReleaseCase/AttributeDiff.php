@@ -53,11 +53,9 @@ final readonly class AttributeDiff
                 continue;
             }
             $values = array_values((array) $released[$name]);
-            if (!array_key_exists($name, $expected)) {
-                if (!$subset || in_array($name, $absent, true)) {
-                    $extra[$name] = $values;
-                }
-            } elseif (!self::sameValues($expected[$name], $values, $ordered)) {
+            if (in_array($name, $absent, true) || (!$subset && !array_key_exists($name, $expected))) {
+                $extra[$name] = $values;
+            } elseif (array_key_exists($name, $expected) && !self::sameValues($expected[$name], $values, $ordered)) {
                 $different[$name] = ['expected' => $expected[$name], 'released' => $values];
             }
         }

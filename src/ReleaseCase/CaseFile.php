@@ -13,7 +13,9 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 use function array_filter;
+use function array_intersect;
 use function array_key_exists;
+use function array_keys;
 use function array_values;
 use function basename;
 use function file_exists;
@@ -131,14 +133,27 @@ final class CaseFile
                 ));
             }
 
+            $expected = self::attributes($case['expected'] ?? []);
+            $absent = array_values(array_filter(self::map($case['absent'] ?? []), is_string(...)));
+            $both = array_values(array_intersect($absent, array_keys($expected)));
+            if ($both !== []) {
+                throw new CaseFileException(sprintf(
+                    "%s: case '%s' at /cases/%s/absent: '%s' is also in 'expected'.",
+                    $file,
+                    $name,
+                    $name,
+                    implode("', '", $both),
+                ));
+            }
+
             $description = $case['description'] ?? null;
             $cases[] = new ReleaseCase(
                 $file,
                 $name,
                 is_string($case['sp'] ?? null) ? $case['sp'] : '',
                 self::attributes(is_string($user) ? $users[$user] : ($case['attributes'] ?? [])),
-                self::attributes($case['expected'] ?? []),
-                array_values(array_filter(self::map($case['absent'] ?? []), is_string(...))),
+                $expected,
+                $absent,
                 ($case['mode'] ?? 'exact') === 'subset',
                 ($case['ordered'] ?? false) === true,
                 is_string($description) ? $description : null,

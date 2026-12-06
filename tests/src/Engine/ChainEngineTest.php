@@ -895,4 +895,43 @@ final class ChainEngineTest extends TestCase
             $checks,
         );
     }
+
+
+    public function testNamesForKnownOriginsAreNotReportedAsUnknown(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => [
+                'authproc.idp' => [50 => 'A'],
+                self::IDP => [60 => 'B'],
+                self::SP_ONE => [70 => 'C'],
+                'https://typo.example.org/sp' => [70 => 'D'],
+            ]]),
+            true,
+        );
+
+        $this->assertSame(
+            ['https://typo.example.org/sp'],
+            array_map(static fn (FilterError $e): string => $e->filter->origin, $engine->checkNameOrigins()),
+        );
+    }
+
+
+    public function testTheCheckParsesThePreconditionOfASkipListedFilter(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['skip.add' => ['core:AttributeAdd']]),
+            true,
+        );
+
+        $check = $engine->check('https://sp-parse-error.example.org/sp');
+
+        $this->assertSame(
+            [[72, FilterError::PRECONDITION]],
+            array_map(static fn (FilterError $e): array => [$e->filter->priority, $e->stage], $check->errors),
+        );
+    }
 }

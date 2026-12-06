@@ -389,4 +389,49 @@ final class CliTest extends TestCase
             $stdout,
         );
     }
+
+
+    public function testTwoCasesSharingAGoldenFileAreACaseFileError(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'case') . '.yaml';
+        file_put_contents($file, "cases:\n"
+            . "  Staff A:\n    sp: https://sp-one.example.org/sp\n    attributes: {uid: [a]}\n"
+            . "  staff-a:\n    sp: https://sp-one.example.org/sp\n    attributes: {uid: [a]}\n");
+        $dir = $this->goldenDir();
+        try {
+            [$code, , $stderr] = $this->cli(
+                [...array_slice($this->options('passing'), 0, 2), "--cases=$file", "--golden=$dir", '--write-golden'],
+            );
+
+            $this->assertSame(2, $code);
+            $this->assertStringContainsString('share the golden file', $stderr);
+            $this->assertStringContainsString('Staff A', $stderr);
+            $this->assertStringContainsString('staff-a', $stderr);
+        } finally {
+            unlink($file);
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testAGoldenFileOfNoCaseFailsAndWritingDeletesIt(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            $orphan = "$dir/sp-one/renamed-case.json";
+            file_put_contents($orphan, "{}\n");
+
+            [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
+            $this->assertSame(1, $code);
+            $this->assertStringContainsString("ORPHAN $orphan", $stdout);
+
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            $this->assertFileDoesNotExist($orphan);
+            [$code] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
+            $this->assertSame(0, $code);
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
 }

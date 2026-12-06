@@ -15,7 +15,6 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 use function array_keys;
 use function array_map;
 use function array_merge;
-use function count;
 use function implode;
 
 final class CaseRunnerTest extends TestCase
@@ -247,9 +246,9 @@ final class CaseRunnerTest extends TestCase
 
         $check = $runner->loadCheck(true);
 
-        $this->assertSame(
+        $this->assertCount(
             1,
-            count(array_keys($check->errors, 'name: The filter core:AttributeAdd (50) at authproc.idp has no name.')),
+            array_keys($check->errors, 'name: The filter core:AttributeAdd (50) at authproc.idp has no name.'),
         );
     }
 
@@ -390,6 +389,35 @@ final class CaseRunnerTest extends TestCase
             . "  description: Students keep their uid\n"
             . '  different: uid: expected ["other"], released ["student01"]',
             $result->failureMessage(),
+        );
+    }
+
+
+    public function testAnAbsentAttributeAlsoInExpectedFailsTheCaseWhenReleased(): void
+    {
+        $result = $this->sp(['mail' => ['student01@example.org']], absent: ['mail'], subset: true);
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
+    }
+
+
+    public function testNamesConfiguredForAnOriginInNoChainFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['https://removed.example.org/sp' => [70 => 'Gone']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertSame(
+            ['name: Names are configured for https://removed.example.org/sp, but it is not authproc.idp, the hosted IdP'
+                . ' or an SP in the metadata.'],
+            $check->errors,
         );
     }
 }

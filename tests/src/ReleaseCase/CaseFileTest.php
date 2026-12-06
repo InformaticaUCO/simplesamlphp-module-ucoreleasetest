@@ -291,4 +291,23 @@ final class CaseFileTest extends TestCase
 
         $this->assertJson((string) file_get_contents($schema));
     }
+
+
+    public function testAnAttributeInBothAbsentAndExpectedIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    expected: {mail: [m]}\n    absent: [mail]\n",
+            "case 'c' at /cases/c/absent",
+            "'mail' is also in 'expected'",
+        );
+    }
+
+
+    public function testAValueThatIsNotAStringIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    expected: {employeeNumber: [1990]}\n",
+            '/cases/c/expected/employeeNumber/0',
+        );
+    }
 }

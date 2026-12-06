@@ -10,6 +10,7 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\GoldenFile;
 use Throwable;
 
 use function array_filter;
+use function array_map;
 use function count;
 use function fwrite;
 use function implode;
@@ -21,6 +22,7 @@ use function sprintf;
 use function str_starts_with;
 use function strpos;
 use function substr;
+use function unlink;
 
 /**
  * The `ucoreleasetest` command: runs an installation's release cases and prints the failures.
@@ -49,7 +51,7 @@ final class ReleaseCasesCommand
           --metadata=<dir>  Directory with the installation's flat-file metadata
           --cases=<path>    A case file, or a directory searched for .yaml and .yml files
           --golden=<dir>    Compare what each case releases with its golden file in <dir>
-          --write-golden    Write the golden files instead of comparing (needs --golden)
+          --write-golden    Write the golden files instead of comparing, delete those of no case (needs --golden)
           --require-names   Fail when a filter has no name
 
         Before the cases, the chain of every SP in the metadata is built and checked: load, precondition and
@@ -87,6 +89,9 @@ final class ReleaseCasesCommand
             $runner = CaseRunner::forInstallation($options['config'], $options['metadata']);
             $loadCheck = $runner->loadCheck($options['require-names']);
             $results = $runner->runPath($options['cases']);
+            if (isset($options['golden'])) {
+                GoldenFile::assertUniquePaths(array_map(static fn ($result) => $result->case, $results));
+            }
         } catch (CaseFileException $e) {
             fwrite($stderr, $e->getMessage() . "\n");
 
@@ -116,6 +121,7 @@ final class ReleaseCasesCommand
         $stale = 0;
         if (isset($options['golden'])) {
             $golden = new GoldenFile($options['golden']);
+            $orphans = $golden->orphans(array_map(static fn ($result) => $result->case, $results));
             foreach ($results as $result) {
                 if ($options['write-golden']) {
                     $golden->write($result);
@@ -132,6 +138,14 @@ final class ReleaseCasesCommand
                 fwrite($stdout, $missing
                     ? '  no golden file at ' . $golden->pathFor($result->case) . "\n"
                     : $golden->diff($result) . "\n");
+            }
+            foreach ($orphans as $orphan) {
+                if ($options['write-golden']) {
+                    unlink($orphan);
+                    continue;
+                }
+                $stale++;
+                fwrite($stdout, "ORPHAN $orphan\n  no case writes this golden file\n");
             }
             if ($stale > 0) {
                 fwrite($stdout, sprintf(
@@ -153,8 +167,9 @@ final class ReleaseCasesCommand
 
     /**
      * @param list<string> $args
-     * @return array{config: string, metadata: string, cases: string, golden?: string, write-golden: bool, require-names: bool}|string
-     *     The options, or what is wrong
+     * @return array{
+     *     config: string, metadata: string, cases: string, golden?: string, write-golden: bool, require-names: bool
+     * }|string The options, or what is wrong
      */
     private static function parse(array $args): array|string
     {

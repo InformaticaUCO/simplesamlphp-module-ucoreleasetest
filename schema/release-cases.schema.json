@@ -20,7 +20,8 @@
   },
   "$defs": {
     "value": {
-      "type": ["string", "number", "boolean"]
+      "description": "SimpleSAMLphp releases strings: quote numbers and booleans.",
+      "type": "string"
     },
     "attributes": {
       "description": "Attribute name to a list of values.",

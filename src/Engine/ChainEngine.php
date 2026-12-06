@@ -151,19 +151,21 @@ final class ChainEngine
             } else {
                 $namedAt[$entry->name][] = sprintf('%s at priority %d', $entry->origin, $entry->priority);
             }
+            $precondition = $filterConfig['%precondition'] ?? null;
+            if (is_string($precondition)) {
+                try {
+                    $tokens = token_get_all('<?php ' . $precondition, TOKEN_PARSE);
+                } catch (ParseError $e) {
+                    $errors[] = new FilterError($entry, FilterError::PRECONDITION, $e->getMessage());
+                }
+            }
             if ($skipList->reasonFor($entry->class) !== null) {
                 continue;
             }
             try {
-                $filter = $this->build($entry->priority, $filterConfig);
+                $this->build($entry->priority, $filterConfig);
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
-                continue;
-            }
-            try {
-                $tokens = token_get_all('<?php ' . $filter->precondition, TOKEN_PARSE);
-            } catch (ParseError $e) {
-                $errors[] = new FilterError($entry, FilterError::PRECONDITION, $e->getMessage());
             }
         }
         foreach ($namedAt as $name => $places) {
@@ -192,6 +194,38 @@ final class ChainEngine
             fn (string $spEntityId): ChainCheck => $this->check($spEntityId, $requireNames),
             array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE))),
         );
+    }
+
+
+    /**
+     * Name errors for origins in the `names` config that are in no chain: not `authproc.idp`, the hosted IdP or an
+     * SP in the metadata. No SP check sees them.
+     *
+     * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError>
+     */
+    public function checkNameOrigins(): array
+    {
+        $known = [
+            'authproc.idp',
+            (string) array_key_first($this->metadata->getList(self::IDP_HOSTED)),
+            ...array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE))),
+        ];
+        $errors = [];
+        foreach (array_keys($this->moduleConfig()->getOptionalArray('names', [])) as $origin) {
+            if (in_array((string) $origin, $known, true)) {
+                continue;
+            }
+            $errors[] = new FilterError(
+                new FilterEntry((string) $origin, 0, ''),
+                FilterError::NAME,
+                sprintf(
+                    "Names are configured for %s, but it is not authproc.idp, the hosted IdP or an SP in the metadata.",
+                    $origin,
+                ),
+            );
+        }
+
+        return $errors;
     }
 
 

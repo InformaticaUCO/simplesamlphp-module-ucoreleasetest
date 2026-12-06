@@ -105,12 +105,14 @@ cases:
 | `user` | one of `user` and `attributes` | Key of a fixture in the file's `users` |
 | `attributes` | one of `user` and `attributes` | The user's attributes, attribute name to a list of values |
 | `expected` | no | The attributes the SP receives, in the same shape. Default: none |
-| `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode |
+| `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode. An attribute in both `absent` and `expected` is a case file error |
 | `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
 | `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
 | `description` | no | What the case checks. Shown first in the failure output |
 
 `users` is per file: a case refers to the fixtures of its own file.
+
+Values are strings, as SimpleSAMLphp releases them: quote numbers and booleans (`employeeNumber: ["1990"]`).
 
 Case files are validated against [`schema/release-cases.schema.json`](schema/release-cases.schema.json), which also
 works in editors. An unknown key, a wrong type, a wrong `mode` or an unknown `user` fails with the file, the case and
@@ -181,7 +183,7 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 | `--metadata=<dir>` | Directory with the flat-file metadata |
 | `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
 | `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
-| `--write-golden` | Write the golden files instead of comparing (needs `--golden`) |
+| `--write-golden` | Write the golden files instead of comparing, and delete those of no case (needs `--golden`) |
 | `--require-names` | Fail when a filter has no name |
 
 Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
@@ -204,7 +206,8 @@ as `ERROR` and makes the run fail (exit code `1`):
 - a filter that fails to load;
 - a `%precondition` that does not parse: it is checked, never run;
 - a `%name` the installed SimpleSAMLphp does not support, or a configured name that points to no filter or to a filter
-  of another class;
+  of another class, or names configured for an origin that is not `authproc.idp`, the hosted IdP or an SP in the
+  metadata;
 - with `--require-names`, a filter without a name.
 
 Two filters with the same name in one chain give a `WARN` and do not fail the run.
@@ -227,7 +230,9 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 
 There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`. Without
 `--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
-(`STALE`), or when it does not exist (`MISSING`). Review workflow: change the configuration, run with
+(`STALE`), when it does not exist (`MISSING`), or when a file in the directory belongs to no case because its case was
+renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans. Two cases whose names give the same slug in one case
+file share a golden file: that is a case file error (exit `2`). Review workflow: change the configuration, run with
 `--write-golden`, commit the changed golden files, and review their diff in the pull request.
 
 Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up

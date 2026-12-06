@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
 use function array_is_list;
 use function array_map;
 use function count;
@@ -12,6 +15,7 @@ use function explode;
 use function file_get_contents;
 use function file_put_contents;
 use function implode;
+use function in_array;
 use function is_array;
 use function is_dir;
 use function is_file;
@@ -21,8 +25,12 @@ use function max;
 use function mkdir;
 use function pathinfo;
 use function preg_replace;
+use function rtrim;
 use function sort;
+use function sprintf;
+use function strlen;
 use function strtolower;
+use function substr;
 use function trim;
 
 use const JSON_PRETTY_PRINT;
@@ -54,11 +62,73 @@ final readonly class GoldenFile
      */
     public function pathFor(ReleaseCase $case): string
     {
+        return "$this->directory/" . self::relativePathFor($case);
+    }
+
+
+    /**
+     * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
+     * @throws \SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException When two cases share a golden file
+     */
+    public static function assertUniquePaths(array $cases): void
+    {
+        $owners = [];
+        foreach ($cases as $case) {
+            $owners[self::relativePathFor($case)][] = $case->label();
+        }
+        $lines = [];
+        foreach ($owners as $path => $labels) {
+            if (count($labels) > 1) {
+                $lines[] = sprintf(
+                    'These cases share the golden file %s, rename one: %s.',
+                    $path,
+                    implode(', ', $labels),
+                );
+            }
+        }
+        if ($lines !== []) {
+            throw new CaseFileException(implode("\n", $lines));
+        }
+    }
+
+
+    /**
+     * The `.json` files in the directory that belong to none of the cases: their case was renamed or deleted.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
+     * @return list<string> Paths, sorted
+     */
+    public function orphans(array $cases): array
+    {
+        $root = rtrim($this->directory, '/');
+        if (!is_dir($root)) {
+            return [];
+        }
+        $owned = array_map(self::relativePathFor(...), $cases);
+        $orphans = [];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+        /** @var \SplFileInfo $file */
+        foreach ($iterator as $file) {
+            $relative = substr($file->getPathname(), strlen($root) + 1);
+            if ($file->isFile() && $file->getExtension() === 'json' && !in_array($relative, $owned, true)) {
+                $orphans[] = "$this->directory/$relative";
+            }
+        }
+        sort($orphans);
+
+        return $orphans;
+    }
+
+
+    private static function relativePathFor(ReleaseCase $case): string
+    {
         $dir = dirname($case->file);
         $base = ($dir === '.' ? '' : $dir . '/') . pathinfo($case->file, PATHINFO_FILENAME);
         $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($case->name)), '-');
 
-        return "$this->directory/$base/" . ($slug === '' ? 'case' : $slug) . '.json';
+        return "$base/" . ($slug === '' ? 'case' : $slug) . '.json';
     }
 
 
