@@ -272,8 +272,9 @@ file path is relative to `--cases`. Each file also records its case file, relati
 `--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
 (`STALE`), when it does not exist (`MISSING`), or when a golden file written by a case file of the run matches none of
 its cases because the case was renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans and prints each one
-(`DELETED`). Golden files of other case files and other `.json` files are left alone, so the golden directory of a
-deleted case file is not detected: delete it by hand.
+(`DELETED`). A golden file whose recorded case file no longer exists (renamed or moved) counts as the run's own, so
+after a rename or a move `--write-golden` rewrites or deletes it. Golden files of other existing case files and other
+`.json` files are left alone, so the golden directory of a deleted case file is not detected: delete it by hand.
 
 Because golden paths are relative to `--cases`, run a single case file or a subdirectory with `--golden` only when it
 maps to the same golden directory as in the full run: a top-level case file, for example. When a case file maps to the

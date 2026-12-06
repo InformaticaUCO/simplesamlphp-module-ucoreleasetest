@@ -22,11 +22,13 @@ use function mkdir;
 use function proc_close;
 use function proc_open;
 use function random_int;
+use function rename;
 use function rmdir;
 use function scandir;
 use function str_replace;
 use function stream_get_contents;
 use function strpos;
+use function symlink;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -562,6 +564,79 @@ final class CliTest extends TestCase
             $this->assertStringContainsString("ORPHAN $dir/sp[1]/renamed-case.json", $stdout);
             $this->assertStringNotContainsString("ORPHAN $dir/sp1/", $stdout);
         } finally {
+            $this->removeDir($dir);
+            $this->removeDir($cases);
+        }
+    }
+
+
+    /**
+     * Writes the golden files, applies `$change` to the case directory, then expects `--write-golden` and the next
+     * compare, run on the case directory `$change` returns, to both exit with zero.
+     *
+     * @param callable(string): string $change
+     */
+    private function assertGoldenFilesRecoverAfter(callable $change): void
+    {
+        $cases = $this->caseDir(['sp-one.yaml' => 'sp-one.yaml', 'sp-two.yaml' => 'sp-two.yaml']);
+        $dir = $this->goldenDir();
+        try {
+            [$code, $stdout] = $this->cli(
+                [...$this->installationOptions(), "--cases=$cases", "--golden=$dir", '--write-golden'],
+            );
+            $this->assertSame(0, $code, $stdout);
+            $cases = $change($cases);
+
+            $run = [...$this->installationOptions(), "--cases=$cases", "--golden=$dir"];
+            [$code, $stdout, $stderr] = $this->cli([...$run, '--write-golden']);
+            $this->assertSame(0, $code, $stdout . $stderr);
+            [$code, $stdout, $stderr] = $this->cli($run);
+            $this->assertSame(0, $code, $stdout . $stderr);
+        } finally {
+            $this->removeDir($dir);
+            $this->removeDir($cases);
+        }
+    }
+
+
+    public function testGoldenFilesRecoverAfterACaseFileIsRenamed(): void
+    {
+        $this->assertGoldenFilesRecoverAfter(static function (string $cases): string {
+            rename("$cases/sp-one.yaml", "$cases/sp-one.yml");
+
+            return $cases;
+        });
+    }
+
+
+    public function testGoldenFilesRecoverAfterTheCaseDirectoryIsMoved(): void
+    {
+        $this->assertGoldenFilesRecoverAfter(static function (string $cases): string {
+            rename($cases, "$cases-moved");
+
+            return "$cases-moved";
+        });
+    }
+
+
+    public function testACaseDirectoryReachedThroughASymlinkOwnsItsGoldenFiles(): void
+    {
+        $cases = $this->caseDir(['sp-one.yaml' => 'sp-one.yaml']);
+        $link = "$cases-link";
+        symlink($cases, $link);
+        $dir = $this->goldenDir();
+        try {
+            [$code, $stdout] = $this->cli(
+                [...$this->installationOptions(), "--cases=$cases", "--golden=$dir", '--write-golden'],
+            );
+            $this->assertSame(0, $code, $stdout);
+
+            [$code, $stdout, $stderr] = $this->cli(
+                [...$this->installationOptions(), "--cases=$link", "--golden=$dir"],
+            );
+            $this->assertSame(0, $code, $stdout . $stderr);
+        } finally {
+            unlink($link);
             $this->removeDir($dir);
             $this->removeDir($cases);
         }
