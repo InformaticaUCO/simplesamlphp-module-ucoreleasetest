@@ -29,6 +29,7 @@ use function max;
 use function mkdir;
 use function pathinfo;
 use function preg_replace;
+use function realpath;
 use function scandir;
 use function sort;
 use function sprintf;
@@ -121,7 +122,7 @@ final readonly class GoldenFile
         foreach ($this->sourcesByDirectory($cases) as $dir => $source) {
             $others = [];
             foreach ($this->goldenFilesIn($dir) as $recorded) {
-                if ($recorded !== $source) {
+                if ($recorded !== $source && $this->isLive($recorded)) {
                     $others[$recorded] = true;
                 }
             }
@@ -142,9 +143,9 @@ final readonly class GoldenFile
 
 
     /**
-     * The golden files in the golden directories of these cases' files that their case file wrote for a case that is
-     * not there any more: it was renamed or deleted. Files of other case files, and other `.json` files, are left
-     * alone.
+     * The golden files in the golden directories of these cases' files that belong to no case: their case file wrote
+     * them for a case that is not there any more, or their case file is gone (renamed or moved). Files of other
+     * existing case files, and other `.json` files, are left alone.
      *
      * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
      * @return list<string> Paths, sorted
@@ -155,7 +156,7 @@ final readonly class GoldenFile
         $orphans = [];
         foreach ($this->sourcesByDirectory($cases) as $dir => $source) {
             foreach ($this->goldenFilesIn($dir) as $file => $recorded) {
-                if ($recorded === $source && !in_array($file, $owned, true)) {
+                if (($recorded === $source || !$this->isLive($recorded)) && !in_array($file, $owned, true)) {
                     $orphans[] = $file;
                 }
             }
@@ -203,12 +204,23 @@ final readonly class GoldenFile
 
 
     /**
-     * The case file relative to the golden directory, which does not depend on what `--cases` points at.
+     * Whether the case file a golden file records still exists.
+     */
+    private function isLive(string $recorded): bool
+    {
+        return is_file("$this->directory/$recorded");
+    }
+
+
+    /**
+     * The case file relative to the golden directory, which does not depend on what `--cases` points at nor on how
+     * it spells the path.
      */
     private function sourceOf(ReleaseCase $case): string
     {
-        $from = self::segments($this->directory);
-        $to = self::segments($case->path ?? $case->file);
+        $file = $case->path ?? $case->file;
+        $from = self::segments(realpath($this->directory) ?: $this->directory);
+        $to = self::segments(realpath($file) ?: $file);
         while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
             array_shift($from);
             array_shift($to);
