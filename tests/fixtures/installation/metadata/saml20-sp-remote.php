@@ -22,3 +22,40 @@ $metadata['https://sp-two.example.org/sp'] = [
         ],
     ],
 ];
+
+$metadata['https://sp-three.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-three.example.org/sp/acs',
+    'SingleLogoutService' => 'https://sp-three.example.org/sp/slo',
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+    'authproc' => [
+        55 => [
+            'class' => 'core:AttributeAlter',
+            'subject' => 'mail',
+            'pattern' => '/@example\.org$/',
+            'replacement' => '@alumni.example.org',
+        ],
+        82 => [
+            'class' => 'core:AttributeAlter',
+            'subject' => 'chainOrder',
+            'pattern' => '/^config$/',
+            'replacement' => 'config-altered',
+        ],
+        85 => [
+            'class' => 'core:AttributeAlter',
+            'subject' => 'uid',
+            'pattern' => '/^nomatch$/',
+            'replacement' => 'x',
+        ],
+        86 => [
+            'class' => 'core:AttributeAdd',
+            '%precondition' => 'return isset($attributes["uid"]);',
+            'tag' => ['t'],
+        ],
+        87 => [
+            'class' => 'core:AttributeAdd',
+            '%precondition' => 'return isset($attributes["nothing"]);',
+            'never' => ['t'],
+        ],
+        99 => ['class' => 'core:AttributeLimit', 'uid', 'mail', 'chainOrder', 'tag'],
+    ],
+];

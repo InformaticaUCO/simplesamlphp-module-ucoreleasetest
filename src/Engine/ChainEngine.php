@@ -10,9 +10,16 @@ use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 
+use function array_filter;
 use function array_key_first;
+use function array_keys;
+use function array_slice;
+use function array_values;
+use function count;
+use function in_array;
 use function is_array;
 use function is_string;
+use function min;
 use function sprintf;
 use function usort;
 
@@ -72,16 +79,51 @@ final class ChainEngine
             'ReturnCall' => [self::class, 'neverResumed'],
             ProcessingChain::FILTERS_INDEX => [],
         ];
-        foreach ($filters as $filter) {
+        $trace = [];
+        foreach ($filters as $i => $filter) {
+            $before = $state['Attributes'];
+            $status = FilterStatus::PreconditionFalse;
             if ($filter->checkPrecondition($state) === true) {
                 $filter->process($state);
+                $status = FilterStatus::Ran;
             }
+            $trace[] = $this->traceEntry($entries[$i], $status, $before, $state['Attributes']);
         }
 
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries);
+        return new ChainResult($released, $entries, $trace);
+    }
+
+
+    /**
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
+    private function traceEntry(FilterEntry $filter, FilterStatus $status, array $before, array $after): TraceEntry
+    {
+        $added = [];
+        $changed = [];
+        $removed = [];
+        foreach (array_keys($before + $after) as $name) {
+            $old = array_values((array) ($before[$name] ?? []));
+            $new = array_values((array) ($after[$name] ?? []));
+            $gone = array_values(array_filter($old, static fn (mixed $v): bool => !in_array($v, $new, true)));
+            $came = array_values(array_filter($new, static fn (mixed $v): bool => !in_array($v, $old, true)));
+            $paired = min(count($gone), count($came));
+            for ($i = 0; $i < $paired; $i++) {
+                $changed[$name][] = ['from' => $gone[$i], 'to' => $came[$i]];
+            }
+            if (count($gone) > $paired) {
+                $removed[$name] = array_slice($gone, $paired);
+            }
+            if (count($came) > $paired) {
+                $added[$name] = array_slice($came, $paired);
+            }
+        }
+
+        return new TraceEntry($filter, $status, $after, $added, $changed, $removed);
     }
 
 
