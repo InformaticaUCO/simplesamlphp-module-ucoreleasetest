@@ -2,15 +2,8 @@
 {% set frontpage_section = 'ucoreleasetest' %}
 {% extends "base.twig" %}
 
-{% macro attributeList(attributes) %}
-    <ul>
-        {%- for name, values in attributes %}
-        <li><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
-        {%- endfor %}
-    </ul>
-{% endmacro %}
-
 {% block content %}
+    {%- import "@ucoreleasetest/includes/macros.twig" as macros %}
     {%- include "@admin/includes/menu.twig" %}
 
     <h2>{{ pagetitle }}</h2>
@@ -18,6 +11,8 @@
     <div class="message-box warning">
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
+
+    <p><a href="{{ moduleURL('ucoreleasetest/simulate/filter', sp is null ? {} : {'sp': sp}) }}">{{ 'Test a single filter'|trans }}</a></p>
 
     <form method="post" class="pure-form pure-form-stacked">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -27,24 +22,12 @@
             {%- include "@ucoreleasetest/includes/sp-options.twig" %}
         </select>
 
-        <table class="pure-table">
-            <thead>
-                <tr>
-                    <th>{{ 'Attribute'|trans }}</th>
-                    <th>{{ 'Values, one per line'|trans }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {%- for row in rows %}
-                <tr>
-                    <td><input type="text" name="attributes[{{ loop.index0 }}][name]" value="{{ row.name }}" aria-label="{{ 'Attribute'|trans }}"></td>
-                    <td><textarea name="attributes[{{ loop.index0 }}][values]" rows="2" aria-label="{{ 'Values, one per line'|trans }}">{{ row.values }}</textarea></td>
-                </tr>
-                {%- endfor %}
-            </tbody>
-        </table>
+        {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
         <p>{{ 'Submit to get more empty rows.'|trans }}</p>
         <button type="submit" class="pure-button pure-button-primary">{{ 'Simulate'|trans }}</button>
+        {%- if result is not null and result.downloadable %}
+        <button type="submit" name="download" value="1" class="pure-button">{{ 'Download as release case'|trans }}</button>
+        {%- endif %}
     </form>
 
     {% if missingSp %}
@@ -73,55 +56,7 @@
             </ul>
         </div>
         {% else %}
-            {% if result.authorizations is not empty %}
-            <h3>{{ 'Access check'|trans }} (<code>authorize:Authorize</code>)</h3>
-            {%- for check in result.authorizations %}
-            <div class="ucoreleasetest-authorize">
-                <p><strong>{{ check.label }}</strong> &ndash;
-                    {% if check.originKind == 'config' -%}
-                        {{ 'Configuration (config.php)'|trans }}
-                    {%- elseif check.originKind == 'idp' -%}
-                        {{ 'Hosted IdP'|trans }} <code>{{ check.origin }}</code>
-                    {%- else -%}
-                        {{ 'SP'|trans }} <code>{{ check.origin }}</code>
-                    {%- endif %}</p>
-                <p>
-                    {%- if check.deny and check.regex -%}
-                        {{ 'A user is denied when a value matches one of these regular expressions:'|trans }}
-                    {%- elseif check.deny -%}
-                        {{ 'A user is denied when a value is exactly one of these:'|trans }}
-                    {%- elseif check.regex -%}
-                        {{ 'A user is allowed when a value matches one of these regular expressions:'|trans }}
-                    {%- else -%}
-                        {{ 'A user is allowed when a value is exactly one of these:'|trans }}
-                    {%- endif -%}
-                </p>
-                <ul>
-                    {%- for attribute, patterns in check.rules %}
-                    <li><code>{{ attribute }}</code>: {% for pattern in patterns %}<code>{{ pattern }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
-                        {%- if check.spEntityIds[attribute] is defined %}
-                        ({{ 'only for these SPs:'|trans }} {% for entityId in check.spEntityIds[attribute] %}<code>{{ entityId }}</code>{% if not loop.last %}, {% endif %}{% endfor %})
-                        {%- endif %}</li>
-                    {%- endfor %}
-                </ul>
-                <p>
-                    {%- if check.outcome == 'allowed' -%}
-                        <strong>{{ 'Allowed'|trans }}</strong>
-                    {%- elseif check.outcome == 'denied' -%}
-                        <strong>{{ 'Denied'|trans }}</strong>
-                        {%- if check.failedAttributes is not empty %}:
-                        {{ check.deny ? 'The rule matched for:'|trans : 'No rule matched for:'|trans }}
-                        {% for attribute in check.failedAttributes %}<code>{{ attribute }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
-                        {%- endif %}
-                    {%- elseif check.outcome == 'precondition' -%}
-                        <strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}
-                    {%- else -%}
-                        <strong>{{ 'Not run'|trans }}</strong>: {{ 'the chain stopped before this filter.'|trans }}
-                    {%- endif -%}
-                </p>
-            </div>
-            {%- endfor %}
-            {% endif %}
+            {%- include "@ucoreleasetest/includes/authorize.twig" %}
 
             {% if result.failed %}
             <div class="message-box error">
@@ -164,70 +99,57 @@
                 </tbody>
             </table>
             {% endif %}
+
+            <section id="before-sp">
+                <h3>{{ 'Before the SP filters'|trans }}</h3>
+                <p>
+                    {%- if result.beforeSp.after is null -%}
+                        {{ 'No filter outside the SP\'s own runs: these are the entered attributes.'|trans }}
+                    {%- else -%}
+                        {{ 'The attributes after %filter%, the last filter that is not the SP\'s own.'|trans({'%filter%': result.beforeSp.after}) }}
+                    {%- endif -%}
+                </p>
+                {% if result.beforeSp.attributes is empty %}
+                <p>{{ 'No attributes.'|trans }}</p>
+                {% else %}
+                {{ macros.attributeList(result.beforeSp.attributes) }}
+                {% endif %}
+            </section>
+
+            <section id="saml">
+                <h3>{{ 'SAML attribute statement'|trans }}</h3>
+                <p>{{ 'As the IdP would encode it for this SP. It is not signed or sent.'|trans }}</p>
+                {% if not result.saml.included %}
+                <p>{{ 'The SP\'s metadata turns the attributes off (simplesaml.attributes), so the assertion carries none.'|trans }}</p>
+                {% else %}
+                <p>{{ 'Name format'|trans }}: <code>{{ result.saml.nameFormat }}</code></p>
+                {% if result.saml.attributes is empty %}
+                <p>{{ 'No attributes.'|trans }}</p>
+                {% else %}
+                <table class="pure-table pure-table-bordered">
+                    <thead>
+                        <tr>
+                            <th>{{ 'Name'|trans }}</th>
+                            <th>{{ 'Encoding'|trans }}</th>
+                            <th>{{ 'Values'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {%- for attribute in result.saml.attributes %}
+                        <tr data-saml-attribute="{{ attribute.name }}">
+                            <td><code>{{ attribute.name }}</code></td>
+                            <td>{{ attribute.encoding }}</td>
+                            <td>{% for value in attribute.values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+                        </tr>
+                        {%- endfor %}
+                    </tbody>
+                </table>
+                {% endif %}
+                {% endif %}
+            </section>
             {% endif %}
 
-            <h3>{{ 'Trace'|trans }}</h3>
-            <table class="pure-table pure-table-bordered">
-                <thead>
-                    <tr>
-                        <th>{{ 'Priority'|trans }}</th>
-                        <th>{{ 'Filter'|trans }}</th>
-                        <th>{{ 'Origin'|trans }}</th>
-                        <th>{{ 'Result'|trans }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {%- for filter in result.trace %}
-                    <tr>
-                        <td>{{ filter.priority }}</td>
-                        <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
-                        <td>
-                            {%- if filter.originKind == 'config' -%}
-                                {{ 'Configuration (config.php)'|trans }}
-                            {%- elseif filter.originKind == 'idp' -%}
-                                {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
-                            {%- else -%}
-                                {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
-                            {%- endif -%}
-                        </td>
-                        <td>
-                            {%- if filter.status == 'precondition' %}
-                            <p><strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}</p>
-                            {%- elseif filter.status == 'skipped' %}
-                            <p><strong>{{ 'Skipped'|trans }}</strong>: {{ filter.reason }}</p>
-                            {%- elseif filter.status == 'failed' %}
-                            <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
-                            <p>{{ 'Attributes received'|trans }}</p>
-                            {{ _self.attributeList(filter.failure.received ?? []) }}
-                            {%- elseif filter.status == 'denied' %}
-                            <p><strong>{{ 'Denied'|trans }}</strong>: {{ 'access denied, the login stops here.'|trans }}</p>
-                            {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
-                            <p>{{ 'No changes'|trans }}</p>
-                            {%- else %}
-                                {%- if filter.added is not empty %}
-                                <p><strong>{{ 'Added'|trans }}</strong></p>
-                                {{ _self.attributeList(filter.added) }}
-                                {%- endif %}
-                                {%- if filter.changed is not empty %}
-                                <p><strong>{{ 'Changed'|trans }}</strong></p>
-                                <ul>
-                                    {%- for name, changes in filter.changed %}
-                                    {%- for change in changes %}
-                                    <li><code>{{ name }}</code>: <code>{{ change.from }}</code> &rarr; <code>{{ change.to }}</code></li>
-                                    {%- endfor %}
-                                    {%- endfor %}
-                                </ul>
-                                {%- endif %}
-                                {%- if filter.removed is not empty %}
-                                <p><strong>{{ 'Removed'|trans }}</strong></p>
-                                {{ _self.attributeList(filter.removed) }}
-                                {%- endif %}
-                            {%- endif %}
-                        </td>
-                    </tr>
-                    {%- endfor %}
-                </tbody>
-            </table>
+            {%- include "@ucoreleasetest/includes/trace.twig" %}
         {% endif %}
     {% endif %}
 {% endblock %}

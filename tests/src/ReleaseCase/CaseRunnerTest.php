@@ -1,0 +1,423 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Test\Module\ucoreleasetest\ReleaseCase;
+
+use PHPUnit\Framework\TestCase;
+use SimpleSAML\Configuration;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseResult;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
+
+use function array_keys;
+use function array_map;
+use function array_merge;
+use function implode;
+
+final class CaseRunnerTest extends TestCase
+{
+    private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
+
+    private const string CASES = __DIR__ . '/../../fixtures/cases';
+
+
+    protected function tearDown(): void
+    {
+        Configuration::clearInternalState();
+        MetaDataStorageHandler::clearInternalState();
+    }
+
+
+    private function runner(): CaseRunner
+    {
+        return CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+    }
+
+
+    private function only(string $file): CaseResult
+    {
+        $results = $this->runner()->runPath(self::CASES . "/failing/$file");
+        $this->assertCount(1, $results);
+
+        return $results[0];
+    }
+
+
+    public function testEveryCaseOfThePathRunsThroughTheChain(): void
+    {
+        $results = $this->runner()->runPath(self::CASES . '/passing');
+
+        $this->assertSame(
+            [
+                'sp-one.yaml > student gets uid, mail and subject-id' => true,
+                'sp-one.yaml > staff without mail gets no mail' => true,
+                'sp-two.yaml > staff gets the staff-only attribute' => true,
+            ],
+            array_merge(...array_map(
+                static fn (CaseResult $r): array => [$r->case->file . ' > ' . $r->case->name => $r->passed()],
+                $results,
+            )),
+        );
+    }
+
+
+    public function testAnAttributeTheSpDoesNotReceiveIsMissing(): void
+    {
+        $result = $this->only('missing.yaml');
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['eduPersonAffiliation' => ['member']], $result->diff->missing);
+        $this->assertSame([], $result->diff->extra);
+        $this->assertSame([], $result->diff->different);
+    }
+
+
+    public function testAnAttributeTheCaseDoesNotExpectIsExtra(): void
+    {
+        $result = $this->only('extra.yaml');
+
+        $this->assertFalse($result->passed());
+        $this->assertSame([], $result->diff->missing);
+        $this->assertSame(['chainOrder' => ['config', 'idp']], $result->diff->extra);
+        $this->assertSame([], $result->diff->different);
+    }
+
+
+    public function testAnAttributeWithOtherValuesIsDifferent(): void
+    {
+        $result = $this->only('different.yaml');
+
+        $this->assertFalse($result->passed());
+        $this->assertSame([], $result->diff->missing);
+        $this->assertSame([], $result->diff->extra);
+        $this->assertSame(
+            ['mail' => ['expected' => ['other@example.org'], 'released' => ['student01@example.org']]],
+            $result->diff->different,
+        );
+    }
+
+
+    public function testTheFailureMessageListsMissingExtraAndDifferentAttributes(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'everything wrong',
+            'https://sp-one.example.org/sp',
+            ['uid' => ['student01'], 'mail' => ['student01@example.org']],
+            [
+                'uid' => ['student02'],
+                'eduPersonAffiliation' => ['member'],
+                'urn:oasis:names:tc:SAML:attribute:subject-id' => ['student01@example.org'],
+                'chainOrder' => ['config', 'idp'],
+            ],
+        ));
+
+        $this->assertSame(
+            "inline.yaml > https://sp-one.example.org/sp > everything wrong\n"
+            . "  missing:   eduPersonAffiliation: [\"member\"]\n"
+            . '    touched by: core:AttributeAdd (50) at authproc.idp,'
+            . " core:AttributeLimit (70) at https://sp-one.example.org/sp\n"
+            . "  extra:     mail: [\"student01@example.org\"]\n"
+            . "  different: uid: expected [\"student02\"], released [\"student01\"]",
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testTheFailureMessageNamesTheFiltersThatTouchedEachDifferingAttribute(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'affiliation limited away',
+            'https://sp-one.example.org/sp',
+            ['uid' => ['student01']],
+            [
+                'uid' => ['student01'],
+                'eduPersonAffiliation' => ['member'],
+                'urn:oasis:names:tc:SAML:attribute:subject-id' => ['student01@example.org'],
+                'chainOrder' => ['config', 'idp'],
+            ],
+        ));
+
+        $this->assertSame(
+            "inline.yaml > https://sp-one.example.org/sp > affiliation limited away\n"
+            . "  missing:   eduPersonAffiliation: [\"member\"]\n"
+            . '    touched by: core:AttributeAdd (50) at authproc.idp,'
+            . ' core:AttributeLimit (70) at https://sp-one.example.org/sp',
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testAChainErrorFailsTheCaseAndIsInTheMessage(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'broken chain',
+            'https://sp-throws.example.org/sp',
+            ['uid' => ['student01']],
+            [],
+        ));
+
+        $this->assertFalse($result->passed());
+        $this->assertStringContainsString('  error:     run', $result->failureMessage());
+    }
+
+
+    public function testAnUnknownSpFailsTheCase(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'unknown sp',
+            'https://nowhere.example.org/sp',
+            ['uid' => ['student01']],
+            ['uid' => ['student01']],
+        ));
+
+        $this->assertFalse($result->passed());
+        $this->assertStringContainsString("'https://nowhere.example.org/sp' is not in", $result->failureMessage());
+    }
+
+
+    public function testTheMetadataDirectoryOverridesTheOneInConfigPhp(): void
+    {
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', __DIR__ . '/../../fixtures/metadata-alt');
+
+        $result = $runner->run(new ReleaseCase(
+            'inline.yaml',
+            'other metadata',
+            'https://sp-alt.example.org/sp',
+            ['uid' => ['student01'], 'mail' => ['student01@example.org']],
+            ['uid' => ['student01'], 'eduPersonAffiliation' => ['member'], 'chainOrder' => ['config']],
+        ));
+
+        $this->assertTrue($result->passed(), $result->failureMessage());
+    }
+
+
+    private const string CLEAN = __DIR__ . '/../../fixtures/clean';
+
+
+    public function testTheLoadCheckReportsTheErrorsOfEverySpEvenIfNoCaseCoversIt(): void
+    {
+        $check = $this->runner()->loadCheck();
+
+        $this->assertFalse($check->passed());
+        $this->assertStringContainsString(
+            'load core:AttributeConditionalAdd (71) at https://sp-broken-load.example.org/sp: ',
+            implode("\n", $check->errors),
+        );
+        $this->assertStringContainsString(
+            'nomodule:NoSuchFilter (73) at https://sp-broken-load.example.org/sp: ',
+            implode("\n", $check->errors),
+        );
+    }
+
+
+    public function testTheLoadCheckFailsOnAPreconditionThatDoesNotParse(): void
+    {
+        $errors = implode("\n", $this->runner()->loadCheck()->errors);
+
+        $this->assertStringContainsString(
+            'precondition core:AttributeAdd (72) at https://sp-parse-error.example.org/sp: ',
+            $errors,
+        );
+        $this->assertStringNotContainsString('sp-precondition-throws', $errors);
+    }
+
+
+    public function testTheLoadCheckPassesOnAHealthyInstallation(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $check = $runner->loadCheck();
+
+        $this->assertTrue($check->passed());
+        $this->assertSame([], $check->errors);
+    }
+
+
+    public function testAnErrorOfASharedChainIsReportedOnce(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $check = $runner->loadCheck(true);
+
+        $this->assertCount(
+            1,
+            array_keys($check->errors, 'name: The filter core:AttributeAdd (50) at authproc.idp has no name.'),
+        );
+    }
+
+
+    public function testUnnamedFiltersFailTheLoadCheckOnlyWithTheOption(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $this->assertTrue($runner->loadCheck()->passed());
+        $required = $runner->loadCheck(true);
+
+        $this->assertFalse($required->passed());
+        $this->assertContains(
+            'name: The filter core:AttributeLimit (70) at https://sp-one.example.org/sp has no name.',
+            $required->errors,
+        );
+    }
+
+
+    public function testTheNameErrorsFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['authproc.idp' => [51 => 'Ghost']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertFalse($check->passed());
+        $this->assertSame(
+            ["name: The name 'Ghost' is configured for authproc.idp at priority 51, but there is no filter there."],
+            $check->errors,
+        );
+    }
+
+
+    public function testDuplicateNamesAreWarningsThatDoNotFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['authproc.idp' => [50 => 'Same', 80 => 'Same']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertTrue($check->passed());
+        $this->assertSame(
+            ["The name 'Same' is used by 2 filters: authproc.idp at priority 50, authproc.idp at priority 80."],
+            $check->warnings,
+        );
+    }
+
+
+    /**
+     * @param array<string, list<mixed>> $expected
+     * @param list<string> $absent
+     */
+    private function sp(
+        array $expected,
+        array $absent = [],
+        bool $subset = false,
+        bool $ordered = false,
+        ?string $description = null,
+    ): CaseResult {
+        return $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'case',
+            'https://sp-one.example.org/sp',
+            ['uid' => ['student01'], 'mail' => ['student01@example.org']],
+            $expected,
+            $absent,
+            $subset,
+            $ordered,
+            $description,
+        ));
+    }
+
+
+    public function testAnAbsentAttributeThatTheSpReceivesFailsTheCase(): void
+    {
+        $result = $this->sp(
+            ['uid' => ['student01'], 'chainOrder' => ['config', 'idp']],
+            absent: ['mail'],
+            subset: true,
+        );
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
+    }
+
+
+    public function testAnAbsentAttributeThatTheSpDoesNotReceivePasses(): void
+    {
+        $result = $this->sp([], absent: ['eduPersonAffiliation'], subset: true);
+
+        $this->assertTrue($result->passed(), $result->failureMessage());
+    }
+
+
+    public function testSubsetModeIgnoresAttributesTheCaseDoesNotList(): void
+    {
+        $this->assertTrue($this->sp(['uid' => ['student01']], subset: true)->passed());
+        $this->assertFalse($this->sp(['uid' => ['student01']])->passed());
+    }
+
+
+    public function testSubsetModeStillFailsOnMissingAndDifferentAttributes(): void
+    {
+        $result = $this->sp(['uid' => ['other'], 'eduPersonAffiliation' => ['member']], subset: true);
+
+        $this->assertSame(['eduPersonAffiliation' => ['member']], $result->diff->missing);
+        $this->assertSame(['uid'], array_keys($result->diff->different));
+        $this->assertSame([], $result->diff->extra);
+    }
+
+
+    public function testValueOrderIsIgnoredUnlessTheCaseAsksForIt(): void
+    {
+        $expected = ['uid' => ['student01'], 'chainOrder' => ['idp', 'config']];
+
+        $this->assertTrue($this->sp($expected, subset: true)->passed());
+        $this->assertFalse($this->sp($expected, subset: true, ordered: true)->passed());
+    }
+
+
+    public function testTheDescriptionIsShownOnFailure(): void
+    {
+        $result = $this->sp(['uid' => ['other']], subset: true, description: 'Students keep their uid');
+
+        $this->assertSame(
+            "inline.yaml > https://sp-one.example.org/sp > case\n"
+            . "  description: Students keep their uid\n"
+            . '  different: uid: expected ["other"], released ["student01"]',
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testAnAbsentAttributeAlsoInExpectedFailsTheCaseWhenReleased(): void
+    {
+        $result = $this->sp(['mail' => ['student01@example.org']], absent: ['mail'], subset: true);
+
+        $this->assertFalse($result->passed());
+        $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
+    }
+
+
+    public function testNamesConfiguredForAnOriginInNoChainFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['https://removed.example.org/sp' => [70 => 'Gone']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertSame(
+            ['name: Names are configured for https://removed.example.org/sp, but it is not authproc.idp, the hosted IdP'
+                . ' or an SP in the metadata.'],
+            $check->errors,
+        );
+    }
+}

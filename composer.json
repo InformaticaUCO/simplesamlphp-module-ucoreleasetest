@@ -17,6 +17,9 @@
     }
   ],
   "type": "simplesamlphp-module",
+  "bin": [
+    "bin/ucoreleasetest"
+  ],
   "autoload": {
     "psr-4": {
       "SimpleSAML\\Module\\ucoreleasetest\\": "src/"
@@ -30,12 +33,17 @@
   "require": {
     "php": "^8.3",
     "simplesamlphp/composer-module-installer": "^1.3",
-    "simplesamlphp/simplesamlphp": "^2.5"
+    "simplesamlphp/simplesamlphp": "^2.5",
+    "symfony/yaml": "^7.4",
+    "opis/json-schema": "^2"
   },
   "require-dev": {
     "informaticauco/simplesamlphp-sandbox": "^1.0",
     "simplesamlphp/simplesamlphp-test-framework": "^1.11",
     "simplesamlphp/simplesamlphp-module-authorize": "^1.8"
+  },
+  "suggest": {
+    "phpunit/phpunit": "To run release cases as PHPUnit tests with ReleaseCaseTestCase"
   },
   "config": {
     "allow-plugins": {

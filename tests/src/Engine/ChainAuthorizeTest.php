@@ -54,6 +54,7 @@ final class ChainAuthorizeTest extends TestCase
         $this->assertSame(FilterStatus::Denied, $last->status);
         $this->assertTrue($result->denied());
         $this->assertSame([], $result->errors);
+        $this->assertSame([], $result->attributes);
     }
 
 
@@ -106,6 +107,26 @@ final class ChainAuthorizeTest extends TestCase
         $result = $this->simulate(self::SP_DENY, ['uid' => ['student01']]);
 
         $this->assertSame(AuthorizeOutcome::Allowed, $this->onlyCheck($result)->outcome);
+    }
+
+
+    public function testASingleAuthorizeFilterTestedAloneDeniesWithoutRedirecting(): void
+    {
+        $this->expectOutputString('');
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+        );
+
+        $result = $engine->runFilter(
+            'https://sp-one.example.org/sp',
+            ['class' => 'authorize:Authorize', 'eduPersonAffiliation' => ['/^staff$/']],
+            ['uid' => ['student01']],
+        );
+
+        $this->assertSame(AuthorizeOutcome::Denied, $this->onlyCheck($result)->outcome);
+        $this->assertSame(FilterStatus::Denied, $result->trace[0]->status);
     }
 
 

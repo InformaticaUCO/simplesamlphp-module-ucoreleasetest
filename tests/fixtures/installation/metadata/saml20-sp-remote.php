@@ -15,6 +15,8 @@ $metadata['https://sp-two.example.org/sp'] = [
     'AssertionConsumerService' => 'https://sp-two.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-two.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+    'attributes.NameFormat' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:basic',
+    'attributeencodings' => ['uid' => 'base64'],
     'authproc' => [
         80 => ['class' => 'core:AttributeAdd', 'chainOrder' => ['sp']],
         95 => [

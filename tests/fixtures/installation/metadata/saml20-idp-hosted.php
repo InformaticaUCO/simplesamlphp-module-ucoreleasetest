@@ -6,6 +6,8 @@ $metadata['https://idp.example.org/saml2/idp/metadata.php'] = [
     'privatekey' => 'fixture.key',
     'certificate' => 'fixture.crt',
 
+    'attributeencodings' => ['sn' => 'base64'],
+
     // Filters that apply to every SP of this IdP
     'authproc' => [
         60 => ['class' => 'core:AttributeAdd', 'schacHomeOrganization' => ['example.org']],

@@ -1,0 +1,8 @@
+cases:
+  does not expect chainOrder:
+    sp: https://sp-one.example.org/sp
+    attributes:
+      uid: [student01]
+    expected:
+      uid: [student01]
+      urn:oasis:names:tc:SAML:attribute:subject-id: [student01@example.org]

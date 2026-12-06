@@ -15,6 +15,9 @@ use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\Controller\RulesController;
 use SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,6 +45,9 @@ final class SimulatorControllerTest extends TestCase
 
     private string $defaultLocale;
 
+    /** @var list<string> */
+    private array $tempFiles = [];
+
 
     protected function setUp(): void
     {
@@ -54,6 +60,8 @@ final class SimulatorControllerTest extends TestCase
 
     protected function tearDown(): void
     {
+        array_map(unlink(...), $this->tempFiles);
+        $this->tempFiles = [];
         Locale::setDefault($this->defaultLocale);
         putenv('SIMPLESAMLPHP_CONFIG_DIR');
         Configuration::clearInternalState();
@@ -117,6 +125,72 @@ final class SimulatorControllerTest extends TestCase
         );
         $this->assertMatchesRegularExpression('#<td>99</td>.*?Removed.*?givenName.*?Ana.*?</tr>#s', $html);
         $this->assertMatchesRegularExpression('#<td>60</td>.*?Hosted IdP.*?</tr>#s', $html);
+    }
+
+
+    public function testTheBeforeSpViewShowsTheAttributesAfterTheLastFilterThatIsNotTheSps(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [
+            ['uid', 'staff01'],
+            ['eduPersonAffiliation', 'staff'],
+        ]));
+
+        // The last non-SP filter is the installation's own one, at priority 90; the SP's 95 has not run yet
+        $this->assertMatchesRegularExpression(
+            '#<section id="before-sp">(?:(?!</section>).)*after(?:(?!</section>).)*\(90\)'
+            . '(?:(?!</section>).)*<code>chainOrder</code>: <code>config</code>, <code>idp</code>, <code>sp</code>#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#<section id="before-sp">(?:(?!</section>).)*staffOnly#s', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="staffOnly"#', $html);
+    }
+
+
+    public function testTheSamlViewShowsNamesNameFormatAndValuesAsTheIdpEncodesThem(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [
+            ['uid', 'staff01'],
+            ['sn', 'Example'],
+            ['mail', 'staff01@example.org'],
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#<section id="saml">(?:(?!</section>).)*urn:oasis:names:tc:SAML:2\.0:attrname-format:basic#s',
+            $html,
+        );
+        // SP encoding base64 for uid, IdP encoding base64 for sn, plain mail
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="uid">(?:(?!</tr>).)*base64(?:(?!</tr>).)*<code>c3RhZmYwMQ==</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="sn">(?:(?!</tr>).)*<code>RXhhbXBsZQ==</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="mail">(?:(?!</tr>).)*<code>staff01@example\.org</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testTheSamlViewUsesTheUriNameFormatByDefault(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<section id="saml">(?:(?!</section>).)*urn:oasis:names:tc:SAML:2\.0:attrname-format:uri#s',
+            $html,
+        );
+    }
+
+
+    public function testNeitherViewIsShownWhenTheChainFails(): void
+    {
+        $html = $this->html($this->simulate('https://sp-throws.example.org/sp', self::STUDENT));
+
+        $this->assertStringNotContainsString('id="before-sp"', $html);
+        $this->assertStringNotContainsString('id="saml"', $html);
     }
 
 
@@ -321,12 +395,140 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testADeniedSimulationHasNoDownloadOrSamlStatement(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
+
+        $this->assertStringNotContainsString('name="download"', $html);
+        $this->assertStringNotContainsString('SAML attribute statement', $html);
+        $this->assertInstanceOf(
+            Template::class,
+            $this->simulate(self::SP_AUTHORIZE, self::STUDENT, ['download' => '1']),
+        );
+    }
+
+
+    public function testAPastedAuthorizeFilterShowsItsRulesAndTheDenial(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "authorize:Authorize", "eduPersonAffiliation": ["/^staff$/"]}',
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#Access check.*?Pasted filter.*?<code>/\^staff\$/</code>.*?Denied#s',
+            $html,
+        );
+        $this->assertStringContainsString('Access denied: the login stops here and the SP receives nothing.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
     public function testAnSpWithoutAuthorizeHasNoAccessCheck(): void
     {
         $this->assertStringNotContainsString(
             'Access check',
             $this->html($this->simulate(self::SP_THREE, self::STUDENT)),
         );
+    }
+
+
+    public function testAResultOffersTheDownloadAndAnEmptyFormDoesNot(): void
+    {
+        $this->assertStringNotContainsString('name="download"', $this->html($this->get()));
+        $this->assertStringContainsString(
+            'name="download"',
+            $this->html($this->simulate(self::SP_THREE, self::STUDENT)),
+        );
+    }
+
+
+    public function testTheDownloadIsAYamlCaseBuiltFromTheSubmittedForm(): void
+    {
+        $response = $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1']);
+
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $this->assertNotInstanceOf(Template::class, $response);
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('.yaml', (string) $response->headers->get('Content-Disposition'));
+        $yaml = (string) $response->getContent();
+        $this->assertStringContainsString('sp: \'' . self::SP_THREE . '\'', $yaml);
+        $this->assertStringContainsString('uid: [student01]', $yaml);
+        $this->assertStringContainsString('mail: [student01@alumni.example.org]', $yaml);
+    }
+
+
+    public function testTheDownloadedCaseExpectsWhatTheSimulationReleased(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+
+        $cases = $this->casesIn($yaml);
+
+        $this->assertCount(1, $cases);
+        $this->assertSame(self::SP_THREE, $cases[0]->spEntityId);
+        $this->assertEquals([
+            'uid' => ['student01'],
+            'mail' => ['student01@example.org'],
+            'givenName' => ['Ana'],
+            'sn' => ['Example'],
+        ], $cases[0]->attributes);
+        $this->assertSame('student01', $cases[0]->expected['uid'][0]);
+        $this->assertSame(['student01@alumni.example.org'], $cases[0]->expected['mail']);
+        $this->assertArrayNotHasKey('givenName', $cases[0]->expected);
+    }
+
+
+    public function testTheDownloadedFilePassesTheRunnerAgainstTheSameInstallation(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+        $path = $this->casesFile($yaml);
+
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+        $results = $runner->runPath($path);
+
+        $this->assertCount(1, $results);
+        $this->assertTrue($results[0]->passed(), $results[0]->failureMessage());
+    }
+
+
+    public function testTheDownloadedFileFailsTheRunnerWhenTheChainChanges(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+        $path = $this->casesFile(str_replace('student01@alumni.example.org', 'other@example.org', $yaml));
+
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+
+        $this->assertFalse($runner->runPath($path)[0]->passed());
+    }
+
+
+    public function testTheDownloadRequiresAValidToken(): void
+    {
+        $this->expectException(BadRequest::class);
+
+        $this->controller()->index(Request::create('/', 'POST', [
+            'csrf' => 'wrong',
+            'sp' => self::SP_THREE,
+            'download' => '1',
+        ]));
+    }
+
+
+    public function testNothingIsDownloadedWhenTheChainFailsOrCannotBeBuilt(): void
+    {
+        foreach (['https://sp-throws.example.org/sp', 'https://sp-broken-load.example.org/sp'] as $sp) {
+            $response = $this->simulate($sp, self::STUDENT, ['download' => '1']);
+
+            $this->assertInstanceOf(Template::class, $response, $sp);
+            $this->assertStringNotContainsString('name="download"', $response->getContents(), $sp);
+        }
+    }
+
+
+    public function testTheDownloadWithoutAnSpAsksForOne(): void
+    {
+        $response = $this->simulate('', self::STUDENT, ['download' => '1']);
+
+        $this->assertStringContainsString('Pick a service provider.', $this->html($response));
     }
 
 
@@ -352,6 +554,317 @@ final class SimulatorControllerTest extends TestCase
 
         $this->assertNotSame([], $used);
         $this->assertSame([], array_values(array_diff($used, array_map(stripcslashes(...), $ids[1]))));
+    }
+
+
+    public function testTheFilterTestOffersTheFiltersOfTheChainOfTheSpPicked(): void
+    {
+        $html = $this->html($this->getFilter(['sp' => self::SP_THREE]));
+
+        $this->assertMatchesRegularExpression(
+            '#<option value="55@' . preg_quote(self::SP_THREE, '#') . '">[^<]*core:AttributeAlter \(55\)#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<option value="50@authproc\.idp">[^<]*core:AttributeAdd \(50\)#', $html);
+        $this->assertStringContainsString('name="filter"', $html);
+        $this->assertStringContainsString('name="config"', $html);
+    }
+
+
+    public function testTheFilterTestAsksForAnSpBeforeOfferingFilters(): void
+    {
+        $html = $this->html($this->getFilter());
+
+        $this->assertStringNotContainsString('name="filter"', $html);
+        $this->assertStringNotContainsString('name="csrf"', $html);
+        $this->assertStringContainsString('Use made-up attributes only', $html);
+    }
+
+
+    public function testAFilterOfTheChainRunsAloneShowingAttributesBeforeAndAfterAndItsTraceEntry(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, ['filter' => '55@' . self::SP_THREE]));
+
+        $this->assertMatchesRegularExpression(
+            '#Attributes before.*?student01@example\.org.*?Attributes after.*?student01@alumni\.example\.org#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td>55</td>.*?' . preg_quote(self::SP_THREE, '#') . '.*?Changed.*?mail.*?'
+            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</tr>#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('<td>99</td>', $html);
+        $this->assertStringNotContainsString('data-attribute="chainOrder"', $html);
+    }
+
+
+    public function testAPastedJsonFilterRunsAlone(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "core:AttributeAdd", "marker": ["yes"]}',
+        ]));
+
+        $this->assertMatchesRegularExpression('#<td>0</td>.*?core:AttributeAdd.*?Added.*?marker.*?yes.*?</tr>#s', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="marker".*?<code>yes</code>#s', $html);
+        $this->assertStringContainsString('>{&quot;class&quot;: &quot;core:AttributeAdd&quot;', $html);
+    }
+
+
+    public function testAPastedYamlFilterRunsAlone(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => "class: core:AttributeCopy\nuid: copiedUid\n",
+        ]));
+
+        $this->assertMatchesRegularExpression('#data-attribute="copiedUid".*?<code>student01</code>#s', $html);
+    }
+
+
+    public function testAPastedConfigTakesPrecedenceOverThePickedFilter(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, [
+            'filter' => '55@' . self::SP_THREE,
+            'config' => '{"class": "core:AttributeAdd", "marker": ["yes"]}',
+        ]));
+
+        $this->assertStringContainsString('data-attribute="marker"', $html);
+        $this->assertStringNotContainsString('alumni.example.org', $html);
+    }
+
+
+    public function testAPastedConfigThatIsNotJsonOrYamlIsRejectedAndNothingRuns(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['config' => "class: [unclosed\n"]));
+
+        $this->assertStringContainsString('The pasted filter is not valid JSON or YAML', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testAPastedConfigWithoutAClassIsRejected(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['config' => '{"marker": ["yes"]}']));
+
+        $this->assertStringContainsString('The pasted filter needs a class', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testPastedYamlTagsThatBuildPhpObjectsOrConstantsAreNotEvaluated(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => "class: core:AttributeAdd\nmarker: !php/const PHP_VERSION\n",
+        ]));
+
+        $this->assertStringNotContainsString(PHP_VERSION, $html);
+    }
+
+
+    public function testNeitherAPickedNorAPastedFilterAsksForOne(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, []));
+
+        $this->assertStringContainsString('Pick a filter or paste one.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testAPickedFilterThatIsNoLongerInTheChainIsRejected(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['filter' => '1@nowhere']));
+
+        $this->assertStringContainsString('Pick a filter or paste one.', $html);
+    }
+
+
+    public function testASingleFilterOnTheSkipListIsMarkedSkippedWithTheReason(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "consent:Consent"}',
+        ]));
+
+        $this->assertMatchesRegularExpression('#Skipped.*?Interactive: it redirects the user#s', $html);
+    }
+
+
+    public function testASingleFilterThatCannotBeLoadedShowsTheLoadErrorInsteadOfAResult(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "nomodule:NoSuchFilter"}',
+        ]));
+
+        $this->assertStringContainsString('The chain could not be built', $html);
+        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testASingleFilterThatFailsShowsItsErrorAndTheAttributesItReceived(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => (string) json_encode(['class' => ThrowingFilter::class]),
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#Failed.*?The filter failed.*?Attributes received.*?student01#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testTheFilterTestInputIsKeptAfterSubmit(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_TWO, [['eduPersonAffiliation', "staff\nmember"]], [
+            'config' => '{"class": "x<y"}',
+        ]));
+
+        $this->assertStringContainsString('value="eduPersonAffiliation"', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*>staff\nmember</textarea>#', $html);
+        $this->assertStringContainsString('{&quot;class&quot;: &quot;x&lt;y&quot;}</textarea>', $html);
+    }
+
+
+    public function testAFilterTestPostWithoutAValidTokenIsRejected(): void
+    {
+        $request = Request::create('/', 'POST', ['csrf' => 'forged', 'sp' => self::SP_ONE, 'config' => '{}']);
+
+        $this->expectException(BadRequest::class);
+
+        $this->controller()->filter($request);
+    }
+
+
+    public function testTheFilterTestOfAnUnknownSpIsNotFound(): void
+    {
+        $this->expectException(NotFound::class);
+
+        $this->submitFilter('https://typo.example.org/sp', self::STUDENT, ['config' => '{"class": "core:AttributeAdd"}']);
+    }
+
+
+    public function testTheFilterTestRequiresTheAdminLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->once())->method('requireAdmin')->willThrowException(new SspException('Not admin'));
+
+        $this->expectException(SspException::class);
+
+        $this->getFilter([], [], $auth);
+    }
+
+
+    public function testTheModuleMasterSwitchTurnsTheFilterTestOff(): void
+    {
+        $this->expectException(NotFound::class);
+
+        $this->getFilter([], ['enabled' => false]);
+    }
+
+
+    public function testTheFilterTestHonoursTheIpRestriction(): void
+    {
+        $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '203.0.113.9']);
+
+        $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']])->filter($request);
+
+        $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
+    public function testTheFilterTestIsRenderedInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, ['filter' => '55@' . self::SP_THREE]));
+
+        $this->assertStringContainsString('Probar un filtro', $html);
+        $this->assertStringContainsString('Atributos antes', $html);
+        $this->assertStringContainsString('Atributos después', $html);
+    }
+
+
+    public function testTheSimulatorAndTheFilterTestLinkToEachOther(): void
+    {
+        $this->assertStringContainsString(
+            'ucoreleasetest/simulate/filter?sp=' . urlencode(self::SP_TWO) . '"',
+            $this->html($this->get(['sp' => self::SP_TWO])),
+        );
+        $this->assertStringContainsString(
+            'ucoreleasetest/simulate?sp=' . urlencode(self::SP_TWO) . '"',
+            $this->html($this->getFilter(['sp' => self::SP_TWO])),
+        );
+    }
+
+
+    public function testEveryFilterTestTemplateMessageIsInTheCatalogue(): void
+    {
+        $po = (string) file_get_contents(__DIR__ . '/../../../locales/es/LC_MESSAGES/ucoreleasetest.po');
+        preg_match_all('/^msgid "(.+)"$/m', $po, $ids);
+        $known = array_map(stripcslashes(...), $ids[1]);
+        $files = [
+            'simulate-filter.twig',
+            'includes/trace.twig',
+            'includes/attribute-rows.twig',
+            'includes/authorize.twig',
+        ];
+        foreach ($files as $file) {
+            $source = (string) file_get_contents(__DIR__ . '/../../../templates/' . $file);
+            preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
+            $used = array_map(stripslashes(...), $matches[1]);
+
+            $this->assertNotSame([], $used, $file);
+            $this->assertSame([], array_values(array_diff($used, $known)), $file);
+        }
+    }
+
+
+    /**
+     * @param array<string, string> $query
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function getFilter(array $query = [], array $moduleConfig = [], ?Utils\Auth $auth = null): Response
+    {
+        return $this->controller($moduleConfig, $auth)->filter(Request::create('/', 'GET', $query));
+    }
+
+
+    /**
+     * @param list<array{string, string}> $rows Attribute name and values, one per line
+     * @param array<string, mixed> $extra The picked filter and the pasted configuration
+     */
+    private function submitFilter(string $sp, array $rows, array $extra): Response
+    {
+        $attributes = [];
+        foreach ($rows as [$name, $values]) {
+            $attributes[] = ['name' => $name, 'values' => $values];
+        }
+
+        return $this->controller()->filter(Request::create('/', 'POST', $extra + [
+            'csrf' => $this->token()->value(),
+            'sp' => $sp,
+            'attributes' => $attributes,
+        ]));
+    }
+
+
+    /**
+     * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase>
+     */
+    private function casesIn(string $yaml): array
+    {
+        return CaseFile::casesIn($this->casesFile($yaml));
+    }
+
+
+    private function casesFile(string $yaml): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'simulation');
+        $this->tempFiles[] = $path;
+        file_put_contents($path, $yaml);
+
+        return $path;
     }
 
 
