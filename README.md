@@ -360,13 +360,19 @@ To run a SimpleSAMLphp with the module enabled
 composer install
 vendor/bin/sandbox up
 vendor/bin/sandbox smoke
-tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches a real login
+tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches every real login
 ```
 
-`sandbox/` holds a demo with made-up data: a chain of config.php filters, three SPs with their own filters and
-`attributes` (`sandbox/metadata`), and release cases whose users the simulator offers as fixtures
-(`sandbox/release-cases`). The e2e script checks priorities 41 and 42. If the sandbox runs with another `SSP_BASEURL`,
-pass it to the script as `SANDBOX_URL`.
+`sandbox/` holds a demo with made-up data: a chain of config.php filters (including `saml:SubjectID` and
+`core:TargetedID`), three SPs with their own filters and `attributes` (`sandbox/metadata`), and release cases whose
+users the simulator offers as fixtures (`sandbox/release-cases`). Every user of the release cases can log in to the
+sandbox, with the password `<name>pass`.
+
+The e2e script compares, for every demo SP, the sandbox's own SP and every demo user, a real login (a plain
+AuthnRequest to the IdP) with the simulator. The released attributes must be the same, or both must deny the access
+(`authorize:Authorize`). A difference names the user, the SP and the attribute. Adding an SP or a user to the demo
+extends the comparison with no change to the script. If the sandbox runs with another `SSP_BASEURL`, pass it to the
+script as `SANDBOX_URL`.
 
 ## License
 
