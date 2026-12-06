@@ -4,7 +4,7 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine, with no CLI or pages yet.
+The module is under construction: it has the chain engine and release cases for PHPUnit, with no CLI or pages yet.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -60,6 +60,73 @@ Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` a
 ```php
 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
 ```
+
+## Release cases
+
+A release case says "this SP, with these user attributes, receives exactly these attributes". Cases live in YAML
+files in the installation's repository, several per file:
+
+```yaml
+cases:
+  student gets uid and mail:
+    sp: https://sp.example.org/sp
+    attributes:
+      uid: [student01]
+      mail: [student01@example.org]
+      givenName: [Ana]
+    expected:
+      uid: [student01]
+      mail: [student01@example.org]
+```
+
+The comparison is exact: the case fails when an expected attribute is missing, when the SP receives an attribute the
+case does not list, or when an attribute has other values (in the same order). A filter that fails to load or run, or
+a filter name error, fails the case too.
+
+Use only made-up users in case files: they are committed to the repository.
+
+To run the cases with PHPUnit, extend `ReleaseCaseTestCase` and say where the installation and the cases are:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests;
+
+use SimpleSAML\Module\ucoreleasetest\PHPUnit\ReleaseCaseTestCase;
+
+final class ReleaseCasesTest extends ReleaseCaseTestCase
+{
+    protected static function configDirectory(): string
+    {
+        return __DIR__ . '/../config';
+    }
+
+    protected static function metadataDirectory(): string
+    {
+        return __DIR__ . '/../metadata';
+    }
+
+    protected static function casesPath(): string
+    {
+        return __DIR__ . '/release-cases'; // a file, or a directory searched for .yaml and .yml files
+    }
+}
+```
+
+Each case is one test, named after its file, SP and case. A failure shows the differences:
+
+```
+students.yaml > https://sp.example.org/sp > student gets uid and mail
+  missing:   mail: ["student01@example.org"]
+  extra:     eduPersonAffiliation: ["member"]
+  different: uid: expected ["student01"], released ["student02"]
+```
+
+The metadata is read from the flat files in the metadata directory, whatever `metadata.sources` in `config.php` says.
+SimpleSAMLphp keeps its configuration in static state: each case loads the installation again and the state is cleared
+after it.
 
 ## Requirements
 

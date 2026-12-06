@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SimpleSAML\Test\Module\ucoreleasetest\ReleaseCase;
+
+use PHPUnit\Framework\AssertionFailedError;
+use PHPUnit\Framework\TestCase;
+use SimpleSAML\Configuration;
+use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\FailingReleaseCases;
+
+use function array_keys;
+use function iterator_to_array;
+
+final class ReleaseCaseTestCaseTest extends TestCase
+{
+    private const string SP_ONE = 'https://sp-one.example.org/sp';
+
+
+    protected function tearDown(): void
+    {
+        Configuration::clearInternalState();
+        MetaDataStorageHandler::clearInternalState();
+    }
+
+
+    public function testTheDataProviderGivesOneTestPerCaseNamedAfterFileSpAndCase(): void
+    {
+        $this->assertSame(
+            [
+                'different.yaml > ' . self::SP_ONE . ' > expects another mail',
+                'extra.yaml > ' . self::SP_ONE . ' > does not expect chainOrder',
+                'missing.yaml > ' . self::SP_ONE . ' > expects an attribute the SP does not get',
+            ],
+            array_keys(iterator_to_array(FailingReleaseCases::releaseCases())),
+        );
+    }
+
+
+    public function testAFailingCaseFailsWithTheAttributeDiff(): void
+    {
+        $cases = iterator_to_array(FailingReleaseCases::releaseCases());
+        $case = $cases['different.yaml > ' . self::SP_ONE . ' > expects another mail'][0];
+
+        try {
+            (new FailingReleaseCases('testReleaseCase'))->testReleaseCase($case);
+        } catch (AssertionFailedError $e) {
+            $this->assertStringContainsString(
+                "different.yaml > " . self::SP_ONE . " > expects another mail\n"
+                . '  different: mail: expected ["other@example.org"], released ["student01@example.org"]',
+                $e->getMessage(),
+            );
+
+            return;
+        }
+        $this->fail('The case passed');
+    }
+}
