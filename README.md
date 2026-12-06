@@ -17,16 +17,6 @@ $result->attributes; // what the SP receives
 $result->filters;    // origin, priority and class of each filter, in run order
 ```
 
-## Filter names
-
-A filter has a name only from `%name` in its own configuration, when the installed SimpleSAMLphp supports it
-(`$filter->name`). Support is detected with `method_exists(ProcessingFilter::class, 'getFilterName')`, not by
-version, so a patched SimpleSAMLphp works. Any other filter is unnamed and `$filter->label()` gives its class plus
-priority. A `names` key left in `module_ucoreleasetest.php` is ignored.
-
-`%name` on a filter when SimpleSAMLphp does not support it is an error in `$result->errors`, not an exception:
-filters such as `core:AttributeAdd` treat unknown keys as attributes, so the name would be released to the SP.
-
 Two filters at the same priority in one PHP array replace each other before the module sees them, so the engine
 cannot detect it.
 
@@ -62,10 +52,9 @@ test skips the comparison of those values and still compares the rest of the rel
 ## Rules view
 
 An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the
-chain in run order as one card per filter: origin (config.php, IdP or SP) as a coloured lane, priority, `%name` (the
-class when unnamed) and the configuration as typed tokens, the same for core and custom filters. Three badges only:
-*Does not load*, *%name unsupported* and *Skipped when simulating* (the reason on hover). Chips filter by origin and
-by warnings, and the search box by text; both work as plain GET links without JavaScript. Each card links to the
+chain in run order as one card per filter: origin (config.php, IdP or SP) as a coloured lane, priority, class and the
+configuration as typed tokens, the same for core and custom filters. Two badges only: *Does not load* and
+*Skipped when simulating* (the reason on hover). Chips filter by origin and by warnings, and the search box by text; both work as plain GET links without JavaScript. Each card links to the
 filter test. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose
 key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
 
@@ -241,7 +230,6 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 | `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
 | `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
 | `--write-golden` | Write the golden files instead of comparing, and delete those of no case (needs `--golden`) |
-| `--require-names` | Fail when a filter has no name |
 
 Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
 
@@ -261,11 +249,7 @@ Before the cases, the chain of every SP in the metadata is built, with or withou
 as `ERROR` and makes the run fail (exit code `1`):
 
 - a filter that fails to load;
-- a `%precondition` that does not parse: it is checked, never run;
-- a `%name` the installed SimpleSAMLphp does not support;
-- with `--require-names`, a filter without a name.
-
-Two filters with the same name in one chain give a `WARN` and do not fail the run.
+- a `%precondition` that does not parse: it is checked, never run.
 
 The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
 

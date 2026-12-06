@@ -496,11 +496,11 @@ final class SimulatorController
      */
     private function present(?ChainEngine $engine, ChainResult $result, string $sp, array $entered): array
     {
-        $errors = ['load' => [], 'name' => []];
+        $errors = [];
         $failures = [];
         foreach ($result->errors as $error) {
-            if ($error->stage === FilterError::LOAD || $error->stage === FilterError::NAME) {
-                $errors[$error->stage][] = [
+            if ($error->stage === FilterError::LOAD) {
+                $errors[] = [
                     'label' => $error->filter->label(),
                     'message' => $error->message,
                     'card' => $this->errorCard($error, $sp),
@@ -651,8 +651,7 @@ final class SimulatorController
             'diff' => $diff,
             'saml' => $saml,
             'nameId' => $nameId,
-            'loadErrors' => $errors['load'],
-            'nameErrors' => $errors['name'],
+            'loadErrors' => $errors,
             'released' => $released,
             'trace' => $trace,
         ];
@@ -725,12 +724,10 @@ final class SimulatorController
             'id' => $filter->id(),
             'anchor' => $filter->anchor(),
             'priority' => $filter->priority,
-            'name' => $filter->name,
             'class' => $filter->class,
             'origin' => $filter->origin,
             'originKind' => $this->originKind($filter, $sp),
             'loadError' => $error->message,
-            'unsupportedName' => false,
             'skipReason' => null,
             'warning' => true,
             'hidden' => false,

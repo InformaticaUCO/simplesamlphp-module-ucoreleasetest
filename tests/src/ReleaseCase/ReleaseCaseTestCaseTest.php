@@ -6,20 +6,12 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\ReleaseCase;
 
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
-use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
-use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DuplicateNamesReleaseCases;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\FailingReleaseCases;
-use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RequiredNamesReleaseCases;
 
 use function array_keys;
 use function iterator_to_array;
-use function method_exists;
-use function restore_error_handler;
-use function set_error_handler;
-
-use const E_USER_WARNING;
 
 final class ReleaseCaseTestCaseTest extends TestCase
 {
@@ -87,44 +79,5 @@ final class ReleaseCaseTestCaseTest extends TestCase
         (new FixtureReleaseCasesTest('testLoadCheck'))->testLoadCheck();
 
         $this->addToAssertionCount(1);
-    }
-
-
-    public function testTheLoadCheckFailsOnUnnamedFiltersOnlyWhenTheClassRequiresNames(): void
-    {
-        try {
-            (new RequiredNamesReleaseCases('testLoadCheck'))->testLoadCheck();
-        } catch (AssertionFailedError $e) {
-            $this->assertStringContainsString('has no name.', $e->getMessage());
-
-            return;
-        }
-        $this->fail('The load check passed');
-    }
-
-
-    public function testDuplicateNamesAreRaisedAsWarningsWithoutFailing(): void
-    {
-        if (!method_exists(ProcessingFilter::class, 'getFilterName')) {
-            $this->markTestSkipped('This SimpleSAMLphp does not support %name.');
-        }
-
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        }, E_USER_WARNING);
-        try {
-            (new DuplicateNamesReleaseCases('testLoadCheck'))->testLoadCheck();
-        } finally {
-            restore_error_handler();
-        }
-
-        $this->assertSame(
-            ["The name 'Everyone is a member' is used by 2 filters: authproc.idp at priority 50, "
-                . 'authproc.idp at priority 80.'],
-            $warnings,
-        );
     }
 }

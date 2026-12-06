@@ -17,7 +17,6 @@ use Throwable;
 
 use function array_diff_assoc;
 use function array_filter;
-use function array_key_exists;
 use function array_key_first;
 use function array_keys;
 use function array_map;
@@ -25,12 +24,10 @@ use function array_replace;
 use function array_slice;
 use function array_values;
 use function count;
-use function implode;
 use function in_array;
 use function is_array;
 use function is_string;
 use function ksort;
-use function method_exists;
 use function min;
 use function sprintf;
 use function token_get_all;
@@ -53,7 +50,6 @@ final class ChainEngine
         private readonly Configuration $config,
         private readonly MetaDataStorageHandler $metadata,
         private readonly ?Configuration $moduleConfig = null,
-        private readonly ?bool $supportsFilterName = null,
     ) {
     }
 
@@ -64,10 +60,9 @@ final class ChainEngine
      */
     public function run(string $spEntityId, array $attributes): ChainResult
     {
-        $nameErrors = [];
-        [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId, $nameErrors);
+        [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId);
 
-        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $nameErrors);
+        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata);
     }
 
 
@@ -90,7 +85,7 @@ final class ChainEngine
         $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
         $entry ??= new FilterEntry('', 0, $class);
 
-        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata, []);
+        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata);
     }
 
 
@@ -99,14 +94,12 @@ final class ChainEngine
      * @param array<string, mixed> $attributes
      * @param array<mixed> $idpMetadata
      * @param array<mixed> $spMetadata
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors
      */
     private function simulate(
         array $configured,
         array $attributes,
         array $idpMetadata,
         array $spMetadata,
-        array $nameErrors,
     ): ChainResult {
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $nonReproducible = NonReproducible::fromConfiguration($this->moduleConfig());
@@ -139,7 +132,7 @@ final class ChainEngine
         }
 
         if ($errors !== []) {
-            return new ChainResult($attributes, $entries, [], [...$nameErrors, ...$errors], false, $skipped);
+            return new ChainResult($attributes, $entries, [], $errors, false, $skipped);
         }
 
         $state = LoginState::build(
@@ -194,7 +187,7 @@ final class ChainEngine
             $released,
             $entries,
             $trace,
-            [...$nameErrors, ...$errors],
+            $errors,
             true,
             $skipped,
             $this->authorizations($filters, $trace, $denial),
@@ -298,10 +291,9 @@ final class ChainEngine
             $chains[$spEntityId] = $spMetadata['authproc'] ?? [];
         }
 
-        $errors = [];
         $filters = [];
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
-        foreach ($this->mergedChain($errors, $chains) as [$entry, $filterConfig]) {
+        foreach ($this->mergedChain($chains) as [$entry, $filterConfig]) {
             $skipReason = $skipList->reasonFor($entry->class);
             $loadError = null;
             if ($skipReason === null) {
@@ -320,7 +312,7 @@ final class ChainEngine
             );
         }
 
-        return new ChainDescription($idpEntityId, $filters, $errors);
+        return new ChainDescription($idpEntityId, $filters);
     }
 
 
@@ -365,31 +357,18 @@ final class ChainEngine
 
 
     /**
-     * The checks of the load phase for one SP: every filter is built, every `%precondition` is parsed, names are
-     * checked. Nothing is run.
+     * The checks of the load phase for one SP: every filter is built, every `%precondition` is parsed. Nothing
+     * is run.
      *
      * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
      */
-    public function check(string $spEntityId, bool $requireNames = false): ChainCheck
+    public function check(string $spEntityId): ChainCheck
     {
         $errors = [];
-        $configured = $this->configure($spEntityId, $errors)[2];
+        $configured = $this->configure($spEntityId)[2];
 
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
-        $warnings = [];
-        $namedAt = [];
         foreach ($configured as [$entry, $filterConfig]) {
-            if ($entry->name === null) {
-                if ($requireNames) {
-                    $errors[] = new FilterError(
-                        $entry,
-                        FilterError::NAME,
-                        sprintf('The filter %s at %s has no name.', $entry->label(), $entry->origin),
-                    );
-                }
-            } else {
-                $namedAt[$entry->name][] = sprintf('%s at priority %d', $entry->origin, $entry->priority);
-            }
             $precondition = $filterConfig['%precondition'] ?? null;
             if (is_string($precondition)) {
                 try {
@@ -407,18 +386,8 @@ final class ChainEngine
                 $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
             }
         }
-        foreach ($namedAt as $name => $places) {
-            if (count($places) > 1) {
-                $warnings[] = sprintf(
-                    "The name '%s' is used by %d filters: %s.",
-                    $name,
-                    count($places),
-                    implode(', ', $places),
-                );
-            }
-        }
 
-        return new ChainCheck($spEntityId, $errors, $warnings);
+        return new ChainCheck($spEntityId, $errors);
     }
 
 
@@ -427,17 +396,16 @@ final class ChainEngine
      *
      * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\ChainCheck>
      */
-    public function checkAll(bool $requireNames = false): array
+    public function checkAll(): array
     {
         return array_map(
-            fn (string $spEntityId): ChainCheck => $this->check($spEntityId, $requireNames),
+            fn (string $spEntityId): ChainCheck => $this->check($spEntityId),
             array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE))),
         );
     }
 
 
     /**
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors Name errors are appended here
      * @return array{
      *     array<string, mixed>,
      *     array<string, mixed>,
@@ -445,13 +413,13 @@ final class ChainEngine
      * } The hosted IdP metadata, the SP metadata and the configured chain
      * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException
      */
-    private function configure(string $spEntityId, array &$nameErrors): array
+    private function configure(string $spEntityId): array
     {
         $idpEntityId = $this->idpEntityId();
         $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
         $spMetadata = $this->spMetadata($spEntityId);
 
-        $configured = $this->mergedChain($nameErrors, [
+        $configured = $this->mergedChain([
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
             $spEntityId => $spMetadata['authproc'] ?? [],
@@ -546,13 +514,11 @@ final class ChainEngine
     /**
      * Stable sort by priority, in origin order at equal priority, as ProcessingChain does.
      *
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Name errors are appended here
      * @param array<string, mixed> $chains Raw authproc arrays keyed by origin, in origin order
      * @return list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
      */
-    private function mergedChain(array &$errors, array $chains): array
+    private function mergedChain(array $chains): array
     {
-        $supported = $this->supportsFilterName ?? method_exists(ProcessingFilter::class, 'getFilterName');
         $merged = [];
         foreach ($chains as $origin => $chain) {
             if (!is_array($chain)) {
@@ -566,9 +532,8 @@ final class ChainEngine
                     $filterConfig = [];
                 }
                 $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
-                $name = $this->resolveName($errors, (string) $origin, (int) $priority, $class, $filterConfig, $supported);
                 $merged[] = [
-                    new FilterEntry((string) $origin, (int) $priority, $class, $name),
+                    new FilterEntry((string) $origin, (int) $priority, $class),
                     $filterConfig,
                 ];
             }
@@ -577,43 +542,6 @@ final class ChainEngine
         usort($merged, static fn (array $a, array $b): int => $a[0]->priority <=> $b[0]->priority);
 
         return $merged;
-    }
-
-
-    /**
-     * `%name` when SimpleSAMLphp supports it, else unnamed.
-     *
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors
-     * @param array<mixed> $filterConfig
-     */
-    private function resolveName(
-        array &$errors,
-        string $origin,
-        int $priority,
-        string $class,
-        array $filterConfig,
-        bool $supported,
-    ): ?string {
-        if (!array_key_exists('%name', $filterConfig)) {
-            return null;
-        }
-        if ($supported && is_string($filterConfig['%name'])) {
-            return $filterConfig['%name'];
-        }
-        $errors[] = new FilterError(
-            new FilterEntry($origin, $priority, $class),
-            FilterError::NAME,
-            sprintf(
-                "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
-                . "%s would release it as an attribute.",
-                $origin,
-                $priority,
-                $class,
-                $class,
-            ),
-        );
-
-        return null;
     }
 
 

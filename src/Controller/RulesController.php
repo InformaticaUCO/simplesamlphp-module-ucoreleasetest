@@ -21,7 +21,6 @@ use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-use function array_key_exists;
 use function in_array;
 use function is_string;
 use function stripos;
@@ -55,7 +54,6 @@ final class RulesController
         ?Utils\Auth $authUtils = null,
         ?Menu $menu = null,
         ?array $moduleConfig = null,
-        private readonly ?bool $supportsFilterName = null,
     ) {
         $this->config = $config ?? Configuration::getInstance();
         $this->authUtils = $authUtils ?? new Utils\Auth();
@@ -90,7 +88,6 @@ final class RulesController
             $this->config,
             MetaDataStorageHandler::getMetadataHandler(),
             $this->moduleConfig,
-            $this->supportsFilterName,
         );
         try {
             $description = $engine->describe($sp);
@@ -115,8 +112,7 @@ final class RulesController
                 $description->idpEntityId => 'idp',
                 default => 'sp',
             };
-            $unsupportedName = $entry->name === null && array_key_exists('%name', $config);
-            $warning = $described->loadError !== null || $unsupportedName;
+            $warning = $described->loadError !== null;
             $id = $entry->id();
             $text = $entry->label() . "\n" . $entry->class . "\n" . RawConfig::render($config);
             // Hidden, not left out, so the chip counts stay whole and a script can show them again
@@ -127,16 +123,14 @@ final class RulesController
                 'id' => $id,
                 'anchor' => $entry->anchor(),
                 'priority' => $entry->priority,
-                'name' => $entry->name,
                 'class' => $entry->class,
                 'origin' => $entry->origin,
                 'originKind' => $originKind,
-                'unsupportedName' => $unsupportedName,
                 'warning' => $warning,
                 'hidden' => $hidden,
                 'loadError' => $described->loadError,
                 'skipReason' => $described->skipReason,
-                'tokens' => ConfigTokens::rows($config, $entry->name !== null),
+                'tokens' => ConfigTokens::rows($config),
                 'limit' => $described->limit,
             ];
             ++$counts[''];

@@ -10,7 +10,6 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
-use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
@@ -50,7 +49,6 @@ final class ChainDescribeTest extends TestCase
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::loadFromArray($moduleConfig),
-            false,
         );
     }
 
@@ -105,15 +103,6 @@ final class ChainDescribeTest extends TestCase
             new DescribedFilter(new FilterEntry($sp, 72, ThrowingFilter::class), ['class' => ThrowingFilter::class]),
             $throwing->filters[4],
         );
-    }
-
-
-    public function testANameOptionTheInstalledSimpleSamlPhpDoesNotSupportIsAnError(): void
-    {
-        $description = $this->engine()->describe('https://sp-five.example.org/sp');
-
-        $this->assertCount(1, $description->errors);
-        $this->assertSame(FilterError::NAME, $description->errors[0]->stage);
     }
 
 

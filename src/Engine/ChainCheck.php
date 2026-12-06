@@ -10,13 +10,11 @@ namespace SimpleSAML\Module\ucoreleasetest\Engine;
 final readonly class ChainCheck
 {
     /**
-     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Load, precondition and name errors
-     * @param list<string> $warnings Problems that do not fail the check
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Load and precondition errors
      */
     public function __construct(
         public string $spEntityId,
         public array $errors = [],
-        public array $warnings = [],
     ) {
     }
 }

@@ -45,17 +45,15 @@ final class ReleaseCasesCommand
 
     private const string USAGE_TEXT = <<<'TEXT'
         Usage: ucoreleasetest --config=<dir> --metadata=<dir> --cases=<path> [--golden=<dir> [--write-golden]]
-                               [--require-names]
 
           --config=<dir>    Directory with the installation's config.php
           --metadata=<dir>  Directory with the installation's flat-file metadata
           --cases=<path>    A case file, or a directory searched for .yaml and .yml files
           --golden=<dir>    Compare what each case releases with its golden file in <dir>
           --write-golden    Write the golden files instead of comparing, delete those of no case (needs --golden)
-          --require-names   Fail when a filter has no name
 
-        Before the cases, the chain of every SP in the metadata is built and checked: load, precondition and
-        name errors fail the run, duplicate names only warn.
+        Before the cases, the chain of every SP in the metadata is built and checked: load and precondition
+        errors fail the run.
 
         Exit codes: 0 all cases pass, 1 case failures or chain errors, 2 usage or case file errors.
         TEXT;
@@ -87,7 +85,7 @@ final class ReleaseCasesCommand
 
         try {
             $runner = CaseRunner::forInstallation($options['config'], $options['metadata']);
-            $loadCheck = $runner->loadCheck($options['require-names']);
+            $loadCheck = $runner->loadCheck();
             $results = $runner->runPath($options['cases']);
             $golden = isset($options['golden']) ? new GoldenFile($options['golden']) : null;
             if ($golden !== null) {
@@ -105,9 +103,6 @@ final class ReleaseCasesCommand
             return self::USAGE;
         }
 
-        foreach ($loadCheck->warnings as $warning) {
-            fwrite($stdout, "WARN  $warning\n");
-        }
         foreach ($loadCheck->errors as $error) {
             fwrite($stdout, "ERROR $error\n");
         }
@@ -171,21 +166,16 @@ final class ReleaseCasesCommand
     /**
      * @param list<string> $args
      * @return array{
-     *     config: string, metadata: string, cases: string, golden?: string, write-golden: bool, require-names: bool
+     *     config: string, metadata: string, cases: string, golden?: string, write-golden: bool
      * }|string The options, or what is wrong
      */
     private static function parse(array $args): array|string
     {
         $options = [];
-        $requireNames = false;
         for ($i = 0; $i < count($args); $i++) {
             $arg = $args[$i];
             if (!str_starts_with($arg, '--')) {
                 return sprintf("Unexpected argument '%s'.", $arg);
-            }
-            if ($arg === '--require-names') {
-                $requireNames = true;
-                continue;
             }
             $equals = strpos($arg, '=');
             $name = substr($arg, 2, $equals === false ? null : $equals - 2);
@@ -214,8 +204,6 @@ final class ReleaseCasesCommand
             return "The option '--write-golden' needs '--golden=<dir>'.";
         }
         $options['write-golden'] = isset($options['write-golden']);
-
-        $options['require-names'] = $requireNames;
 
         return $options;
     }

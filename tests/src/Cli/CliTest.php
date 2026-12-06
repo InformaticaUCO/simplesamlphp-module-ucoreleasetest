@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace SimpleSAML\Test\Module\ucoreleasetest\Cli;
 
 use PHPUnit\Framework\TestCase;
-use SimpleSAML\Auth\ProcessingFilter;
 
 use function array_diff;
 use function array_slice;
@@ -19,7 +18,6 @@ use function is_dir;
 use function is_file;
 use function is_resource;
 use function json_decode;
-use function method_exists;
 use function mkdir;
 use function proc_close;
 use function proc_open;
@@ -252,6 +250,15 @@ final class CliTest extends TestCase
     }
 
 
+    public function testRequireNamesIsAnUnknownOption(): void
+    {
+        [$code, , $stderr] = $this->cli([...$this->options('passing', self::CLEAN), '--require-names']);
+
+        $this->assertSame(2, $code);
+        $this->assertStringContainsString("Unknown option '--require-names'.", $stderr);
+    }
+
+
     public function testPassingCasesExitWithZero(): void
     {
         [$code, $stdout] = $this->cli($this->options('passing', self::CLEAN));
@@ -403,56 +410,6 @@ final class CliTest extends TestCase
         );
         $this->assertStringContainsString('ERROR precondition core:AttributeAdd (72) at', $stdout);
         $this->assertStringContainsString('3 cases, 0 failed', $stdout);
-    }
-
-
-    public function testANameOptionTheSimpleSamlPhpDoesNotSupportFailsTheRun(): void
-    {
-        if (method_exists(ProcessingFilter::class, 'getFilterName')) {
-            $this->markTestSkipped('This SimpleSAMLphp supports %name.');
-        }
-
-        [$code, $stdout] = $this->cli($this->options('passing'));
-
-        $this->assertSame(1, $code);
-        $this->assertStringContainsString(
-            'ERROR name: The filter https://sp-five.example.org/sp at priority 61',
-            $stdout,
-        );
-    }
-
-
-    public function testUnnamedFiltersFailTheRunOnlyWithRequireNames(): void
-    {
-        [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), '--require-names']);
-
-        $this->assertSame(1, $code);
-        $this->assertStringContainsString(
-            'ERROR name: The filter core:AttributeLimit (70) at https://sp-one.example.org/sp has no name.',
-            $stdout,
-        );
-        $this->assertStringContainsString('3 cases, 0 failed', $stdout);
-    }
-
-
-    public function testDuplicateNamesWarnWithoutFailing(): void
-    {
-        if (!method_exists(ProcessingFilter::class, 'getFilterName')) {
-            $this->markTestSkipped('This SimpleSAMLphp does not support %name.');
-        }
-
-        [$code, $stdout] = $this->cli([
-            '--config=' . __DIR__ . '/../../fixtures/duplicate-names/config',
-            '--metadata=' . self::CLEAN . '/metadata',
-            '--cases=' . self::CASES . '/passing',
-        ]);
-
-        $this->assertSame(0, $code);
-        $this->assertStringContainsString(
-            "WARN  The name 'Everyone is a member' is used by 2 filters: authproc.idp at priority 50, "
-            . 'authproc.idp at priority 80.',
-            $stdout,
-        );
     }
 
 

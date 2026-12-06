@@ -13,9 +13,6 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 
 use function implode;
-use function trigger_error;
-
-use const E_USER_WARNING;
 
 /**
  * Runs an installation's release cases as PHPUnit tests, one per case. Extend it and say where things are.
@@ -41,15 +38,6 @@ abstract class ReleaseCaseTestCase extends TestCase
 
 
     /**
-     * Whether a filter without a name fails the load check. Override it to require names.
-     */
-    protected static function requireNames(): bool
-    {
-        return false;
-    }
-
-
-    /**
      * @return iterable<string, array{\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase}>
      */
     public static function releaseCases(): iterable
@@ -70,16 +58,13 @@ abstract class ReleaseCaseTestCase extends TestCase
 
 
     /**
-     * Builds the chain of every SP in the metadata, with or without cases. Warnings are raised as user warnings.
+     * Builds the chain of every SP in the metadata, with or without cases.
      */
     public function testLoadCheck(): void
     {
         $check = CaseRunner::forInstallation(static::configDirectory(), static::metadataDirectory())
-            ->loadCheck(static::requireNames());
+            ->loadCheck();
 
-        foreach ($check->warnings as $warning) {
-            trigger_error($warning, E_USER_WARNING);
-        }
         $this->assertTrue($check->passed(), implode("\n", $check->errors));
     }
 
