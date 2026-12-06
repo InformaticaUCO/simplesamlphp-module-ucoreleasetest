@@ -15,6 +15,8 @@ use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\Controller\RulesController;
 use SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
@@ -40,6 +42,9 @@ final class SimulatorControllerTest extends TestCase
 
     private string $defaultLocale;
 
+    /** @var list<string> */
+    private array $tempFiles = [];
+
 
     protected function setUp(): void
     {
@@ -52,6 +57,8 @@ final class SimulatorControllerTest extends TestCase
 
     protected function tearDown(): void
     {
+        array_map(unlink(...), $this->tempFiles);
+        $this->tempFiles = [];
         Locale::setDefault($this->defaultLocale);
         putenv('SIMPLESAMLPHP_CONFIG_DIR');
         Configuration::clearInternalState();
@@ -335,6 +342,106 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testAResultOffersTheDownloadAndAnEmptyFormDoesNot(): void
+    {
+        $this->assertStringNotContainsString('name="download"', $this->html($this->get()));
+        $this->assertStringContainsString(
+            'name="download"',
+            $this->html($this->simulate(self::SP_THREE, self::STUDENT)),
+        );
+    }
+
+
+    public function testTheDownloadIsAYamlCaseBuiltFromTheSubmittedForm(): void
+    {
+        $response = $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1']);
+
+        $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $this->assertNotInstanceOf(Template::class, $response);
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('.yaml', (string) $response->headers->get('Content-Disposition'));
+        $yaml = (string) $response->getContent();
+        $this->assertStringContainsString('sp: \'' . self::SP_THREE . '\'', $yaml);
+        $this->assertStringContainsString('uid: [student01]', $yaml);
+        $this->assertStringContainsString('mail: [student01@alumni.example.org]', $yaml);
+    }
+
+
+    public function testTheDownloadedCaseExpectsWhatTheSimulationReleased(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+
+        $cases = $this->casesIn($yaml);
+
+        $this->assertCount(1, $cases);
+        $this->assertSame(self::SP_THREE, $cases[0]->spEntityId);
+        $this->assertEquals([
+            'uid' => ['student01'],
+            'mail' => ['student01@example.org'],
+            'givenName' => ['Ana'],
+            'sn' => ['Example'],
+        ], $cases[0]->attributes);
+        $this->assertSame('student01', $cases[0]->expected['uid'][0]);
+        $this->assertSame(['student01@alumni.example.org'], $cases[0]->expected['mail']);
+        $this->assertArrayNotHasKey('givenName', $cases[0]->expected);
+    }
+
+
+    public function testTheDownloadedFilePassesTheRunnerAgainstTheSameInstallation(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+        $path = $this->casesFile($yaml);
+
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+        $results = $runner->runPath($path);
+
+        $this->assertCount(1, $results);
+        $this->assertTrue($results[0]->passed(), $results[0]->failureMessage());
+    }
+
+
+    public function testTheDownloadedFileFailsTheRunnerWhenTheChainChanges(): void
+    {
+        $yaml = (string) $this->simulate(self::SP_THREE, self::STUDENT, ['download' => '1'])->getContent();
+        $path = $this->casesFile(str_replace('student01@alumni.example.org', 'other@example.org', $yaml));
+
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+
+        $this->assertFalse($runner->runPath($path)[0]->passed());
+    }
+
+
+    public function testTheDownloadRequiresAValidToken(): void
+    {
+        $this->expectException(BadRequest::class);
+
+        $this->controller()->index(Request::create('/', 'POST', [
+            'csrf' => 'wrong',
+            'sp' => self::SP_THREE,
+            'download' => '1',
+        ]));
+    }
+
+
+    public function testNothingIsDownloadedWhenTheChainFailsOrCannotBeBuilt(): void
+    {
+        foreach (['https://sp-throws.example.org/sp', 'https://sp-broken-load.example.org/sp'] as $sp) {
+            $response = $this->simulate($sp, self::STUDENT, ['download' => '1']);
+
+            $this->assertInstanceOf(Template::class, $response, $sp);
+            $this->assertStringNotContainsString('name="download"', $response->getContents(), $sp);
+        }
+    }
+
+
+    public function testTheDownloadWithoutAnSpAsksForOne(): void
+    {
+        $response = $this->simulate('', self::STUDENT, ['download' => '1']);
+
+        $this->assertStringContainsString('Pick a service provider.', $this->html($response));
+    }
+
+
     public function testThePageIsRenderedInSpanish(): void
     {
         $this->useLanguage('es');
@@ -357,6 +464,25 @@ final class SimulatorControllerTest extends TestCase
 
         $this->assertNotSame([], $used);
         $this->assertSame([], array_values(array_diff($used, array_map(stripcslashes(...), $ids[1]))));
+    }
+
+
+    /**
+     * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase>
+     */
+    private function casesIn(string $yaml): array
+    {
+        return CaseFile::casesIn($this->casesFile($yaml));
+    }
+
+
+    private function casesFile(string $yaml): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'simulation');
+        $this->tempFiles[] = $path;
+        file_put_contents($path, $yaml);
+
+        return $path;
     }
 
 

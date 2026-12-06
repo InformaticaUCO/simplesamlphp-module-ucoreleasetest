@@ -4,7 +4,8 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine, the rules view and the simulator.
+The module is under construction: it has the chain engine, release cases for PHPUnit and a CLI, the rules view and the
+simulator.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -87,6 +88,225 @@ received). Filters that fail to load are listed instead of a result.
 
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
+
+*Download as release case* (shown after a simulation that ran) gives `simulation.yaml`: a case with the SP, the
+attributes of the submitted form and the released attributes as `expected`, in the format below. It is built from the
+form at that moment, not from stored state, with the same serializer (`CaseSerializer`) the format has, so you can
+commit it as a regression test. It is not offered when a filter failed or could not be loaded.
+
+## Release cases
+
+A release case says "this SP, with these user attributes, receives exactly these attributes". Cases live in YAML
+files in the installation's repository, several per file:
+
+```yaml
+cases:
+  student gets uid and mail:
+    sp: https://sp.example.org/sp
+    attributes:
+      uid: [student01]
+      mail: [student01@example.org]
+      givenName: [Ana]
+    expected:
+      uid: [student01]
+      mail: [student01@example.org]
+```
+
+### Case keys
+
+```yaml
+users:                      # shared user fixtures, by key
+  student:
+    uid: [student01]
+    mail: [student01@example.org]
+
+cases:
+  student does not get the id:
+    description: Students must not receive eduPersonTargetedID   # shown when the case fails
+    sp: https://sp.example.org/sp
+    user: student           # a key of `users`; or `attributes:` with the values inline
+    expected:
+      uid: [student01]
+    absent: [eduPersonTargetedID]
+    mode: subset
+    ordered: false
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `sp` | yes | The SP's entity ID |
+| `user` | one of `user` and `attributes` | Key of a fixture in the file's `users` |
+| `attributes` | one of `user` and `attributes` | The user's attributes, attribute name to a list of values |
+| `expected` | no | The attributes the SP receives, in the same shape. Default: none |
+| `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode. An attribute in both `absent` and `expected` is a case file error |
+| `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
+| `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
+| `description` | no | What the case checks. Shown first in the failure output |
+
+`users` is per file: a case refers to the fixtures of its own file.
+
+Values are strings, as SimpleSAMLphp releases them: quote numbers and booleans (`employeeNumber: ["1990"]`).
+
+Case files are validated against [`schema/release-cases.schema.json`](schema/release-cases.schema.json), which also
+works in editors. An unknown key, a wrong type, a wrong `mode` or an unknown `user` fails with the file, the case and
+the path of the error (`typo.yaml: case 'student' at /cases/student: ...`), so a typo is never a silent pass.
+
+A failing case lists what is missing, extra or different. A filter that fails to load or run, or a filter name error,
+fails the case too.
+
+Use only made-up users in case files: they are committed to the repository.
+
+To run the cases with PHPUnit, extend `ReleaseCaseTestCase` and say where the installation and the cases are:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests;
+
+use SimpleSAML\Module\ucoreleasetest\PHPUnit\ReleaseCaseTestCase;
+
+final class ReleaseCasesTest extends ReleaseCaseTestCase
+{
+    protected static function configDirectory(): string
+    {
+        return __DIR__ . '/../config';
+    }
+
+    protected static function metadataDirectory(): string
+    {
+        return __DIR__ . '/../metadata';
+    }
+
+    protected static function casesPath(): string
+    {
+        return __DIR__ . '/release-cases'; // a file, or a directory searched for .yaml and .yml files
+    }
+}
+```
+
+Each case is one test, named after its file, SP and case. A failure shows the differences:
+
+```
+students.yaml > https://sp.example.org/sp > student gets uid and mail
+  missing:   mail: ["student01@example.org"]
+  extra:     eduPersonAffiliation: ["member"]
+  different: uid: expected ["student01"], released ["student02"]
+```
+
+Under each differing attribute the message names the filters that added, changed or removed one of its values, in
+run order: `touched by: core:AttributeAdd (50) at authproc.idp, ...`. An unnamed filter shows its class and priority.
+
+The metadata is read from the flat files in the metadata directory, whatever `metadata.sources` in `config.php` says.
+SimpleSAMLphp keeps its configuration in static state: each case loads the installation again and the state is cleared
+after it.
+
+## Release cases in CI
+
+`vendor/bin/ucoreleasetest` runs the same cases without PHPUnit, so CI needs no PHP code:
+
+```bash
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--config=<dir>` | Directory with the installation's `config.php` |
+| `--metadata=<dir>` | Directory with the flat-file metadata |
+| `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
+| `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
+| `--write-golden` | Write the golden files instead of comparing, and delete those of no case (needs `--golden`) |
+| `--require-names` | Fail when a filter has no name |
+
+Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
+
+Each case prints `PASS` or `FAIL`. A failing case shows its differences, the filters that touched each differing
+attribute and any filter left out of the simulation:
+
+```
+FAIL students.yaml > https://sp.example.org/sp > student gets uid and mail
+  missing:   eduPersonAffiliation: ["member"]
+    touched by: core:AttributeAdd (50) at authproc.idp, core:AttributeLimit (70) at https://sp.example.org/sp
+  skipped:   consent:Consent (85) at https://sp.example.org/sp: Interactive: it redirects
+
+2 cases, 1 failed
+```
+
+Before the cases, the chain of every SP in the metadata is built, with or without cases, and every problem is listed
+as `ERROR` and makes the run fail (exit code `1`):
+
+- a filter that fails to load;
+- a `%precondition` that does not parse: it is checked, never run;
+- a `%name` the installed SimpleSAMLphp does not support, or a configured name that points to no filter or to a filter
+  of another class, or names configured for an origin that is not `authproc.idp`, the hosted IdP or an SP in the
+  metadata;
+- with `--require-names`, a filter without a name.
+
+Two filters with the same name in one chain give a `WARN` and do not fail the run.
+
+The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
+
+### Golden files
+
+A golden file records what an SP receives in one case: its attributes, with names and values sorted, so the same
+configuration always gives the same file. They let a reviewer see in the pull request diff what changes for each SP.
+
+```bash
+# After changing the configuration: write the files and commit them with the change
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases \
+    --golden=tests/golden --write-golden
+
+# In CI: fail when the committed files are out of date
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases --golden=tests/golden
+```
+
+There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`, where the case
+file path is relative to `--cases`. Each file also records its case file, relative to the golden directory. Without
+`--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
+(`STALE`), when it does not exist (`MISSING`), or when a golden file written by a case file of the run matches none of
+its cases because the case was renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans and prints each one
+(`DELETED`). Golden files of other case files and other `.json` files are left alone, so the golden directory of a
+deleted case file is not detected: delete it by hand.
+
+Because golden paths are relative to `--cases`, run a single case file or a subdirectory with `--golden` only when it
+maps to the same golden directory as in the full run: a top-level case file, for example. When a case file maps to the
+golden directory of another one (`--cases=cases/sub/sp-one.yaml` next to `cases/sp-one.yaml`), the run stops before
+writing or deleting anything, with a case file error (exit `2`). Two cases whose names give the same slug in one case
+file, or two case files that differ only in extension (`x.yaml` and `x.yml`), are also case file errors.
+
+Review workflow: change the configuration, run with `--write-golden`, commit the changed golden files, and review their
+diff in the pull request.
+
+Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up
+users.
+
+GitHub Actions:
+
+```yaml
+release-cases:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+    - run: composer install --no-interaction
+    - run: vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
+
+GitLab CI:
+
+```yaml
+release-cases:
+  image: php:8.4-cli
+  before_script:
+    - apt-get update && apt-get install -y git unzip
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-interaction
+  script:
+    - vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
 
 ## Requirements
 

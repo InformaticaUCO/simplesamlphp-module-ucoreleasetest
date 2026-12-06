@@ -1,0 +1,10 @@
+cases:
+  expects an attribute the SP does not get:
+    sp: https://sp-one.example.org/sp
+    attributes:
+      uid: [student01]
+    expected:
+      uid: [student01]
+      eduPersonAffiliation: [member]
+      urn:oasis:names:tc:SAML:attribute:subject-id: [student01@example.org]
+      chainOrder: [config, idp]

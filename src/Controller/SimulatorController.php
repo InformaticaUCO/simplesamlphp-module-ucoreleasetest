@@ -20,11 +20,14 @@ use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Stringable;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -48,6 +51,8 @@ use function trim;
 final class SimulatorController
 {
     private const int EMPTY_ROWS = 3;
+
+    private const string CASE_FILE = 'simulation.yaml';
 
 
     private Configuration $config;
@@ -112,6 +117,9 @@ final class SimulatorController
             } catch (UnknownEntityException $e) {
                 throw new NotFound($e->getMessage());
             }
+            if (isset($input['download']) && $result['downloadable']) {
+                return $this->download($sp, $this->attributes($rows), $result['released']);
+            }
         }
 
         $t = new Template($this->config, 'ucoreleasetest:simulate.twig');
@@ -129,6 +137,30 @@ final class SimulatorController
         $template->getLocalization()->addModuleDomain('ucoreleasetest');
 
         return $template;
+    }
+
+
+    /**
+     * The simulation as a release case file, built from the submitted form and the result just computed.
+     *
+     * @param array<string, list<string>> $attributes
+     * @param list<array{name: string, values: list<array{value: string, producer: string|null}>}> $released
+     */
+    private function download(string $sp, array $attributes, array $released): Response
+    {
+        $expected = [];
+        foreach ($released as $attribute) {
+            $expected[$attribute['name']] = array_map(
+                static fn (array $value): string => $value['value'],
+                $attribute['values'],
+            );
+        }
+        $case = new ReleaseCase(self::CASE_FILE, 'simulated user', $sp, $attributes, $expected);
+
+        return new Response(CaseSerializer::toYaml([$case]), Response::HTTP_OK, [
+            'Content-Type' => 'text/yaml; charset=UTF-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, self::CASE_FILE),
+        ]);
     }
 
 
@@ -177,7 +209,11 @@ final class SimulatorController
 
     /**
      * @param array<string, list<string>> $entered
-     * @return array<string, mixed>
+     * @return array{
+     *     downloadable: bool,
+     *     released: list<array{name: string, values: list<array{value: string, producer: string|null}>}>,
+     *     ...
+     * }
      */
     private function present(ChainEngine $engine, ChainResult $result, string $sp, array $entered): array
     {
@@ -256,6 +292,7 @@ final class SimulatorController
 
         return [
             'chainRan' => $result->chainRan,
+            'downloadable' => $result->chainRan && !$failed,
             'failed' => $failed,
             'beforeSp' => $beforeSp,
             'saml' => $saml,
