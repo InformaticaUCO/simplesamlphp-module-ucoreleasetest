@@ -355,6 +355,14 @@ msgstr "Values, one per line"
 msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
 msgstr "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
 
+msgid "Attributes after"
+msgstr "Attributes after"
+
+msgid "Attributes before"
+msgstr "Attributes before"
+
+msgid "Filter of the chain"
+msgstr "Filter of the chain"
 msgid "Before the SP filters"
 msgstr "Before the SP filters"
 
@@ -367,6 +375,38 @@ msgstr "The attributes after %filter%, the last filter that is not the SP's own.
 msgid "No attributes."
 msgstr "No attributes."
 
+msgid "Or a filter pasted as JSON or YAML, which takes precedence"
+msgstr "Or a filter pasted as JSON or YAML, which takes precedence"
+
+msgid "Pasted filter"
+msgstr "Pasted filter"
+
+msgid "Pick a filter"
+msgstr "Pick a filter"
+
+msgid "Pick a filter or paste one."
+msgstr "Pick a filter or paste one."
+
+msgid "Show its filters"
+msgstr "Show its filters"
+
+msgid "Simulate the whole chain of a service provider"
+msgstr "Simulate the whole chain of a service provider"
+
+msgid "Test a filter"
+msgstr "Test a filter"
+
+msgid "Test a single filter"
+msgstr "Test a single filter"
+
+msgid "Test the filter"
+msgstr "Test the filter"
+
+msgid "The pasted filter is not valid JSON or YAML."
+msgstr "The pasted filter is not valid JSON or YAML."
+
+msgid "The pasted filter needs a class."
+msgstr "The pasted filter needs a class."
 msgid "SAML attribute statement"
 msgstr "SAML attribute statement"
 

@@ -17,6 +17,7 @@ use SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
@@ -464,6 +465,292 @@ final class SimulatorControllerTest extends TestCase
 
         $this->assertNotSame([], $used);
         $this->assertSame([], array_values(array_diff($used, array_map(stripcslashes(...), $ids[1]))));
+    }
+
+
+    public function testTheFilterTestOffersTheFiltersOfTheChainOfTheSpPicked(): void
+    {
+        $html = $this->html($this->getFilter(['sp' => self::SP_THREE]));
+
+        $this->assertMatchesRegularExpression(
+            '#<option value="55@' . preg_quote(self::SP_THREE, '#') . '">[^<]*core:AttributeAlter \(55\)#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<option value="50@authproc\.idp">[^<]*core:AttributeAdd \(50\)#', $html);
+        $this->assertStringContainsString('name="filter"', $html);
+        $this->assertStringContainsString('name="config"', $html);
+    }
+
+
+    public function testTheFilterTestAsksForAnSpBeforeOfferingFilters(): void
+    {
+        $html = $this->html($this->getFilter());
+
+        $this->assertStringNotContainsString('name="filter"', $html);
+        $this->assertStringNotContainsString('name="csrf"', $html);
+        $this->assertStringContainsString('Use made-up attributes only', $html);
+    }
+
+
+    public function testAFilterOfTheChainRunsAloneShowingAttributesBeforeAndAfterAndItsTraceEntry(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, ['filter' => '55@' . self::SP_THREE]));
+
+        $this->assertMatchesRegularExpression(
+            '#Attributes before.*?student01@example\.org.*?Attributes after.*?student01@alumni\.example\.org#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<td>55</td>.*?' . preg_quote(self::SP_THREE, '#') . '.*?Changed.*?mail.*?'
+            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</tr>#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('<td>99</td>', $html);
+        $this->assertStringNotContainsString('data-attribute="chainOrder"', $html);
+    }
+
+
+    public function testAPastedJsonFilterRunsAlone(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "core:AttributeAdd", "marker": ["yes"]}',
+        ]));
+
+        $this->assertMatchesRegularExpression('#<td>0</td>.*?core:AttributeAdd.*?Added.*?marker.*?yes.*?</tr>#s', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="marker".*?<code>yes</code>#s', $html);
+        $this->assertStringContainsString('>{&quot;class&quot;: &quot;core:AttributeAdd&quot;', $html);
+    }
+
+
+    public function testAPastedYamlFilterRunsAlone(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => "class: core:AttributeCopy\nuid: copiedUid\n",
+        ]));
+
+        $this->assertMatchesRegularExpression('#data-attribute="copiedUid".*?<code>student01</code>#s', $html);
+    }
+
+
+    public function testAPastedConfigTakesPrecedenceOverThePickedFilter(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, [
+            'filter' => '55@' . self::SP_THREE,
+            'config' => '{"class": "core:AttributeAdd", "marker": ["yes"]}',
+        ]));
+
+        $this->assertStringContainsString('data-attribute="marker"', $html);
+        $this->assertStringNotContainsString('alumni.example.org', $html);
+    }
+
+
+    public function testAPastedConfigThatIsNotJsonOrYamlIsRejectedAndNothingRuns(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['config' => "class: [unclosed\n"]));
+
+        $this->assertStringContainsString('The pasted filter is not valid JSON or YAML', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testAPastedConfigWithoutAClassIsRejected(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['config' => '{"marker": ["yes"]}']));
+
+        $this->assertStringContainsString('The pasted filter needs a class', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testPastedYamlTagsThatBuildPhpObjectsOrConstantsAreNotEvaluated(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => "class: core:AttributeAdd\nmarker: !php/const PHP_VERSION\n",
+        ]));
+
+        $this->assertStringNotContainsString(PHP_VERSION, $html);
+    }
+
+
+    public function testNeitherAPickedNorAPastedFilterAsksForOne(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, []));
+
+        $this->assertStringContainsString('Pick a filter or paste one.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testAPickedFilterThatIsNoLongerInTheChainIsRejected(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, ['filter' => '1@nowhere']));
+
+        $this->assertStringContainsString('Pick a filter or paste one.', $html);
+    }
+
+
+    public function testASingleFilterOnTheSkipListIsMarkedSkippedWithTheReason(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "consent:Consent"}',
+        ]));
+
+        $this->assertMatchesRegularExpression('#Skipped.*?Interactive: it redirects the user#s', $html);
+    }
+
+
+    public function testASingleFilterThatCannotBeLoadedShowsTheLoadErrorInsteadOfAResult(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "nomodule:NoSuchFilter"}',
+        ]));
+
+        $this->assertStringContainsString('The chain could not be built', $html);
+        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testASingleFilterThatFailsShowsItsErrorAndTheAttributesItReceived(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => (string) json_encode(['class' => ThrowingFilter::class]),
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#Failed.*?The filter failed.*?Attributes received.*?student01#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testTheFilterTestInputIsKeptAfterSubmit(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_TWO, [['eduPersonAffiliation', "staff\nmember"]], [
+            'config' => '{"class": "x<y"}',
+        ]));
+
+        $this->assertStringContainsString('value="eduPersonAffiliation"', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*>staff\nmember</textarea>#', $html);
+        $this->assertStringContainsString('{&quot;class&quot;: &quot;x&lt;y&quot;}</textarea>', $html);
+    }
+
+
+    public function testAFilterTestPostWithoutAValidTokenIsRejected(): void
+    {
+        $request = Request::create('/', 'POST', ['csrf' => 'forged', 'sp' => self::SP_ONE, 'config' => '{}']);
+
+        $this->expectException(BadRequest::class);
+
+        $this->controller()->filter($request);
+    }
+
+
+    public function testTheFilterTestOfAnUnknownSpIsNotFound(): void
+    {
+        $this->expectException(NotFound::class);
+
+        $this->submitFilter('https://typo.example.org/sp', self::STUDENT, ['config' => '{"class": "core:AttributeAdd"}']);
+    }
+
+
+    public function testTheFilterTestRequiresTheAdminLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->once())->method('requireAdmin')->willThrowException(new SspException('Not admin'));
+
+        $this->expectException(SspException::class);
+
+        $this->getFilter([], [], $auth);
+    }
+
+
+    public function testTheModuleMasterSwitchTurnsTheFilterTestOff(): void
+    {
+        $this->expectException(NotFound::class);
+
+        $this->getFilter([], ['enabled' => false]);
+    }
+
+
+    public function testTheFilterTestHonoursTheIpRestriction(): void
+    {
+        $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '203.0.113.9']);
+
+        $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']])->filter($request);
+
+        $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
+    public function testTheFilterTestIsRenderedInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->submitFilter(self::SP_THREE, self::STUDENT, ['filter' => '55@' . self::SP_THREE]));
+
+        $this->assertStringContainsString('Probar un filtro', $html);
+        $this->assertStringContainsString('Atributos antes', $html);
+        $this->assertStringContainsString('Atributos después', $html);
+    }
+
+
+    public function testTheSimulatorAndTheFilterTestLinkToEachOther(): void
+    {
+        $this->assertStringContainsString(
+            'ucoreleasetest/simulate/filter?sp=' . urlencode(self::SP_TWO) . '"',
+            $this->html($this->get(['sp' => self::SP_TWO])),
+        );
+        $this->assertStringContainsString(
+            'ucoreleasetest/simulate?sp=' . urlencode(self::SP_TWO) . '"',
+            $this->html($this->getFilter(['sp' => self::SP_TWO])),
+        );
+    }
+
+
+    public function testEveryFilterTestTemplateMessageIsInTheCatalogue(): void
+    {
+        $po = (string) file_get_contents(__DIR__ . '/../../../locales/es/LC_MESSAGES/ucoreleasetest.po');
+        preg_match_all('/^msgid "(.+)"$/m', $po, $ids);
+        $known = array_map(stripcslashes(...), $ids[1]);
+        foreach (['simulate-filter.twig', 'includes/trace.twig', 'includes/attribute-rows.twig'] as $file) {
+            $source = (string) file_get_contents(__DIR__ . '/../../../templates/' . $file);
+            preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
+            $used = array_map(stripslashes(...), $matches[1]);
+
+            $this->assertNotSame([], $used, $file);
+            $this->assertSame([], array_values(array_diff($used, $known)), $file);
+        }
+    }
+
+
+    /**
+     * @param array<string, string> $query
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function getFilter(array $query = [], array $moduleConfig = [], ?Utils\Auth $auth = null): Response
+    {
+        return $this->controller($moduleConfig, $auth)->filter(Request::create('/', 'GET', $query));
+    }
+
+
+    /**
+     * @param list<array{string, string}> $rows Attribute name and values, one per line
+     * @param array<string, mixed> $extra The picked filter and the pasted configuration
+     */
+    private function submitFilter(string $sp, array $rows, array $extra): Response
+    {
+        $attributes = [];
+        foreach ($rows as [$name, $values]) {
+            $attributes[] = ['name' => $name, 'values' => $values];
+        }
+
+        return $this->controller()->filter(Request::create('/', 'POST', $extra + [
+            'csrf' => $this->token()->value(),
+            'sp' => $sp,
+            'attributes' => $attributes,
+        ]));
     }
 
 

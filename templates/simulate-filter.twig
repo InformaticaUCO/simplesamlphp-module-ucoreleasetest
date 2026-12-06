@@ -1,0 +1,93 @@
+{% set pagetitle = 'Test a filter'|trans %}
+{% set frontpage_section = 'ucoreleasetest' %}
+{% extends "base.twig" %}
+
+{% block content %}
+    {%- include "@admin/includes/menu.twig" %}
+
+    <h2>{{ pagetitle }}</h2>
+
+    <div class="message-box warning">
+        {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
+    </div>
+
+    <p><a href="{{ moduleURL('ucoreleasetest/simulate', sp is null ? {} : {'sp': sp}) }}">{{ 'Simulate the whole chain of a service provider'|trans }}</a></p>
+
+    <form method="get" class="pure-form pure-form-stacked">
+        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
+        <select name="sp" id="ucoreleasetest-sp">
+            <option value=""{% if sp is null %} selected{% endif %}>{{ 'Pick a service provider'|trans }}</option>
+            {%- include "@ucoreleasetest/includes/sp-options.twig" %}
+        </select>
+        <button type="submit" class="pure-button">{{ 'Show its filters'|trans }}</button>
+    </form>
+
+    {% if sp is not null %}
+    <form method="post" class="pure-form pure-form-stacked">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="sp" value="{{ sp }}">
+
+        <label for="ucoreleasetest-filter">{{ 'Filter of the chain'|trans }}</label>
+        <select name="filter" id="ucoreleasetest-filter">
+            <option value="">{{ 'Pick a filter'|trans }}</option>
+            {%- for option in chain %}
+            <option value="{{ option.value }}"{% if option.value == picked %} selected{% endif %}>{{ option.label }}</option>
+            {%- endfor %}
+        </select>
+
+        <label for="ucoreleasetest-config">{{ 'Or a filter pasted as JSON or YAML, which takes precedence'|trans }}</label>
+        <textarea name="config" id="ucoreleasetest-config" rows="6">{{ config }}</textarea>
+
+        {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
+        <p>{{ 'Submit to get more empty rows.'|trans }}</p>
+        <button type="submit" class="pure-button pure-button-primary">{{ 'Test the filter'|trans }}</button>
+    </form>
+    {% endif %}
+
+    {% if error == 'invalid' %}
+    <div class="message-box error">{{ 'The pasted filter is not valid JSON or YAML.'|trans }}</div>
+    {% elseif error == 'noclass' %}
+    <div class="message-box error">{{ 'The pasted filter needs a class.'|trans }}</div>
+    {% elseif error == 'none' %}
+    <div class="message-box error">{{ 'Pick a filter or paste one.'|trans }}</div>
+    {% endif %}
+
+    {% if result is not null %}
+        {% if not result.chainRan %}
+        <div class="message-box error">
+            <strong>{{ 'The chain could not be built: these filters failed to load.'|trans }}</strong>
+            <ul>
+                {%- for error in result.loadErrors %}
+                <li><strong>{{ error.label }}</strong>: {{ error.message }}</li>
+                {%- endfor %}
+            </ul>
+        </div>
+        {% else %}
+            {% if not result.failed %}
+            <h3>{{ 'Attributes before'|trans }}</h3>
+            {% if before is empty %}
+            <p>{{ 'No attributes.'|trans }}</p>
+            {% else %}
+            <ul>
+                {%- for name, values in before %}
+                <li data-before="{{ name }}"><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+                {%- endfor %}
+            </ul>
+            {% endif %}
+
+            <h3>{{ 'Attributes after'|trans }}</h3>
+            {% if result.released is empty %}
+            <p>{{ 'No attributes.'|trans }}</p>
+            {% else %}
+            <ul>
+                {%- for attribute in result.released %}
+                <li data-attribute="{{ attribute.name }}"><code>{{ attribute.name }}</code>: {% for value in attribute.values %}<code>{{ value.value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+                {%- endfor %}
+            </ul>
+            {% endif %}
+            {% endif %}
+
+            {%- include "@ucoreleasetest/includes/trace.twig" %}
+        {% endif %}
+    {% endif %}
+{% endblock %}
