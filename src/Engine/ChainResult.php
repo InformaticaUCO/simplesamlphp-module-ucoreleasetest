@@ -46,4 +46,22 @@ final readonly class ChainResult
 
         return null;
     }
+
+
+    /**
+     * The filters that added, changed or removed a value of the attribute, in run order.
+     *
+     * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry>
+     */
+    public function touching(string $attribute): array
+    {
+        $filters = [];
+        foreach ($this->trace as $entry) {
+            if ($entry->touched($attribute)) {
+                $filters[] = $entry->filter;
+            }
+        }
+
+        return $filters;
+    }
 }
