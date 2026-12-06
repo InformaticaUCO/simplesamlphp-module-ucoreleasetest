@@ -24,7 +24,7 @@
 {%- if not result.chainRan %}
 <section data-urt-result="unbuilt">
 <div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
-<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'The chain cannot be built'|trans }}</strong></div></div>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single ? 'The filter does not load'|trans : 'The chain cannot be built'|trans }}</strong></div></div>
 {%- for error in result.loadErrors %}
 {%- include "@ucoreleasetest/includes/filter-card.twig" with {'filter': error.card, 'compact': true, 'sp': sp} only %}
 {%- endfor %}
@@ -33,7 +33,7 @@
 <section data-urt-result="{{ result.failed ? 'failed' : (result.denied ? 'denied' : 'allowed') }}">
 {%- if result.failed %}
 <div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
-<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'The chain fails'|trans }}</strong> <span>· {{ 'at'|trans }} {{ _self.by(result.failedAt) }}</span></div>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single ? 'The filter fails'|trans : 'The chain fails'|trans }}</strong>{% if not result.single %} <span>· {{ 'at'|trans }} {{ _self.by(result.failedAt) }}</span>{% endif %}</div>
 <div class="urt-verdict-extra"><p class="urt-pre">{{ macros.val(result.failedAt.message, false) }}</p></div></div>
 {%- elseif result.denied %}
 <div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
@@ -46,15 +46,16 @@
 {%- endfor %}
 </div></div>
 {%- else %}
-<div class="urt-verdict urt-verdict--ok" role="status"><span class="urt-verdict-icon" aria-hidden="true">✓</span>
-<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'Access allowed'|trans }}</strong> <span>{{ diff.rows|length == 1 ? '1 attribute'|trans : '%count% attributes'|trans({'%count%': diff.rows|length}) }}</span>
+{%- set notRun = result.single and result.authorizations is empty and result.trace[0].status in ['skipped', 'precondition'] %}
+<div class="urt-verdict urt-verdict--{{ notRun ? 'off' : 'ok' }}" role="status"><span class="urt-verdict-icon" aria-hidden="true">{{ notRun ? '–' : '✓' }}</span>
+<div class="urt-verdict-text"><strong class="urt-verdict-title">{{ result.single and result.authorizations is empty ? (notRun ? 'Filter not run'|trans : 'Filter run'|trans) : 'Access allowed'|trans }}</strong> <span>{{ diff.rows|length == 1 ? '1 attribute'|trans : '%count% attributes'|trans({'%count%': diff.rows|length}) }}</span>
 <span class="urt-tally" role="group" aria-label="{{ 'Filter attributes'|trans }}">
 {{- _self.chip('', 'All'|trans, 'All'|trans, 1) -}}
 {{- _self.chip('add', '+' ~ diff.added, 'New'|trans, diff.added) -}}
 {{- _self.chip('chg', '~' ~ diff.changed, 'Changed'|trans, diff.changed) -}}
 {{- _self.chip('del', '−' ~ diff.removedCount, 'Removed'|trans, diff.removedCount) -}}
 </span>
-{%- if result.skipped > 0 %}
+{%- if result.skipped > 0 and not result.single %}
 <button type="button" class="urt-badge urt-badge--off urt-badge--btn" data-urt-show-skipped="1">{{ '%count% skipped'|trans({'%count%': result.skipped}) }}</button>
 {%- endif %}</div>
 {%- if result.downloadable %}
@@ -68,8 +69,10 @@
 </div>
 {%- else %}
 <div class="urt-panel"><div class="urt-tabs urt-tabs--sub" role="tablist" aria-label="{{ 'Result'|trans }}">
-<button type="button" class="urt-tab" role="tab" id="urt-r-tab-released" data-urt-tab="released" aria-controls="urt-r-panel-released" aria-selected="true">{{ 'Sent'|trans }} <span class="urt-count">{{ diff.rows|length }}</span></button>
+<button type="button" class="urt-tab" role="tab" id="urt-r-tab-released" data-urt-tab="released" aria-controls="urt-r-panel-released" aria-selected="true">{{ result.single ? 'Attributes'|trans : 'Sent'|trans }} <span class="urt-count">{{ diff.rows|length }}</span></button>
+{%- if not result.single %}
 <button type="button" class="urt-tab" role="tab" id="urt-r-tab-saml" data-urt-tab="saml" aria-controls="urt-r-panel-saml" aria-selected="false">{{ 'SAML assertion'|trans }}</button>
+{%- endif %}
 <button type="button" class="urt-tab" role="tab" id="urt-r-tab-trace" data-urt-tab="trace" aria-controls="urt-r-panel-trace" aria-selected="false">{{ 'Trace'|trans }}</button>
 </div>
 
@@ -93,6 +96,7 @@
 {%- endif %}
 </div>
 
+{%- if not result.single %}
 <div role="tabpanel" id="urt-r-panel-saml" aria-labelledby="urt-r-tab-saml" hidden="hidden">
 {%- if result.saml is null %}
 <p class="urt-empty">{{ 'No attributes.'|trans }}</p>
@@ -113,6 +117,8 @@
 {%- endif %}
 {%- endif %}
 </div>
+
+{%- endif %}
 
 <div role="tabpanel" id="urt-r-panel-trace" aria-labelledby="urt-r-tab-trace" hidden="hidden">
 {%- include "@ucoreleasetest/includes/trace.twig" %}

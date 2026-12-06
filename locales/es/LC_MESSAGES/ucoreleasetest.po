@@ -49,9 +49,6 @@ msgstr "Acceso denegado"
 msgid "access denied, the login stops here."
 msgstr "acceso denegado, el inicio de sesión se detiene aquí."
 
-msgid "Access denied: the login stops here and the SP receives nothing."
-msgstr "Acceso denegado: el inicio de sesión se detiene aquí y el SP no recibe nada."
-
 msgid "Added"
 msgstr "Añadidos"
 
@@ -73,14 +70,8 @@ msgstr "atributo"
 msgid "Attributes"
 msgstr "Atributos"
 
-msgid "Attributes after"
-msgstr "Atributos después"
-
 msgid "Attributes as JSON or YAML"
 msgstr "Atributos en JSON o YAML"
-
-msgid "Attributes before"
-msgstr "Atributos antes"
 
 msgid "Attributes received"
 msgstr "Atributos recibidos"
@@ -124,11 +115,17 @@ msgstr "Rellenar"
 msgid "Filter"
 msgstr "Filtro"
 
+msgid "Filter as JSON or YAML"
+msgstr "Filtro en JSON o YAML"
+
 msgid "Filter attributes"
 msgstr "Filtrar atributos"
 
-msgid "Filter of the chain"
-msgstr "Filtro de la cadena"
+msgid "Filter not run"
+msgstr "Filtro no ejecutado"
+
+msgid "Filter run"
+msgstr "Filtro ejecutado"
 
 msgid "Hosted IdP"
 msgstr "IdP alojado"
@@ -166,20 +163,23 @@ msgstr "Sin simulación todavía."
 msgid "No SP"
 msgstr "Sin SP"
 
+msgid "No test yet."
+msgstr "Sin prueba todavía."
+
 msgid "Not run"
 msgstr "No ejecutado"
-
-msgid "only for these SPs:"
-msgstr "solo para estos SP:"
-
-msgid "Or a filter pasted as JSON or YAML, which takes precedence"
-msgstr "O un filtro pegado como JSON o YAML, que tiene prioridad"
 
 msgid "Only changes"
 msgstr "Solo cambios"
 
+msgid "only for these SPs:"
+msgstr "solo para estos SP:"
+
 msgid "Origin"
 msgstr "Origen"
+
+msgid "Paste a filter (JSON / YAML)"
+msgstr "Pegar un filtro (JSON / YAML)"
 
 msgid "Paste JSON / YAML"
 msgstr "Pegar JSON / YAML"
@@ -265,17 +265,11 @@ msgstr "Probar"
 msgid "Test a filter"
 msgstr "Probar un filtro"
 
-msgid "Test the filter"
-msgstr "Probar el filtro"
-
 msgid "That fixture does not exist."
 msgstr "Ese usuario no existe."
 
 msgid "The chain cannot be built"
 msgstr "No se puede construir la cadena"
-
-msgid "The chain could not be built: these filters failed to load."
-msgstr "No se ha podido construir la cadena: estos filtros no se han podido cargar."
 
 msgid "The chain fails"
 msgstr "La cadena falla"
@@ -288,6 +282,12 @@ msgstr "la cadena se detuvo antes de este filtro."
 
 msgid "the filter did not run."
 msgstr "el filtro no se ha ejecutado."
+
+msgid "The filter does not load"
+msgstr "El filtro no carga"
+
+msgid "The filter fails"
+msgstr "El filtro falla"
 
 msgid "The pasted filter is not valid JSON or YAML."
 msgstr "El filtro pegado no es JSON ni YAML válido."
@@ -304,11 +304,11 @@ msgstr "La regla ha coincidido en:"
 msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
 msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."
 
-msgid "Trace steps"
-msgstr "Pasos de la traza"
-
 msgid "Trace"
 msgstr "Traza"
+
+msgid "Trace steps"
+msgstr "Pasos de la traza"
 
 msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
 msgstr "Usa solo atributos inventados: nunca introduzcas datos de una persona real. No se guarda nada de lo que introduces."

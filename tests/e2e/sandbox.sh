@@ -35,6 +35,17 @@ simulated=$(fetch "$simulator" --data-urlencode "csrf=$csrf" --data-urlencode "s
 grep -Eq 'data-attribute="mail">.*urt-by"[^>]*>core:AttributeAlter \(42\)</a>' <<< "$simulated" || fail "the simulation does not name the filter"
 grep -Eq 'class="urt-step urt-o-[a-z]+"[^>]*><span class="urt-prio">42<' <<< "$simulated" || fail "the trace has no step for the filter"
 
+# The filter test runs a pasted filter alone on the same layout
+tester="$base/module.php/ucoreleasetest/simulate/filter"
+filter_form=$(fetch -G "$tester" --data-urlencode "sp=$sp")
+filter_csrf=$(sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' <<< "$filter_form")
+[[ -n "$filter_csrf" ]] || fail "no filter test form after the admin login"
+tested=$(fetch "$tester" --data-urlencode "csrf=$filter_csrf" --data-urlencode "sp=$sp" \
+    --data-urlencode 'config={"class": "core:AttributeAdd", "marker": ["yes"]}' \
+    --data-urlencode 'attributes[0][name]=uid' --data-urlencode 'attributes[0][values]=student')
+grep -Eq 'urt-verdict--ok' <<< "$tested" || fail "the filter test has no verdict"
+grep -Eq 'urt-diff--add" data-attribute="marker"' <<< "$tested" || fail "the filter test does not show the attribute the filter added"
+
 login_jar=$(mktemp)
 trap 'rm -f "$jar" "$login_jar"' EXIT
 login() { curl -fsS -b "$login_jar" -c "$login_jar" "$@"; }

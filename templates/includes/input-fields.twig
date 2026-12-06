@@ -1,0 +1,37 @@
+            {%- if fixtures is not empty %}
+            <div class="urt-field">
+                <span class="urt-field-label" id="urt-sim-fx">{{ 'Example user'|trans }}</span>
+                <ul class="urt-chips" aria-labelledby="urt-sim-fx">
+                    {%- for fixture in fixtures %}
+                    <li><button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="{{ fixture.key }}" aria-pressed="{{ fixture.key == pickedFixture ? 'true' : 'false' }}" data-urt-fixture="{{ fixture.attributes|json_encode }}">{{ fixture.key }}</button></li>
+                    {%- endfor %}
+                </ul>
+            </div>
+            {%- endif %}
+
+            <div class="urt-field">
+                <span class="urt-field-label">{{ 'Attributes'|trans }}</span>
+                {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
+                <div><button type="button" class="urt-btn urt-btn--quiet" data-urt-add-row="1">{{ '+ Add attribute'|trans }}</button></div>
+            </div>
+
+            <details class="urt-fold"{% if fillError == 'parse' or fillError == 'shape' %} open{% endif %}>
+                <summary>{{ 'Paste JSON / YAML'|trans }}</summary>
+                <div class="urt-field">
+                    <textarea class="urt-textarea" id="urt-sim-paste" name="paste" rows="4" data-urt-paste="1" aria-label="{{ 'Attributes as JSON or YAML'|trans }}" placeholder="uid: [staff]&#10;mail: [staff@example.org]">{{ paste }}</textarea>
+                    <p class="urt-note urt-note--err" data-urt-paste-error="1" role="alert"{% if fillError != 'parse' and fillError != 'shape' %} hidden="hidden"{% endif %}>
+                        {%- if fillError == 'shape' %}{{ 'Pasted attributes must map each attribute name to a list of values.'|trans }}{% else %}{{ 'The pasted text is not valid JSON or YAML.'|trans }}{% endif -%}
+                    </p>
+                    <div><button type="submit" name="fill" value="paste" class="urt-btn urt-btn--quiet" data-urt-paste-fill="1">{{ 'Fill'|trans }}</button></div>
+                </div>
+            </details>
+
+            {%- if fillError == 'fixture' %}
+            <p class="urt-note urt-note--err" role="alert">{{ 'That fixture does not exist.'|trans }}</p>
+            {%- endif %}
+            {%- if fixtureError is not null %}
+            <p class="urt-note urt-note--err" role="alert">{{ fixtureError }}</p>
+            {%- endif %}
+            {%- if missingSp|default(false) %}
+            <p class="urt-note urt-note--err" role="alert">{{ 'Pick a service provider.'|trans }}</p>
+            {%- endif %}
