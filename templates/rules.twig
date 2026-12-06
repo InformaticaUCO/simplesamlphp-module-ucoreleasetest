@@ -22,6 +22,17 @@
         <button type="submit" class="pure-button pure-button-primary">{{ 'Show chain'|trans }}</button>
     </form>
 
+    {% if nameErrors is not empty %}
+    <div class="message-box warning">
+        <strong>{{ 'Name errors'|trans }}</strong>
+        <ul>
+            {%- for error in nameErrors %}
+            <li>{{ error }}</li>
+            {%- endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
     {% if filters is empty and q != '' %}
         <p>{{ 'No filter matches the search.'|trans }}</p>
     {% elseif filters is empty %}
@@ -40,7 +51,10 @@
             {%- for filter in filters %}
             <tr>
                 <td>{{ filter.priority }}</td>
-                <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
+                <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code>
+                    {%- if filter.unnamed %}<br><em>{{ 'Unnamed filter'|trans }}</em>{% endif %}
+                    {%- if filter.duplicate %}<br><strong>{{ 'Duplicate name'|trans }}</strong>{% endif %}
+                </td>
                 <td>
                     {%- if filter.originKind == 'config' -%}
                         {{ 'Configuration (config.php)'|trans }}
@@ -50,7 +64,18 @@
                         {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
                     {%- endif -%}
                 </td>
-                <td><pre>{{ filter.config }}</pre></td>
+                <td>
+                    {%- if filter.loadError is not null %}
+                    <p><strong>{{ 'Failed to load'|trans }}</strong>: {{ filter.loadError }}</p>
+                    {%- endif %}
+                    {%- if filter.skipReason is not null %}
+                    <p><strong>{{ 'Not simulated'|trans }}</strong>: {{ filter.skipReason }}</p>
+                    {%- endif %}
+                    {%- if filter.precondition is not null %}
+                    <p><strong>{{ 'Precondition:'|trans }}</strong> <code>{{ filter.precondition }}</code></p>
+                    {%- endif %}
+                    <pre>{{ filter.config }}</pre>
+                </td>
             </tr>
             {%- endfor %}
         </tbody>

@@ -12,6 +12,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\NameSource;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
@@ -130,6 +131,36 @@ final class ChainDescribeTest extends TestCase
         $this->expectException(UnknownEntityException::class);
 
         $this->engine()->describe('https://typo.example.org/sp');
+    }
+
+
+    public function testDescribeReportsFiltersThatFailToLoadWithTheirError(): void
+    {
+        $description = $this->engine()->describe('https://sp-broken-load.example.org/sp');
+
+        $byPriority = [];
+        foreach ($description->filters as $described) {
+            $byPriority[$described->filter->priority] = $described;
+        }
+        $this->assertNotNull($byPriority[71]->loadError);
+        $this->assertNull($byPriority[72]->loadError);
+        $this->assertNotNull($byPriority[73]->loadError);
+        $this->assertStringContainsString('nomodule', $byPriority[73]->loadError);
+    }
+
+
+    public function testDescribeMarksSkippedFiltersWithTheReasonAndDoesNotLoadThem(): void
+    {
+        $description = $this->engine()->describe('https://sp-four.example.org/sp');
+
+        $reasons = [];
+        foreach ($description->filters as $described) {
+            $reasons[$described->filter->priority] = $described->skipReason;
+            $this->assertNull($described->loadError);
+        }
+        $this->assertSame(SkipList::DEFAULTS['consent:Consent'], $reasons[85]);
+        $this->assertSame(SkipList::DEFAULTS['core:Log'], $reasons[87]);
+        $this->assertNull($reasons[88]);
     }
 
 
