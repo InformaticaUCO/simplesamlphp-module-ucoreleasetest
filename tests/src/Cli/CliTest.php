@@ -434,4 +434,33 @@ final class CliTest extends TestCase
             $this->removeDir($dir);
         }
     }
+
+
+    public function testRunningOneCaseFileLeavesTheGoldenFilesOfOtherCaseFilesAlone(): void
+    {
+        $dir = $this->goldenDir();
+        try {
+            $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
+            $other = glob("$dir/sp-two/*.json") ?: [];
+            $this->assertNotSame([], $other);
+            mkdir("$dir/fixtures");
+            file_put_contents("$dir/fixtures/data.json", "{}\n");
+            $single = [...$this->options('passing/sp-one.yaml', self::CLEAN), "--golden=$dir"];
+
+            [$code, $stdout] = $this->cli($single);
+            $this->assertSame(0, $code, $stdout);
+            $this->assertStringNotContainsString('ORPHAN', $stdout);
+
+            file_put_contents("$dir/sp-one/renamed-case.json", "{}\n");
+            [$code, $stdout] = $this->cli([...$single, '--write-golden']);
+            $this->assertSame(0, $code, $stdout);
+            $this->assertStringContainsString("DELETED $dir/sp-one/renamed-case.json", $stdout);
+            $this->assertFileDoesNotExist("$dir/sp-one/renamed-case.json");
+            foreach ([...$other, "$dir/fixtures/data.json"] as $kept) {
+                $this->assertFileExists($kept);
+            }
+        } finally {
+            $this->removeDir($dir);
+        }
+    }
 }

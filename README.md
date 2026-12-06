@@ -230,8 +230,10 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 
 There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`. Without
 `--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
-(`STALE`), when it does not exist (`MISSING`), or when a file in the directory belongs to no case because its case was
-renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans. Two cases whose names give the same slug in one case
+(`STALE`), when it does not exist (`MISSING`), or when a `.json` file in the golden directory of a case file that ran
+belongs to no case because its case was renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans and prints
+each one (`DELETED`). Only those directories are checked, so running one case file leaves the others' golden files
+alone, and the golden directory of a deleted case file is not detected: delete it by hand. Two cases whose names give the same slug in one case
 file share a golden file: that is a case file error (exit `2`). Review workflow: change the configuration, run with
 `--write-golden`, commit the changed golden files, and review their diff in the pull request.
 

@@ -142,6 +142,7 @@ final class ReleaseCasesCommand
             foreach ($orphans as $orphan) {
                 if ($options['write-golden']) {
                     unlink($orphan);
+                    fwrite($stdout, "DELETED $orphan\n");
                     continue;
                 }
                 $stale++;

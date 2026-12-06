@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-
 use function array_is_list;
 use function array_map;
+use function array_unique;
 use function count;
 use function dirname;
 use function explode;
 use function file_get_contents;
 use function file_put_contents;
+use function glob;
 use function implode;
 use function in_array;
 use function is_array;
@@ -25,12 +24,9 @@ use function max;
 use function mkdir;
 use function pathinfo;
 use function preg_replace;
-use function rtrim;
 use function sort;
 use function sprintf;
-use function strlen;
 use function strtolower;
-use function substr;
 use function trim;
 
 use const JSON_PRETTY_PRINT;
@@ -93,27 +89,21 @@ final readonly class GoldenFile
 
 
     /**
-     * The `.json` files in the directory that belong to none of the cases: their case was renamed or deleted.
+     * The `.json` files in the golden directories of these cases' files that belong to none of the cases: their case
+     * was renamed or deleted. Other directories are left alone, so a run of one case file only sees its own.
      *
      * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
      * @return list<string> Paths, sorted
      */
     public function orphans(array $cases): array
     {
-        $root = rtrim($this->directory, '/');
-        if (!is_dir($root)) {
-            return [];
-        }
-        $owned = array_map(self::relativePathFor(...), $cases);
+        $owned = array_map($this->pathFor(...), $cases);
         $orphans = [];
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS),
-        );
-        /** @var \SplFileInfo $file */
-        foreach ($iterator as $file) {
-            $relative = substr($file->getPathname(), strlen($root) + 1);
-            if ($file->isFile() && $file->getExtension() === 'json' && !in_array($relative, $owned, true)) {
-                $orphans[] = "$this->directory/$relative";
+        foreach (array_unique(array_map(dirname(...), $owned)) as $dir) {
+            foreach (glob("$dir/*.json") ?: [] as $file) {
+                if (is_file($file) && !in_array($file, $owned, true)) {
+                    $orphans[] = $file;
+                }
             }
         }
         sort($orphans);
