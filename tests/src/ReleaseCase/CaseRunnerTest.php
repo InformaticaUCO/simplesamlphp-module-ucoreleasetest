@@ -7,12 +7,16 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\ReleaseCase;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseResult;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 
+use function array_keys;
 use function array_map;
 use function array_merge;
+use function count;
+use function implode;
 
 final class CaseRunnerTest extends TestCase
 {
@@ -192,5 +196,115 @@ final class CaseRunnerTest extends TestCase
         ));
 
         $this->assertTrue($result->passed(), $result->failureMessage());
+    }
+
+
+    private const string CLEAN = __DIR__ . '/../../fixtures/clean';
+
+
+    public function testTheLoadCheckReportsTheErrorsOfEverySpEvenIfNoCaseCoversIt(): void
+    {
+        $check = $this->runner()->loadCheck();
+
+        $this->assertFalse($check->passed());
+        $this->assertStringContainsString(
+            'load core:AttributeConditionalAdd (71) at https://sp-broken-load.example.org/sp: ',
+            implode("\n", $check->errors),
+        );
+        $this->assertStringContainsString(
+            'nomodule:NoSuchFilter (73) at https://sp-broken-load.example.org/sp: ',
+            implode("\n", $check->errors),
+        );
+    }
+
+
+    public function testTheLoadCheckFailsOnAPreconditionThatDoesNotParse(): void
+    {
+        $errors = implode("\n", $this->runner()->loadCheck()->errors);
+
+        $this->assertStringContainsString(
+            'precondition core:AttributeAdd (72) at https://sp-parse-error.example.org/sp: ',
+            $errors,
+        );
+        $this->assertStringNotContainsString('sp-precondition-throws', $errors);
+    }
+
+
+    public function testTheLoadCheckPassesOnAHealthyInstallation(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $check = $runner->loadCheck();
+
+        $this->assertTrue($check->passed());
+        $this->assertSame([], $check->errors);
+    }
+
+
+    public function testAnErrorOfASharedChainIsReportedOnce(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $check = $runner->loadCheck(true);
+
+        $this->assertSame(
+            1,
+            count(array_keys($check->errors, 'name: The filter core:AttributeAdd (50) at authproc.idp has no name.')),
+        );
+    }
+
+
+    public function testUnnamedFiltersFailTheLoadCheckOnlyWithTheOption(): void
+    {
+        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+
+        $this->assertTrue($runner->loadCheck()->passed());
+        $required = $runner->loadCheck(true);
+
+        $this->assertFalse($required->passed());
+        $this->assertContains(
+            'name: The filter core:AttributeLimit (70) at https://sp-one.example.org/sp has no name.',
+            $required->errors,
+        );
+    }
+
+
+    public function testTheNameErrorsFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['authproc.idp' => [51 => 'Ghost']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertFalse($check->passed());
+        $this->assertSame(
+            ["name: The name 'Ghost' is configured for authproc.idp at priority 51, but there is no filter there."],
+            $check->errors,
+        );
+    }
+
+
+    public function testDuplicateNamesAreWarningsThatDoNotFailTheLoadCheck(): void
+    {
+        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        $runner = new CaseRunner(new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => ['authproc.idp' => [50 => 'Same', 80 => 'Same']]]),
+            true,
+        ));
+
+        $check = $runner->loadCheck();
+
+        $this->assertTrue($check->passed());
+        $this->assertSame(
+            ["The name 'Same' is used by 2 filters: authproc.idp at priority 50, authproc.idp at priority 80."],
+            $check->warnings,
+        );
     }
 }
