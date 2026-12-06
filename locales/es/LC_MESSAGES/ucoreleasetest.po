@@ -7,14 +7,23 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
+msgid "%count% attributes"
+msgstr "%count% atributos"
+
 msgid "%count% keys"
 msgstr "%count% claves"
+
+msgid "%count% skipped"
+msgstr "%count% omitidos"
 
 msgid "%name unsupported"
 msgstr "%name sin soporte"
 
 msgid "+ Add attribute"
 msgstr "+ Añadir atributo"
+
+msgid "1 attribute"
+msgstr "1 atributo"
 
 msgid "A user is allowed when a value is exactly one of these:"
 msgstr "Se permite el acceso cuando un valor es exactamente uno de estos:"
@@ -28,8 +37,14 @@ msgstr "Se deniega el acceso cuando un valor es exactamente uno de estos:"
 msgid "A user is denied when a value matches one of these regular expressions:"
 msgstr "Se deniega el acceso cuando un valor coincide con alguna de estas expresiones regulares:"
 
+msgid "Access allowed"
+msgstr "Acceso permitido"
+
 msgid "Access check"
 msgstr "Comprobación de acceso"
+
+msgid "Access denied"
+msgstr "Acceso denegado"
 
 msgid "access denied, the login stops here."
 msgstr "acceso denegado, el inicio de sesión se detiene aquí."
@@ -46,8 +61,8 @@ msgstr "Todos"
 msgid "Allowed"
 msgstr "Permitido"
 
-msgid "As the IdP would encode it for this SP. It is not signed or sent."
-msgstr "Tal como la codificaría el IdP para este SP. No se firma ni se envía."
+msgid "at"
+msgstr "en"
 
 msgid "Attribute"
 msgstr "Atributo"
@@ -73,8 +88,8 @@ msgstr "Atributos recibidos"
 msgid "Authproc rules"
 msgstr "Reglas de authproc"
 
-msgid "Before the SP filters"
-msgstr "Antes de los filtros del SP"
+msgid "by"
+msgstr "por"
 
 msgid "Changed"
 msgstr "Cambiados"
@@ -91,8 +106,8 @@ msgstr "Denegado"
 msgid "Does not load"
 msgstr "No carga"
 
-msgid "Download as release case"
-msgstr "Descargar como caso de liberación"
+msgid "Download case"
+msgstr "Descargar caso"
 
 msgid "Encoding"
 msgstr "Codificación"
@@ -109,11 +124,11 @@ msgstr "Rellenar"
 msgid "Filter"
 msgstr "Filtro"
 
+msgid "Filter attributes"
+msgstr "Filtrar atributos"
+
 msgid "Filter of the chain"
 msgstr "Filtro de la cadena"
-
-msgid "From the entered attributes"
-msgstr "De los atributos introducidos"
 
 msgid "Hosted IdP"
 msgstr "IdP alojado"
@@ -130,8 +145,8 @@ msgstr "Nombre"
 msgid "Name errors"
 msgstr "Errores de nombre"
 
-msgid "Name format"
-msgstr "Formato de nombre"
+msgid "New"
+msgstr "Nuevo"
 
 msgid "No attributes."
 msgstr "Sin atributos."
@@ -141,9 +156,6 @@ msgstr "Sin cambios"
 
 msgid "No filter matches the search."
 msgstr "Ningún filtro coincide con la búsqueda."
-
-msgid "No filter outside the SP's own runs: these are the entered attributes."
-msgstr "No se ejecuta ningún filtro ajeno al SP: son los atributos introducidos."
 
 msgid "No rule matched for:"
 msgstr "Ninguna regla ha coincidido en:"
@@ -190,14 +202,8 @@ msgstr "Precondición falsa"
 msgid "Priority"
 msgstr "Prioridad"
 
-msgid "Produced by %filter%"
-msgstr "Producido por %filter%"
-
 msgid "Release simulator"
 msgstr "Simulador de atributos"
-
-msgid "Released attributes"
-msgstr "Atributos liberados"
 
 msgid "Remove"
 msgstr "Quitar"
@@ -214,8 +220,8 @@ msgstr "Resultado"
 msgid "Rules"
 msgstr "Reglas"
 
-msgid "SAML attribute statement"
-msgstr "Declaración de atributos SAML"
+msgid "SAML assertion"
+msgstr "Aserción SAML"
 
 msgid "Search"
 msgstr "Buscar"
@@ -228,6 +234,9 @@ msgstr "Buscar SP"
 
 msgid "Sections"
 msgstr "Secciones"
+
+msgid "Sent"
+msgstr "Enviados"
 
 msgid "Simulate"
 msgstr "Simular"
@@ -259,17 +268,17 @@ msgstr "Probar el filtro"
 msgid "That fixture does not exist."
 msgstr "Ese usuario no existe."
 
-msgid "The attributes after %filter%, the last filter that is not the SP's own."
-msgstr "Los atributos tras %filter%, el último filtro que no es del SP."
+msgid "The chain cannot be built"
+msgstr "No se puede construir la cadena"
 
 msgid "The chain could not be built: these filters failed to load."
 msgstr "No se ha podido construir la cadena: estos filtros no se han podido cargar."
 
+msgid "The chain fails"
+msgstr "La cadena falla"
+
 msgid "The chain has no filters."
 msgstr "La cadena no tiene filtros."
-
-msgid "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
-msgstr "La cadena se ha detenido en un filtro que ha fallado: el inicio de sesión fallaría y el SP no recibiría nada."
 
 msgid "the chain stopped before this filter."
 msgstr "la cadena se detuvo antes de este filtro."
@@ -288,9 +297,6 @@ msgstr "El texto pegado no es JSON ni YAML válido."
 
 msgid "The rule matched for:"
 msgstr "La regla ha coincidido en:"
-
-msgid "The SP receives no attributes."
-msgstr "El SP no recibe ningún atributo."
 
 msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
 msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."

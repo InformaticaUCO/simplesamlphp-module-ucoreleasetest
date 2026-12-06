@@ -4,8 +4,6 @@
 {% extends "@ucoreleasetest/workspace.twig" %}
 
 {% block workspace %}
-    {%- import "@ucoreleasetest/includes/macros.twig" as macros %}
-
     <div class="message-box warning">
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
@@ -18,9 +16,6 @@
 
             <div class="urt-form-foot">
                 <button type="submit" class="urt-btn urt-btn--primary">{{ 'Simulate'|trans }}</button>
-                {%- if result is not null and result.downloadable %}
-                <button type="submit" name="download" value="1" class="urt-btn urt-btn--quiet">{{ 'Download as release case'|trans }}</button>
-                {%- endif %}
             </div>
 
             {%- if fixtures is not empty %}
@@ -66,124 +61,9 @@
             {%- if result is null %}
             <p class="urt-empty">{{ 'No simulation yet.'|trans }}</p>
             {%- endif %}
-    {% if result is not null %}
-        {% if result.nameErrors is not empty %}
-        <div class="message-box warning">
-            <strong>{{ 'Name errors'|trans }}</strong>
-            <ul>
-                {%- for error in result.nameErrors %}
-                <li>{{ error.message }}</li>
-                {%- endfor %}
-            </ul>
-        </div>
-        {% endif %}
-
-        {% if not result.chainRan %}
-        <div class="message-box error">
-            <strong>{{ 'The chain could not be built: these filters failed to load.'|trans }}</strong>
-            <ul>
-                {%- for error in result.loadErrors %}
-                <li><strong>{{ error.label }}</strong>: {{ error.message }}</li>
-                {%- endfor %}
-            </ul>
-        </div>
-        {% else %}
-            {%- include "@ucoreleasetest/includes/authorize.twig" %}
-
-            {% if result.failed %}
-            <div class="message-box error">
-                {{ 'The chain stopped at a failing filter: the login would fail and the SP would receive nothing.'|trans }}
-            </div>
-            {% elseif result.denied %}
-            <div class="message-box error">
-                {{ 'Access denied: the login stops here and the SP receives nothing.'|trans }}
-            </div>
-            {% else %}
-            <h3>{{ 'Released attributes'|trans }}</h3>
-            {% if result.released is empty %}
-            <p>{{ 'The SP receives no attributes.'|trans }}</p>
-            {% else %}
-            <table class="pure-table pure-table-bordered">
-                <thead>
-                    <tr>
-                        <th>{{ 'Attribute'|trans }}</th>
-                        <th>{{ 'Values'|trans }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {%- for attribute in result.released %}
-                    <tr data-attribute="{{ attribute.name }}">
-                        <td><code>{{ attribute.name }}</code></td>
-                        <td>
-                            <ul>
-                                {%- for value in attribute.values %}
-                                <li data-value="{{ value.value }}"><code>{{ value.value }}</code> &ndash;
-                                    {% if value.producer is null -%}
-                                    <em>{{ 'From the entered attributes'|trans }}</em>
-                                    {%- else -%}
-                                    {{ 'Produced by %filter%'|trans({'%filter%': value.producer}) }}
-                                    {%- endif %}</li>
-                                {%- endfor %}
-                            </ul>
-                        </td>
-                    </tr>
-                    {%- endfor %}
-                </tbody>
-            </table>
-            {% endif %}
-
-            <section id="before-sp">
-                <h3>{{ 'Before the SP filters'|trans }}</h3>
-                <p>
-                    {%- if result.beforeSp.after is null -%}
-                        {{ 'No filter outside the SP\'s own runs: these are the entered attributes.'|trans }}
-                    {%- else -%}
-                        {{ 'The attributes after %filter%, the last filter that is not the SP\'s own.'|trans({'%filter%': result.beforeSp.after}) }}
-                    {%- endif -%}
-                </p>
-                {% if result.beforeSp.attributes is empty %}
-                <p>{{ 'No attributes.'|trans }}</p>
-                {% else %}
-                {{ macros.attributeList(result.beforeSp.attributes) }}
-                {% endif %}
-            </section>
-
-            <section id="saml">
-                <h3>{{ 'SAML attribute statement'|trans }}</h3>
-                <p>{{ 'As the IdP would encode it for this SP. It is not signed or sent.'|trans }}</p>
-                {% if not result.saml.included %}
-                <p>{{ 'The SP\'s metadata turns the attributes off (simplesaml.attributes), so the assertion carries none.'|trans }}</p>
-                {% else %}
-                <p>{{ 'Name format'|trans }}: <code>{{ result.saml.nameFormat }}</code></p>
-                {% if result.saml.attributes is empty %}
-                <p>{{ 'No attributes.'|trans }}</p>
-                {% else %}
-                <table class="pure-table pure-table-bordered">
-                    <thead>
-                        <tr>
-                            <th>{{ 'Name'|trans }}</th>
-                            <th>{{ 'Encoding'|trans }}</th>
-                            <th>{{ 'Values'|trans }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {%- for attribute in result.saml.attributes %}
-                        <tr data-saml-attribute="{{ attribute.name }}">
-                            <td><code>{{ attribute.name }}</code></td>
-                            <td>{{ attribute.encoding }}</td>
-                            <td>{% for value in attribute.values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</td>
-                        </tr>
-                        {%- endfor %}
-                    </tbody>
-                </table>
-                {% endif %}
-                {% endif %}
-            </section>
-            {% endif %}
-
-            {%- include "@ucoreleasetest/includes/trace.twig" %}
-        {% endif %}
-    {% endif %}
+    {%- if result is not null %}
+            {%- include "@ucoreleasetest/includes/result.twig" %}
+    {%- endif %}
         </div>
     </div>
 {% endblock %}

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\Engine;
 
+use function array_key_exists;
 use function array_reverse;
+use function array_values;
+use function end;
 use function in_array;
+use function ksort;
 
 final readonly class ChainResult
 {
@@ -81,5 +85,57 @@ final readonly class ChainResult
         }
 
         return $filters;
+    }
+
+
+    /**
+     * The released attributes against the entered ones, and what each filter took out, read from the trace.
+     *
+     * @param array<string, mixed> $entered The attributes the simulation started from
+     */
+    public function sentDiff(array $entered): SentDiff
+    {
+        $attributes = [];
+        foreach ($this->attributes as $name => $values) {
+            $name = (string) $name;
+            $values = array_values((array) $values);
+            $previous = array_values((array) ($entered[$name] ?? []));
+            $status = match (true) {
+                !array_key_exists($name, $entered) => SentAttribute::ADDED,
+                $previous === $values => SentAttribute::UNCHANGED,
+                default => SentAttribute::CHANGED,
+            };
+            $touching = $this->touching($name);
+            $attributes[] = new SentAttribute(
+                $name,
+                $status,
+                $values,
+                $status === SentAttribute::CHANGED ? $previous : [],
+                $status === SentAttribute::UNCHANGED || $touching === [] ? null : end($touching),
+            );
+        }
+
+        // The last filter that emptied each attribute, unless a later one put it back and it is released
+        $lastRemoval = [];
+        foreach ($this->trace as $index => $entry) {
+            foreach ($entry->removed as $name => $values) {
+                if (($entry->attributes[$name] ?? []) === []) {
+                    $lastRemoval[$name] = [$index, $values];
+                }
+            }
+        }
+        $groups = [];
+        foreach ($lastRemoval as $name => [$index, $values]) {
+            if (!array_key_exists($name, $this->attributes)) {
+                $groups[$index][$name] = $values;
+            }
+        }
+        ksort($groups);
+        $removed = [];
+        foreach ($groups as $index => $gone) {
+            $removed[] = new RemovedAttributes($this->trace[$index]->filter, $gone);
+        }
+
+        return new SentDiff($attributes, $removed);
     }
 }

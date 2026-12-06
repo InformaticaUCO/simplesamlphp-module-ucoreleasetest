@@ -21,6 +21,10 @@ use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\RemovedAttributes;
+use SimpleSAML\Module\ucoreleasetest\Engine\SentAttribute;
+use SimpleSAML\Module\ucoreleasetest\Engine\SentDiff;
+use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\FilterConfigParser;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
@@ -43,6 +47,7 @@ use function array_is_list;
 use function array_keys;
 use function array_map;
 use function array_values;
+use function count;
 use function get_debug_type;
 use function implode;
 use function is_array;
@@ -51,6 +56,8 @@ use function is_scalar;
 use function is_string;
 use function json_encode;
 use function preg_split;
+use function sha1;
+use function substr;
 use function trim;
 
 /**
@@ -433,7 +440,7 @@ final class SimulatorController
 
 
     /**
-     * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine|null $engine Null for a single filter, which has no before-SP or SAML view
+     * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine|null $engine Null for a single filter, which has no SAML view
      * @param array<string, list<string>> $entered
      * @return array{
      *     downloadable: bool,
@@ -447,7 +454,11 @@ final class SimulatorController
         $failures = [];
         foreach ($result->errors as $error) {
             if ($error->stage === FilterError::LOAD || $error->stage === FilterError::NAME) {
-                $errors[$error->stage][] = ['label' => $error->filter->label(), 'message' => $error->message];
+                $errors[$error->stage][] = [
+                    'label' => $error->filter->label(),
+                    'message' => $error->message,
+                    'card' => $this->errorCard($error, $sp),
+                ];
             } else {
                 $failures[] = $error;
             }
@@ -510,12 +521,26 @@ final class SimulatorController
             ];
         }
 
-        $beforeSp = null;
         $saml = null;
+        $diff = null;
         $completed = $result->chainRan && !$failed && !$result->denied();
+        if ($completed) {
+            $diff = $this->diff($result->sentDiff($entered));
+        }
         if ($engine !== null && $completed) {
-            $beforeSp = $this->beforeSp($result, $sp, $entered);
             $saml = $this->saml($engine, $result, $sp);
+        }
+        $failedAt = null;
+        $deniedBy = null;
+        foreach ($result->trace as $entry) {
+            if ($entry->status === FilterStatus::Failed) {
+                $failedAt = $this->filterRef($entry->filter);
+            } elseif ($entry->status === FilterStatus::Denied) {
+                $deniedBy = $this->filterRef($entry->filter);
+            }
+        }
+        foreach ($result->trace as $index => $entry) {
+            $trace[$index]['step'] = $this->stepId($entry->filter);
         }
 
         return [
@@ -526,6 +551,7 @@ final class SimulatorController
             'authorizations' => array_map(
                 fn (AuthorizeCheck $check): array => [
                     'label' => $check->filter->label(),
+                    'step' => $this->stepId($check->filter),
                     'origin' => $check->filter->origin,
                     'originKind' => $this->originKind($check->filter, $sp),
                     'deny' => $check->deny,
@@ -542,7 +568,16 @@ final class SimulatorController
                 ],
                 $result->authorizations,
             ),
-            'beforeSp' => $beforeSp,
+            'skipped' => count(array_filter(
+                $result->trace,
+                static fn (TraceEntry $entry): bool => $entry->status === FilterStatus::Skipped,
+            )),
+            'failedAt' => $failedAt === null ? null : [
+                ...$failedAt,
+                'message' => $failures === [] ? '' : $failures[0]->message,
+            ],
+            'deniedBy' => $deniedBy,
+            'diff' => $diff,
             'saml' => $saml,
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
@@ -553,24 +588,81 @@ final class SimulatorController
 
 
     /**
-     * The attributes after the last filter that is not the SP's own, read from the trace: no second run.
-     * Filters of the SP with a lower priority number have already run by then.
-     *
-     * @param array<string, list<string>> $entered
-     * @return array{after: string|null, attributes: array<string, list<string>>}
+     * @return array{
+     *     rows: list<array{name: string, status: string, values: list<string>, previous: list<string>,
+     *         by: array{label: string, step: string}|null}>,
+     *     removed: list<array{by: array{label: string, step: string}, rows: array<string, list<string>>}>,
+     *     added: int,
+     *     changed: int,
+     *     removedCount: int
+     * }
      */
-    private function beforeSp(ChainResult $result, string $sp, array $entered): array
+    private function diff(SentDiff $diff): array
     {
-        $last = null;
-        foreach ($result->trace as $entry) {
-            if ($entry->filter->origin !== $sp) {
-                $last = $entry;
-            }
-        }
+        return [
+            'rows' => array_map(
+                fn (SentAttribute $attribute): array => [
+                    'name' => $attribute->name,
+                    'status' => $attribute->status,
+                    'values' => array_map($this->display(...), $attribute->values),
+                    'previous' => array_map($this->display(...), $attribute->previous),
+                    'by' => $attribute->by === null ? null : $this->filterRef($attribute->by),
+                ],
+                $diff->attributes,
+            ),
+            'removed' => array_map(
+                fn (RemovedAttributes $group): array => [
+                    'by' => $this->filterRef($group->filter),
+                    'rows' => $this->displayAttributes($group->attributes),
+                ],
+                $diff->removed,
+            ),
+            'added' => $diff->count(SentAttribute::ADDED),
+            'changed' => $diff->count(SentAttribute::CHANGED),
+            'removedCount' => $diff->removedCount(),
+        ];
+    }
 
-        return $last === null
-            ? ['after' => null, 'attributes' => $this->displayAttributes($entered)]
-            : ['after' => $last->filter->label(), 'attributes' => $this->displayAttributes($last->attributes)];
+
+    /**
+     * @return array{label: string, step: string}
+     */
+    private function filterRef(FilterEntry $filter): array
+    {
+        return ['label' => $filter->label(), 'step' => $this->stepId($filter)];
+    }
+
+
+    private function stepId(FilterEntry $filter): string
+    {
+        return 'urt-step-' . substr(sha1($filter->id()), 0, 10);
+    }
+
+
+    /**
+     * A filter that failed to load, as the data of its compact card, which links to its card in the rules view.
+     *
+     * @return array<string, mixed>
+     */
+    private function errorCard(FilterError $error, string $sp): array
+    {
+        $filter = $error->filter;
+
+        return [
+            'id' => $filter->id(),
+            'anchor' => $filter->anchor(),
+            'priority' => $filter->priority,
+            'name' => $filter->name,
+            'class' => $filter->class,
+            'origin' => $filter->origin,
+            'originKind' => $this->originKind($filter, $sp),
+            'loadError' => $error->message,
+            'unsupportedName' => false,
+            'skipReason' => null,
+            'warning' => true,
+            'hidden' => false,
+            'tokens' => [],
+        ];
     }
 
 
