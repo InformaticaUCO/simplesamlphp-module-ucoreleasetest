@@ -10,6 +10,7 @@ use SimpleSAML\Locale\Translate;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\Module\ucoreleasetest\RulesView\RawConfig;
@@ -18,6 +19,7 @@ use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function array_map;
 use function is_string;
 
 /**
@@ -74,9 +76,17 @@ final class RulesController
             throw new NotFound($e->getMessage());
         }
 
+        $nameCounts = [];
+        foreach ($description->filters as $described) {
+            if ($described->filter->name !== null) {
+                $nameCounts[$described->filter->name] = ($nameCounts[$described->filter->name] ?? 0) + 1;
+            }
+        }
+
         $filters = [];
         foreach ($description->filters as $described) {
             $entry = $described->filter;
+            $precondition = $described->config['%precondition'] ?? null;
             $filters[] = [
                 'priority' => $entry->priority,
                 'label' => $entry->label(),
@@ -87,6 +97,11 @@ final class RulesController
                     $description->idpEntityId => 'idp',
                     default => 'sp',
                 },
+                'unnamed' => $entry->name === null,
+                'duplicate' => $entry->name !== null && $nameCounts[$entry->name] > 1,
+                'loadError' => $described->loadError,
+                'skipReason' => $described->skipReason,
+                'precondition' => is_string($precondition) ? $precondition : null,
                 'config' => RawConfig::render($described->config),
             ];
         }
@@ -95,6 +110,7 @@ final class RulesController
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['filters'] = $filters;
+        $t->data['nameErrors'] = array_map(static fn (FilterError $e): string => $e->message, $description->errors);
         $t->data['sps'] = $engine->serviceProviders();
         $t->data['sp'] = $sp;
 

@@ -111,6 +111,84 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testUnnamedFiltersAreFlaggedAndNamedOnesAreNot(): void
+    {
+        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'Everyone is a member']]]);
+
+        $this->assertSame(5, substr_count($html, 'Unnamed filter'));
+        $this->assertStringContainsString('Everyone is a member', $html);
+    }
+
+
+    public function testAFilterThatFailsToLoadShowsItsErrorInPlaceAndThePageRenders(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-broken-load.example.org/sp']);
+
+        $this->assertStringContainsString('Failed to load', $html);
+        $this->assertStringContainsString('No module named &#039;nomodule&#039; has been installed.', $html);
+        $this->assertSame(2, substr_count($html, 'Failed to load'));
+        $this->assertMatchesRegularExpression(
+            '#core:AttributeConditionalAdd \(71\).*Failed to load.*core:AttributeAdd \(72\).*'
+            . 'nomodule:NoSuchFilter \(73\).*Failed to load#s',
+            $html,
+        );
+    }
+
+
+    public function testNameErrorsAreListed(): void
+    {
+        $html = $this->page([], ['names' => ['authproc.idp' => [
+            50 => ['core:AttributeCopy', 'Wrong class'],
+            77 => 'Stale name',
+        ]]]);
+
+        $this->assertStringContainsString('Name errors', $html);
+        $this->assertStringContainsString('expects class', $html);
+        $this->assertStringContainsString('at priority 77, but there is no filter there', $html);
+    }
+
+
+    public function testNoNameErrorsSectionWhenThereAreNone(): void
+    {
+        $this->assertStringNotContainsString('Name errors', $this->page());
+    }
+
+
+    public function testSkippedFiltersAreMarkedNotSimulatedWithTheReason(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-four.example.org/sp']);
+
+        $this->assertSame(2, substr_count($html, 'Not simulated'));
+        $this->assertStringContainsString('Interactive: it redirects the user', $html);
+        $this->assertStringContainsString('It writes logs or statistics', $html);
+    }
+
+
+    public function testPreconditionIsShownOnTheFiltersThatHaveOne(): void
+    {
+        $html = $this->page(['sp' => self::SP_TWO]);
+
+        $this->assertSame(1, substr_count($html, 'Precondition:'));
+        $this->assertStringContainsString('in_array(&quot;staff&quot;', $html);
+    }
+
+
+    public function testDuplicateNamesInTheChainAreFlagged(): void
+    {
+        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'Same', 80 => 'Same', 90 => 'Other']]]);
+
+        $this->assertSame(2, substr_count($html, 'Duplicate name'));
+    }
+
+
+    public function testDistinctNamesAreNotFlaggedAsDuplicates(): void
+    {
+        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'One', 80 => 'Two']]]);
+
+        $this->assertStringNotContainsString('Duplicate name', $html);
+    }
+
+
     public function testAnUnknownSpIsNotFound(): void
     {
         $this->expectException(NotFound::class);

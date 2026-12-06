@@ -16,17 +16,32 @@ msgstr "Configuration"
 msgid "Configuration (config.php)"
 msgstr "Configuration (config.php)"
 
+msgid "Duplicate name"
+msgstr "Duplicate name"
+
+msgid "Failed to load"
+msgstr "Failed to load"
+
 msgid "Filter"
 msgstr "Filter"
 
 msgid "Hosted IdP"
 msgstr "Hosted IdP"
 
+msgid "Name errors"
+msgstr "Name errors"
+
 msgid "None: configuration and IdP filters only"
 msgstr "None: configuration and IdP filters only"
 
+msgid "Not simulated"
+msgstr "Not simulated"
+
 msgid "Origin"
 msgstr "Origin"
+
+msgid "Precondition:"
+msgstr "Precondition:"
 
 msgid "Priority"
 msgstr "Priority"
@@ -42,3 +57,6 @@ msgstr "SP"
 
 msgid "The chain has no filters."
 msgstr "The chain has no filters."
+
+msgid "Unnamed filter"
+msgstr "Unnamed filter"

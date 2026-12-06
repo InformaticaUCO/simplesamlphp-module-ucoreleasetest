@@ -129,7 +129,7 @@ final class ChainEngine
 
 
     /**
-     * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, without building it.
+     * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, loading each filter to find the ones that fail, without running them.
      *
      * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
      */
@@ -147,8 +147,18 @@ final class ChainEngine
 
         $errors = [];
         $filters = [];
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
         foreach ($this->mergedChain($errors, $chains) as [$entry, $filterConfig]) {
-            $filters[] = new DescribedFilter($entry, $filterConfig);
+            $skipReason = $skipList->reasonFor($entry->class);
+            $loadError = null;
+            if ($skipReason === null) {
+                try {
+                    $this->build($entry->priority, $filterConfig);
+                } catch (Throwable $e) {
+                    $loadError = $e->getMessage();
+                }
+            }
+            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
         }
 
         return new ChainDescription($idpEntityId, $filters, $errors);
