@@ -89,6 +89,11 @@ received). Filters that fail to load are listed instead of a result.
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
 
+*Download as release case* (shown after a simulation that ran) gives `simulation.yaml`: a case with the SP, the
+attributes of the submitted form and the released attributes as `expected`, in the format below. It is built from the
+form at that moment, not from stored state, with the same serializer (`CaseSerializer`) the format has, so you can
+commit it as a regression test. It is not offered when a filter failed or could not be loaded.
+
 ## Release cases
 
 A release case says "this SP, with these user attributes, receives exactly these attributes". Cases live in YAML

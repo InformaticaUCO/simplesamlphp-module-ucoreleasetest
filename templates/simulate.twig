@@ -45,6 +45,9 @@
         </table>
         <p>{{ 'Submit to get more empty rows.'|trans }}</p>
         <button type="submit" class="pure-button pure-button-primary">{{ 'Simulate'|trans }}</button>
+        {%- if result is not null and result.downloadable %}
+        <button type="submit" name="download" value="1" class="pure-button">{{ 'Download as release case'|trans }}</button>
+        {%- endif %}
     </form>
 
     {% if missingSp %}
