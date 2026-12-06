@@ -372,7 +372,7 @@ tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the
 ```
 
 `sandbox/` holds a demo with made-up data: a chain of config.php filters (including `saml:SubjectID` and
-`core:TargetedID`), three SPs with their own filters and `attributes` (`sandbox/metadata`), and release cases whose
+`core:TargetedID`), four SPs with their own filters and `attributes` (`sandbox/metadata`), and release cases whose
 users the simulator offers as fixtures (`sandbox/release-cases`). Every user of the release cases can log in to the
 sandbox, with the password `<name>pass`.
 

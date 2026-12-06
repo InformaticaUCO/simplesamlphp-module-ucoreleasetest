@@ -76,6 +76,18 @@ $(php "$released" saml <<< "$saml_response")"
             actual=$(php "$released" html <<< "$simulated")
             [[ "$actual" == "$expected" ]] || fail "$user at $entity_id: the attributes differ (< simulation, > real login)
 $(diff <(echo "$actual") <(echo "$expected") || true)"
+            sim_name_id=$(php "$released" nameid-html <<< "$simulated")
+            real_name_id=$(php "$released" nameid-saml <<< "$saml_response")
+            [[ -n "$sim_name_id" && -n "$real_name_id" ]] || fail "$user at $entity_id: no NameID to compare
+simulation: '$sim_name_id', real login: '$real_name_id'"
+            if [[ "${sim_name_id#*$'\t'}" == '*' ]]; then
+                # A random value: the format is all that is comparable
+                real_name_id="${real_name_id%%$'\t'*}"
+                sim_name_id="${sim_name_id%%$'\t'*}"
+            fi
+            [[ "$sim_name_id" == "$real_name_id" ]] || fail "$user at $entity_id: the NameID differs
+simulation: $sim_name_id
+real login: $real_name_id"
         fi
         if [[ "$entity_id" == "$default_sp" && "$user" == student ]]; then
             [[ "$expected" == *'sandboxMarker=e2e-altered'* ]] || fail "the real login released no sandboxMarker: $expected"
