@@ -9,6 +9,7 @@ use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use Throwable;
 
 use function array_key_first;
 use function is_array;
@@ -60,9 +61,18 @@ final class ChainEngine
 
         $entries = [];
         $filters = [];
+        $errors = [];
         foreach ($configured as [$entry, $filterConfig]) {
             $entries[] = $entry;
-            $filters[] = $this->build($entry->priority, $filterConfig);
+            try {
+                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
+            }
+        }
+
+        if ($errors !== []) {
+            return new ChainResult($attributes, $entries, $errors, false);
         }
 
         $state = [
@@ -72,16 +82,25 @@ final class ChainEngine
             'ReturnCall' => [self::class, 'neverResumed'],
             ProcessingChain::FILTERS_INDEX => [],
         ];
-        foreach ($filters as $filter) {
-            if ($filter->checkPrecondition($state) === true) {
-                $filter->process($state);
+        foreach ($filters as [$entry, $filter]) {
+            $stage = FilterError::PRECONDITION;
+            /** @var array<string, mixed> $received */
+            $received = $state['Attributes'];
+            try {
+                if ($filter->checkPrecondition($state) === true) {
+                    $stage = FilterError::RUN;
+                    $filter->process($state);
+                }
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
+                break;
             }
         }
 
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries);
+        return new ChainResult($released, $entries, $errors);
     }
 
 

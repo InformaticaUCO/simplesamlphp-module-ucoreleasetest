@@ -10,8 +10,10 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 
 final class ChainEngineTest extends TestCase
 {
@@ -140,5 +142,75 @@ final class ChainEngineTest extends TestCase
         $this->expectExceptionMessage("The SP 'https://typo.example.org/sp' is not in the saml20-sp-remote metadata.");
 
         $this->simulate('https://typo.example.org/sp');
+    }
+
+
+    public function testEveryLoadErrorIsReportedAgainstItsFilter(): void
+    {
+        $sp = 'https://sp-broken-load.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(2, $result->errors);
+        $this->assertEquals(new FilterEntry($sp, 71, 'core:AttributeConditionalAdd'), $result->errors[0]->filter);
+        $this->assertSame(FilterError::LOAD, $result->errors[0]->stage);
+        $this->assertNotSame('', $result->errors[0]->message);
+        $this->assertEquals(new FilterEntry($sp, 73, 'nomodule:NoSuchFilter'), $result->errors[1]->filter);
+        $this->assertSame(FilterError::LOAD, $result->errors[1]->stage);
+    }
+
+
+    public function testTheChainIsNotRunWhenThereAreLoadErrors(): void
+    {
+        $result = $this->simulate('https://sp-broken-load.example.org/sp');
+
+        $this->assertFalse($result->chainRan);
+        $this->assertSame(self::USER, $result->attributes);
+    }
+
+
+    public function testAChainWithoutErrorsReportsItRan(): void
+    {
+        $result = $this->simulate(self::SP_ONE);
+
+        $this->assertTrue($result->chainRan);
+        $this->assertSame([], $result->errors);
+    }
+
+
+    public function testAPreconditionSyntaxErrorIsReportedAgainstItsFilter(): void
+    {
+        $sp = 'https://sp-parse-error.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(1, $result->errors);
+        $this->assertEquals(new FilterEntry($sp, 72, 'core:AttributeAdd'), $result->errors[0]->filter);
+        $this->assertSame(FilterError::PRECONDITION, $result->errors[0]->stage);
+        $this->assertSame(['yes'], $result->errors[0]->attributes['before']);
+    }
+
+
+    public function testAPreconditionThatThrowsIsReportedAgainstItsFilter(): void
+    {
+        $result = $this->simulate('https://sp-precondition-throws.example.org/sp');
+
+        $this->assertCount(1, $result->errors);
+        $this->assertSame(FilterError::PRECONDITION, $result->errors[0]->stage);
+        $this->assertSame('boom', $result->errors[0]->message);
+    }
+
+
+    public function testAFilterThatThrowsWhileRunningStopsTheRun(): void
+    {
+        $sp = 'https://sp-throws.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(1, $result->errors);
+        $error = $result->errors[0];
+        $this->assertEquals(new FilterEntry($sp, 72, ThrowingFilter::class), $error->filter);
+        $this->assertSame(FilterError::RUN, $error->stage);
+        $this->assertSame('The filter failed', $error->message);
+        $this->assertSame(['yes'], $error->attributes['before']);
+        $this->assertArrayNotHasKey('after', $result->attributes);
+        $this->assertTrue($result->chainRan);
     }
 }
