@@ -1,11 +1,4 @@
-{% macro attributeList(attributes) %}
-    <ul>
-        {%- for name, values in attributes %}
-        <li><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
-        {%- endfor %}
-    </ul>
-{% endmacro %}
-
+{% import "@ucoreleasetest/includes/macros.twig" as macros %}
 <h3>{{ 'Trace'|trans }}</h3>
 <table class="pure-table pure-table-bordered">
     <thead>
@@ -40,13 +33,13 @@
                 {%- elseif filter.status == 'failed' %}
                 <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
                 <p>{{ 'Attributes received'|trans }}</p>
-                {{ _self.attributeList(filter.failure.received ?? []) }}
+                {{ macros.attributeList(filter.failure.received ?? []) }}
                 {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
                 <p>{{ 'No changes'|trans }}</p>
                 {%- else %}
                     {%- if filter.added is not empty %}
                     <p><strong>{{ 'Added'|trans }}</strong></p>
-                    {{ _self.attributeList(filter.added) }}
+                    {{ macros.attributeList(filter.added) }}
                     {%- endif %}
                     {%- if filter.changed is not empty %}
                     <p><strong>{{ 'Changed'|trans }}</strong></p>
@@ -60,7 +53,7 @@
                     {%- endif %}
                     {%- if filter.removed is not empty %}
                     <p><strong>{{ 'Removed'|trans }}</strong></p>
-                    {{ _self.attributeList(filter.removed) }}
+                    {{ macros.attributeList(filter.removed) }}
                     {%- endif %}
                 {%- endif %}
             </td>

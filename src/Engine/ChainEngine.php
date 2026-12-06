@@ -171,6 +171,21 @@ final class ChainEngine
 
 
     /**
+     * The metadata of the hosted IdP and of the SP, which decide how the attributes are encoded.
+     *
+     * @return array{array<mixed>, array<mixed>}
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function metadataFor(string $spEntityId): array
+    {
+        return [
+            $this->metadata->getMetaData($this->idpEntityId(), self::IDP_HOSTED),
+            $this->spMetadata($spEntityId),
+        ];
+    }
+
+
+    /**
      * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, loading each filter to find the ones that fail, without running them.
      *
      * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata

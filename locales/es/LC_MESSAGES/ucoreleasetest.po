@@ -360,6 +360,14 @@ msgstr "Atributos antes"
 
 msgid "Filter of the chain"
 msgstr "Filtro de la cadena"
+msgid "Before the SP filters"
+msgstr "Antes de los filtros del SP"
+
+msgid "No filter outside the SP's own runs: these are the entered attributes."
+msgstr "No se ejecuta ningún filtro ajeno al SP: son los atributos introducidos."
+
+msgid "The attributes after %filter%, the last filter that is not the SP's own."
+msgstr "Los atributos tras %filter%, el último filtro que no es del SP."
 
 msgid "No attributes."
 msgstr "Sin atributos."
@@ -396,3 +404,20 @@ msgstr "El filtro pegado no es JSON ni YAML válido."
 
 msgid "The pasted filter needs a class."
 msgstr "El filtro pegado necesita una clase."
+msgid "SAML attribute statement"
+msgstr "Declaración de atributos SAML"
+
+msgid "As the IdP would encode it for this SP. It is not signed or sent."
+msgstr "Tal como la codificaría el IdP para este SP. No se firma ni se envía."
+
+msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
+msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."
+
+msgid "Name format"
+msgstr "Formato de nombre"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Encoding"
+msgstr "Codificación"

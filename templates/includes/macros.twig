@@ -1,0 +1,7 @@
+{% macro attributeList(attributes) %}
+    <ul>
+        {%- for name, values in attributes %}
+        <li><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+        {%- endfor %}
+    </ul>
+{% endmacro %}
