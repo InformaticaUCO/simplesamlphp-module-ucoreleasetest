@@ -13,6 +13,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\Module\ucoreleasetest\RulesView\RawConfig;
+use SimpleSAML\Module\ucoreleasetest\RulesView\Renderers;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
@@ -87,6 +88,7 @@ final class RulesController
                     $description->idpEntityId => 'idp',
                     default => 'sp',
                 },
+                'sentences' => Renderers::render($entry->class, $described->config),
                 'config' => RawConfig::render($described->config),
             ];
         }

@@ -2,6 +2,18 @@
 {% set frontpage_section = 'ucoreleasetest' %}
 {% extends "base.twig" %}
 
+{% macro sentence(line) %}
+    <li>{{ line.message|trans(line.params) }}
+    {%- if line.children is not empty %}
+        <ul>
+            {%- for child in line.children %}
+            {{ _self.sentence(child) }}
+            {%- endfor %}
+        </ul>
+    {%- endif -%}
+    </li>
+{% endmacro %}
+
 {% block content %}
     {%- include "@admin/includes/menu.twig" %}
 
@@ -44,7 +56,21 @@
                         {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
                     {%- endif -%}
                 </td>
-                <td><pre>{{ filter.config }}</pre></td>
+                <td>
+                    {%- if filter.sentences is not null %}
+                    <ul>
+                        {%- for line in filter.sentences %}
+                        {{ _self.sentence(line) }}
+                        {%- endfor %}
+                    </ul>
+                    <details>
+                        <summary>{{ 'Raw configuration'|trans }}</summary>
+                        <pre>{{ filter.config }}</pre>
+                    </details>
+                    {%- else %}
+                    <pre>{{ filter.config }}</pre>
+                    {%- endif %}
+                </td>
             </tr>
             {%- endfor %}
         </tbody>
