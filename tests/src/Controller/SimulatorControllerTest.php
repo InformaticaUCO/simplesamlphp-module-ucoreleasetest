@@ -75,13 +75,12 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-    public function testTheFormPostsTheCsrfTokenAndWarnsToUseMadeUpAttributes(): void
+    public function testTheFormPostsTheCsrfToken(): void
     {
         $html = $this->html($this->get());
 
         $this->assertMatchesRegularExpression('#<form class="urt-panel"[^>]*method="post"[^>]*>#', $html);
         $this->assertStringContainsString('name="csrf" value="' . $this->token()->value() . '"', $html);
-        $this->assertStringContainsString('Use made-up attributes only', $html);
     }
 
 
@@ -936,7 +935,6 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
 
         $this->assertStringContainsString('<title>Simulador de atributos</title>', $html);
-        $this->assertStringContainsString('Usa solo atributos inventados', $html);
         $this->assertStringContainsString('Acceso permitido', $html);
     }
 
@@ -976,7 +974,6 @@ final class SimulatorControllerTest extends TestCase
 
         $this->assertStringNotContainsString('name="filter"', $html);
         $this->assertStringNotContainsString('name="csrf"', $html);
-        $this->assertStringContainsString('Use made-up attributes only', $html);
     }
 
 

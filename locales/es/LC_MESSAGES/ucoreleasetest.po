@@ -310,9 +310,6 @@ msgstr "Traza"
 msgid "Trace steps"
 msgstr "Pasos de la traza"
 
-msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
-msgstr "Usa solo atributos inventados: nunca introduzcas datos de una persona real. No se guarda nada de lo que introduces."
-
 msgid "value"
 msgstr "valor"
 
