@@ -11,7 +11,7 @@
     </thead>
     <tbody>
         {%- for filter in result.trace %}
-        <tr>
+        <tr id="{{ filter.step }}" data-urt-step-id="{{ filter.step }}">
             <td>{{ filter.priority }}</td>
             <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
             <td>

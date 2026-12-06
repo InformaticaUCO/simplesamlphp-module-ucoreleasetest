@@ -21,13 +21,15 @@ if (($argv[1] ?? '') === 'saml') {
     }
 } else {
     @$document->loadHTML($input);
-    foreach ($document->getElementsByTagName('tr') as $row) {
-        if (!$row->hasAttribute('data-attribute')) {
+    foreach ($document->getElementsByTagName('li') as $row) {
+        $classes = explode(' ', $row->getAttribute('class'));
+        $sent = in_array('urt-diff', $classes, true) && !in_array('urt-diff--del', $classes, true);
+        if (!$row->hasAttribute('data-attribute') || !$sent) {
             continue;
         }
-        foreach ($row->getElementsByTagName('li') as $value) {
-            if ($value->hasAttribute('data-value')) {
-                $lines[] = $row->getAttribute('data-attribute') . '=' . $value->getAttribute('data-value');
+        foreach ($row->getElementsByTagName('code') as $value) {
+            if (!in_array('urt-val--old', explode(' ', $value->getAttribute('class')), true)) {
+                $lines[] = $row->getAttribute('data-attribute') . '=' . $value->textContent;
             }
         }
     }

@@ -580,6 +580,14 @@
     display: none;
 }
 
+.urt-app:not(.urt-js) .urt-tabs--sub {
+    display: none;
+}
+
+.urt-app:not(.urt-js) [role="tabpanel"][hidden] {
+    display: block;
+}
+
 .urt-row .urt-textarea {
     resize: none;
     overflow: hidden;

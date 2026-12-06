@@ -24,9 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 use function array_key_exists;
 use function in_array;
 use function is_string;
-use function sha1;
 use function stripos;
-use function substr;
 use function trim;
 
 /**
@@ -127,7 +125,7 @@ final class RulesController
                 || ($term !== '' && stripos($text, $term) === false);
             $filters[] = [
                 'id' => $id,
-                'anchor' => 'urt-f' . substr(sha1($id), 0, 10),
+                'anchor' => $entry->anchor(),
                 'priority' => $entry->priority,
                 'name' => $entry->name,
                 'class' => $entry->class,

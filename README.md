@@ -76,13 +76,16 @@ $description->filters; // FilterEntry and raw configuration of each filter, in r
 ## Simulator
 
 An admin page (`module.php/ucoreleasetest/simulate`, also linked from the rules view for the SP shown) runs an SP's
-chain on attributes typed as name and values rows, one value per line. It shows the released attributes, each value
-with the filter that produced it, and a trace of every filter: what it added, changed or removed, or whether its
-precondition was false, it was skipped (with the reason) or it failed (with the error and the attributes it
-received). Filters that fail to load are listed instead of a result.
+chain on attributes typed as name and values rows, one value per line. A verdict row says whether access is allowed,
+denied by a filter, the chain fails at a filter or the chain cannot be built (one card per filter that fails to
+load, linking to its card in the rules view), with chips counting the attributes added (+), changed (~) and removed
+(−) that filter the list. The *Sent* tab is a diff against the entered attributes: added, changed (previous values
+struck), removed (grouped under the filter that removed them) and unchanged, with the last filter that touched each
+attribute linked to its trace step. *SAML assertion* shows the statement as the IdP would encode it, and *Trace* every
+filter: what it added, changed or removed, or whether its precondition was false, it was skipped (with the reason) or
+it failed (with the error and the attributes it received).
 
-For an SP with `authorize:Authorize`, it shows the filter's rules and whether the user is allowed or denied, and on a
-denial the attributes the filter blames and no released attributes. The engine runs the real filter, but its denial
+For an SP with `authorize:Authorize`, a denial names the filter and the attributes it blames, and nothing is sent. The engine runs the real filter, but its denial
 throws instead of redirecting to the 403 page, so the trace ends there with status `Denied` and
 `$result->authorizations` holds each filter's rules and outcome. A subclass of the filter would still redirect: add it to
 `skip.add`.
@@ -95,7 +98,7 @@ as `<file>: <user>`. Without the option, or when the path cannot be read, there 
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
 
-*Download as release case* (shown after a simulation that ran) gives `simulation.yaml`: a case with the SP, the
+*Download case* (in the verdict of a simulation that ran) gives `simulation.yaml`: a case with the SP, the
 attributes of the submitted form and the released attributes as `expected`, in the format below. It is built from the
 form at that moment, not from stored state, with the same serializer (`CaseSerializer`) the format has, so you can
 commit it as a regression test. It is not offered when a filter failed or could not be loaded.

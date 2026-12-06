@@ -32,7 +32,7 @@ simulated=$(fetch "$simulator" --data-urlencode "csrf=$csrf" --data-urlencode "s
     --data-urlencode 'attributes[1][name]=mail' --data-urlencode 'attributes[1][values]=student@example.org' \
     --data-urlencode 'attributes[2][name]=eduPersonAffiliation' \
     --data-urlencode "attributes[2][values]=$(printf 'member\nstudent')")
-grep -q 'Produced by core:AttributeAlter (42)' <<< "$simulated" || fail "the simulation does not name the filter"
+grep -Eq 'data-attribute="mail">.*urt-by"[^>]*>core:AttributeAlter \(42\)</a>' <<< "$simulated" || fail "the simulation does not name the filter"
 
 login_jar=$(mktemp)
 trap 'rm -f "$jar" "$login_jar"' EXIT

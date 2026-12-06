@@ -7,14 +7,23 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
+msgid "%count% attributes"
+msgstr "%count% attributes"
+
 msgid "%count% keys"
 msgstr "%count% keys"
+
+msgid "%count% skipped"
+msgstr "%count% skipped"
 
 msgid "%name unsupported"
 msgstr "%name unsupported"
 
 msgid "+ Add attribute"
 msgstr "+ Add attribute"
+
+msgid "1 attribute"
+msgstr "1 attribute"
 
 msgid "A user is allowed when a value is exactly one of these:"
 msgstr "A user is allowed when a value is exactly one of these:"
@@ -28,8 +37,14 @@ msgstr "A user is denied when a value is exactly one of these:"
 msgid "A user is denied when a value matches one of these regular expressions:"
 msgstr "A user is denied when a value matches one of these regular expressions:"
 
+msgid "Access allowed"
+msgstr "Access allowed"
+
 msgid "Access check"
 msgstr "Access check"
+
+msgid "Access denied"
+msgstr "Access denied"
 
 msgid "access denied, the login stops here."
 msgstr "access denied, the login stops here."
@@ -46,8 +61,8 @@ msgstr "All"
 msgid "Allowed"
 msgstr "Allowed"
 
-msgid "As the IdP would encode it for this SP. It is not signed or sent."
-msgstr "As the IdP would encode it for this SP. It is not signed or sent."
+msgid "at"
+msgstr "at"
 
 msgid "Attribute"
 msgstr "Attribute"
@@ -73,8 +88,8 @@ msgstr "Attributes received"
 msgid "Authproc rules"
 msgstr "Authproc rules"
 
-msgid "Before the SP filters"
-msgstr "Before the SP filters"
+msgid "by"
+msgstr "by"
 
 msgid "Changed"
 msgstr "Changed"
@@ -91,8 +106,8 @@ msgstr "Denied"
 msgid "Does not load"
 msgstr "Does not load"
 
-msgid "Download as release case"
-msgstr "Download as release case"
+msgid "Download case"
+msgstr "Download case"
 
 msgid "Encoding"
 msgstr "Encoding"
@@ -109,11 +124,11 @@ msgstr "Fill"
 msgid "Filter"
 msgstr "Filter"
 
+msgid "Filter attributes"
+msgstr "Filter attributes"
+
 msgid "Filter of the chain"
 msgstr "Filter of the chain"
-
-msgid "From the entered attributes"
-msgstr "From the entered attributes"
 
 msgid "Hosted IdP"
 msgstr "Hosted IdP"
@@ -130,8 +145,8 @@ msgstr "Name"
 msgid "Name errors"
 msgstr "Name errors"
 
-msgid "Name format"
-msgstr "Name format"
+msgid "New"
+msgstr "New"
 
 msgid "No attributes."
 msgstr "No attributes."
@@ -141,9 +156,6 @@ msgstr "No changes"
 
 msgid "No filter matches the search."
 msgstr "No filter matches the search."
-
-msgid "No filter outside the SP's own runs: these are the entered attributes."
-msgstr "No filter outside the SP's own runs: these are the entered attributes."
 
 msgid "No rule matched for:"
 msgstr "No rule matched for:"
@@ -190,14 +202,8 @@ msgstr "Precondition false"
 msgid "Priority"
 msgstr "Priority"
 
-msgid "Produced by %filter%"
-msgstr "Produced by %filter%"
-
 msgid "Release simulator"
 msgstr "Release simulator"
-
-msgid "Released attributes"
-msgstr "Released attributes"
 
 msgid "Remove"
 msgstr "Remove"
@@ -214,8 +220,8 @@ msgstr "Result"
 msgid "Rules"
 msgstr "Rules"
 
-msgid "SAML attribute statement"
-msgstr "SAML attribute statement"
+msgid "SAML assertion"
+msgstr "SAML assertion"
 
 msgid "Search"
 msgstr "Search"
@@ -228,6 +234,9 @@ msgstr "Search SP"
 
 msgid "Sections"
 msgstr "Sections"
+
+msgid "Sent"
+msgstr "Sent"
 
 msgid "Simulate"
 msgstr "Simulate"
@@ -259,17 +268,17 @@ msgstr "Test the filter"
 msgid "That fixture does not exist."
 msgstr "That fixture does not exist."
 
-msgid "The attributes after %filter%, the last filter that is not the SP's own."
-msgstr "The attributes after %filter%, the last filter that is not the SP's own."
+msgid "The chain cannot be built"
+msgstr "The chain cannot be built"
 
 msgid "The chain could not be built: these filters failed to load."
 msgstr "The chain could not be built: these filters failed to load."
 
+msgid "The chain fails"
+msgstr "The chain fails"
+
 msgid "The chain has no filters."
 msgstr "The chain has no filters."
-
-msgid "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
-msgstr "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
 
 msgid "the chain stopped before this filter."
 msgstr "the chain stopped before this filter."
@@ -288,9 +297,6 @@ msgstr "The pasted text is not valid JSON or YAML."
 
 msgid "The rule matched for:"
 msgstr "The rule matched for:"
-
-msgid "The SP receives no attributes."
-msgstr "The SP receives no attributes."
 
 msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
 msgstr "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."

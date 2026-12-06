@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\Engine;
 
+use function sha1;
 use function sprintf;
+use function substr;
 
 /**
  * One filter of the chain, identified as an admin finds it in the configuration.
@@ -40,5 +42,14 @@ final readonly class FilterEntry
     public function id(): string
     {
         return $this->priority . '@' . $this->origin;
+    }
+
+
+    /**
+     * The id of the filter's card in the rules view.
+     */
+    public function anchor(): string
+    {
+        return 'urt-f' . substr(sha1($this->id()), 0, 10);
     }
 }
