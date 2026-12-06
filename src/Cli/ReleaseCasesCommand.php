@@ -89,8 +89,11 @@ final class ReleaseCasesCommand
             $runner = CaseRunner::forInstallation($options['config'], $options['metadata']);
             $loadCheck = $runner->loadCheck($options['require-names']);
             $results = $runner->runPath($options['cases']);
-            if (isset($options['golden'])) {
-                GoldenFile::assertUniquePaths(array_map(static fn ($result) => $result->case, $results));
+            $golden = isset($options['golden']) ? new GoldenFile($options['golden']) : null;
+            if ($golden !== null) {
+                $cases = array_map(static fn ($result) => $result->case, $results);
+                GoldenFile::assertUniquePaths($cases);
+                $golden->assertOwnership($cases);
             }
         } catch (CaseFileException $e) {
             fwrite($stderr, $e->getMessage() . "\n");
@@ -119,8 +122,7 @@ final class ReleaseCasesCommand
 
         $failed = count(array_filter($results, static fn ($result): bool => !$result->passed()));
         $stale = 0;
-        if (isset($options['golden'])) {
-            $golden = new GoldenFile($options['golden']);
+        if ($golden !== null) {
             $orphans = $golden->orphans(array_map(static fn ($result) => $result->case, $results));
             foreach ($results as $result) {
                 if ($options['write-golden']) {

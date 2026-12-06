@@ -7,10 +7,14 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\Cli;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Auth\ProcessingFilter;
 
+use function array_diff;
 use function array_slice;
+use function copy;
+use function dirname;
 use function file_get_contents;
 use function file_put_contents;
 use function glob;
+use function is_dir;
 use function is_file;
 use function is_resource;
 use function method_exists;
@@ -19,6 +23,7 @@ use function proc_close;
 use function proc_open;
 use function random_int;
 use function rmdir;
+use function scandir;
 use function str_replace;
 use function stream_get_contents;
 use function strpos;
@@ -99,8 +104,8 @@ final class CliTest extends TestCase
 
     private function removeDir(string $dir): void
     {
-        foreach (glob("$dir/*") ?: [] as $entry) {
-            is_file($entry) ? unlink($entry) : $this->removeDir($entry);
+        foreach (array_diff(scandir($dir) ?: [], ['.', '..']) as $entry) {
+            is_file("$dir/$entry") ? unlink("$dir/$entry") : $this->removeDir("$dir/$entry");
         }
         rmdir($dir);
     }
@@ -420,7 +425,7 @@ final class CliTest extends TestCase
         try {
             $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir", '--write-golden']);
             $orphan = "$dir/sp-one/renamed-case.json";
-            file_put_contents($orphan, "{}\n");
+            copy("$dir/sp-one/staff-without-mail-gets-no-mail.json", $orphan);
 
             [$code, $stdout] = $this->cli([...$this->options('passing', self::CLEAN), "--golden=$dir"]);
             $this->assertSame(1, $code);
@@ -451,7 +456,7 @@ final class CliTest extends TestCase
             $this->assertSame(0, $code, $stdout);
             $this->assertStringNotContainsString('ORPHAN', $stdout);
 
-            file_put_contents("$dir/sp-one/renamed-case.json", "{}\n");
+            copy("$dir/sp-one/staff-without-mail-gets-no-mail.json", "$dir/sp-one/renamed-case.json");
             [$code, $stdout] = $this->cli([...$single, '--write-golden']);
             $this->assertSame(0, $code, $stdout);
             $this->assertStringContainsString("DELETED $dir/sp-one/renamed-case.json", $stdout);
@@ -461,6 +466,104 @@ final class CliTest extends TestCase
             }
         } finally {
             $this->removeDir($dir);
+        }
+    }
+
+
+    /**
+     * A case directory made on the spot from the passing fixtures: `<relative path> => <fixture in passing/>`.
+     *
+     * @param array<string, string> $files
+     */
+    private function caseDir(array $files): string
+    {
+        $dir = sys_get_temp_dir() . '/cases' . random_int(0, PHP_INT_MAX);
+        foreach ($files as $path => $fixture) {
+            if (!is_dir(dirname("$dir/$path"))) {
+                mkdir(dirname("$dir/$path"), 0777, true);
+            }
+            copy(self::CASES . "/passing/$fixture", "$dir/$path");
+        }
+
+        return $dir;
+    }
+
+
+    /**
+     * @return list<string>
+     */
+    private function installationOptions(): array
+    {
+        return array_slice($this->options('passing', self::CLEAN), 0, 2);
+    }
+
+
+    public function testRunningANestedCaseFileAloneNeverTouchesTheGoldenFilesOfATopLevelOneWithTheSameName(): void
+    {
+        $cases = $this->caseDir(['sp-one.yaml' => 'sp-one.yaml', 'sub/sp-one.yaml' => 'sp-two.yaml']);
+        $dir = $this->goldenDir();
+        try {
+            $full = [...$this->installationOptions(), "--cases=$cases", "--golden=$dir"];
+            [$code, $stdout] = $this->cli([...$full, '--write-golden']);
+            $this->assertSame(0, $code, $stdout);
+            $before = glob("$dir/sp-one/*.json") ?: [];
+            $this->assertCount(2, $before);
+
+            foreach (["$cases/sub/sp-one.yaml", "$cases/sub"] as $path) {
+                $alone = [...$this->installationOptions(), "--cases=$path", "--golden=$dir"];
+                foreach ([[], ['--write-golden']] as $write) {
+                    [$code, $stdout, $stderr] = $this->cli([...$alone, ...$write]);
+                    $this->assertSame(2, $code, $stdout . $stderr);
+                    $this->assertStringContainsString('relative to --cases', $stderr);
+                    $this->assertStringNotContainsString('DELETED', $stdout);
+                    $this->assertSame($before, glob("$dir/sp-one/*.json") ?: []);
+                }
+            }
+
+            [$code, $stdout] = $this->cli($full);
+            $this->assertSame(0, $code, $stdout);
+        } finally {
+            $this->removeDir($dir);
+            $this->removeDir($cases);
+        }
+    }
+
+
+    public function testCaseFilesThatDifferOnlyInExtensionAreACaseFileErrorWithGoldenFiles(): void
+    {
+        $cases = $this->caseDir(['x.yaml' => 'sp-one.yaml', 'x.yml' => 'sp-two.yaml']);
+        $dir = $this->goldenDir();
+        try {
+            [$code, , $stderr] = $this->cli(
+                [...$this->installationOptions(), "--cases=$cases", "--golden=$dir", '--write-golden'],
+            );
+            $this->assertSame(2, $code);
+            $this->assertStringContainsString('x.yaml', $stderr);
+            $this->assertStringContainsString('x.yml', $stderr);
+            $this->assertSame([], glob("$dir/*") ?: []);
+        } finally {
+            $this->removeDir($dir);
+            $this->removeDir($cases);
+        }
+    }
+
+
+    public function testACaseFileNameWithGlobCharactersOnlySeesItsOwnGoldenFiles(): void
+    {
+        $cases = $this->caseDir(['sp[1].yaml' => 'sp-one.yaml', 'sp1.yaml' => 'sp-one.yaml']);
+        $dir = $this->goldenDir();
+        try {
+            $full = [...$this->installationOptions(), "--cases=$cases", "--golden=$dir"];
+            $this->cli([...$full, '--write-golden']);
+            copy("$dir/sp[1]/staff-without-mail-gets-no-mail.json", "$dir/sp[1]/renamed-case.json");
+
+            [$code, $stdout] = $this->cli($full);
+            $this->assertSame(1, $code, $stdout);
+            $this->assertStringContainsString("ORPHAN $dir/sp[1]/renamed-case.json", $stdout);
+            $this->assertStringNotContainsString("ORPHAN $dir/sp1/", $stdout);
+        } finally {
+            $this->removeDir($dir);
+            $this->removeDir($cases);
         }
     }
 }

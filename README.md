@@ -228,14 +228,22 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases --golden=tests/golden
 ```
 
-There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`. Without
+There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`, where the case
+file path is relative to `--cases`. Each file also records its case file, relative to the golden directory. Without
 `--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
-(`STALE`), when it does not exist (`MISSING`), or when a `.json` file in the golden directory of a case file that ran
-belongs to no case because its case was renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans and prints
-each one (`DELETED`). Only those directories are checked, so running one case file leaves the others' golden files
-alone, and the golden directory of a deleted case file is not detected: delete it by hand. Two cases whose names give the same slug in one case
-file share a golden file: that is a case file error (exit `2`). Review workflow: change the configuration, run with
-`--write-golden`, commit the changed golden files, and review their diff in the pull request.
+(`STALE`), when it does not exist (`MISSING`), or when a golden file written by a case file of the run matches none of
+its cases because the case was renamed or deleted (`ORPHAN`). `--write-golden` deletes orphans and prints each one
+(`DELETED`). Golden files of other case files and other `.json` files are left alone, so the golden directory of a
+deleted case file is not detected: delete it by hand.
+
+Because golden paths are relative to `--cases`, run a single case file or a subdirectory with `--golden` only when it
+maps to the same golden directory as in the full run: a top-level case file, for example. When a case file maps to the
+golden directory of another one (`--cases=cases/sub/sp-one.yaml` next to `cases/sp-one.yaml`), the run stops before
+writing or deleting anything, with a case file error (exit `2`). Two cases whose names give the same slug in one case
+file, or two case files that differ only in extension (`x.yaml` and `x.yml`), are also case file errors.
+
+Review workflow: change the configuration, run with `--write-golden`, commit the changed golden files, and review their
+diff in the pull request.
 
 Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up
 users.

@@ -17,6 +17,7 @@ final readonly class ReleaseCase
      * @param list<string> $absent Attributes the SP must not receive
      * @param bool $subset Check only the expected and absent attributes, not that there are no others
      * @param bool $ordered Compare the order of each attribute's values
+     * @param string|null $path The case file as it was opened, when it came from one
      */
     public function __construct(
         public string $file,
@@ -28,6 +29,7 @@ final readonly class ReleaseCase
         public bool $subset = false,
         public bool $ordered = false,
         public ?string $description = null,
+        public ?string $path = null,
     ) {
     }
 

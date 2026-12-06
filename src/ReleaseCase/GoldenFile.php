@@ -4,28 +4,36 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 
+use function array_fill;
 use function array_is_list;
+use function array_keys;
 use function array_map;
-use function array_unique;
+use function array_pop;
+use function array_shift;
 use function count;
 use function dirname;
 use function explode;
 use function file_get_contents;
 use function file_put_contents;
-use function glob;
+use function getcwd;
 use function implode;
 use function in_array;
 use function is_array;
 use function is_dir;
 use function is_file;
+use function is_string;
+use function json_decode;
 use function json_encode;
 use function ksort;
 use function max;
 use function mkdir;
 use function pathinfo;
 use function preg_replace;
+use function scandir;
 use function sort;
 use function sprintf;
+use function str_ends_with;
+use function str_starts_with;
 use function strtolower;
 use function trim;
 
@@ -69,8 +77,10 @@ final readonly class GoldenFile
     public static function assertUniquePaths(array $cases): void
     {
         $owners = [];
+        $files = [];
         foreach ($cases as $case) {
             $owners[self::relativePathFor($case)][] = $case->label();
+            $files[dirname(self::relativePathFor($case))][$case->file] = true;
         }
         $lines = [];
         foreach ($owners as $path => $labels) {
@@ -82,6 +92,15 @@ final readonly class GoldenFile
                 );
             }
         }
+        foreach ($files as $dir => $names) {
+            if (count($names) > 1) {
+                $lines[] = sprintf(
+                    'These case files share the golden directory %s, rename one: %s.',
+                    $dir,
+                    implode(', ', array_keys($names)),
+                );
+            }
+        }
         if ($lines !== []) {
             throw new CaseFileException(implode("\n", $lines));
         }
@@ -89,8 +108,43 @@ final readonly class GoldenFile
 
 
     /**
-     * The `.json` files in the golden directories of these cases' files that belong to none of the cases: their case
-     * was renamed or deleted. Other directories are left alone, so a run of one case file only sees its own.
+     * Golden paths are relative to `--cases`, so the same case file run through another `--cases` can map to the
+     * golden directory of a different case file. Each golden file records its case file, which catches that.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
+     * @throws \SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException When a golden directory of these cases
+     *     holds golden files of another case file
+     */
+    public function assertOwnership(array $cases): void
+    {
+        $lines = [];
+        foreach ($this->sourcesByDirectory($cases) as $dir => $source) {
+            $others = [];
+            foreach ($this->goldenFilesIn($dir) as $recorded) {
+                if ($recorded !== $source) {
+                    $others[$recorded] = true;
+                }
+            }
+            foreach (array_keys($others) as $other) {
+                $lines[] = sprintf(
+                    '%s holds the golden files of %s, not of %s. Golden paths are relative to --cases: run with the'
+                    . ' --cases that wrote them.',
+                    $dir,
+                    $other,
+                    $source,
+                );
+            }
+        }
+        if ($lines !== []) {
+            throw new CaseFileException(implode("\n", $lines));
+        }
+    }
+
+
+    /**
+     * The golden files in the golden directories of these cases' files that their case file wrote for a case that is
+     * not there any more: it was renamed or deleted. Files of other case files, and other `.json` files, are left
+     * alone.
      *
      * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
      * @return list<string> Paths, sorted
@@ -99,9 +153,9 @@ final readonly class GoldenFile
     {
         $owned = array_map($this->pathFor(...), $cases);
         $orphans = [];
-        foreach (array_unique(array_map(dirname(...), $owned)) as $dir) {
-            foreach (glob("$dir/*.json") ?: [] as $file) {
-                if (is_file($file) && !in_array($file, $owned, true)) {
+        foreach ($this->sourcesByDirectory($cases) as $dir => $source) {
+            foreach ($this->goldenFilesIn($dir) as $file => $recorded) {
+                if ($recorded === $source && !in_array($file, $owned, true)) {
                     $orphans[] = $file;
                 }
             }
@@ -109,6 +163,79 @@ final readonly class GoldenFile
         sort($orphans);
 
         return $orphans;
+    }
+
+
+    /**
+     * @param list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> $cases
+     * @return array<string, string> Golden directory => the case file that writes it, as recorded in its golden files
+     */
+    private function sourcesByDirectory(array $cases): array
+    {
+        $sources = [];
+        foreach ($cases as $case) {
+            $sources[dirname($this->pathFor($case))] = $this->sourceOf($case);
+        }
+
+        return $sources;
+    }
+
+
+    /**
+     * @return array<string, string> Each golden file directly in the directory => the case file it records
+     */
+    private function goldenFilesIn(string $dir): array
+    {
+        $files = [];
+        foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $entry) {
+            $file = "$dir/$entry";
+            if (!str_ends_with($entry, '.json') || !is_file($file)) {
+                continue;
+            }
+            $data = json_decode((string) file_get_contents($file), true);
+            if (is_array($data) && is_string($data['file'] ?? null)) {
+                $files[$file] = $data['file'];
+            }
+        }
+
+        return $files;
+    }
+
+
+    /**
+     * The case file relative to the golden directory, which does not depend on what `--cases` points at.
+     */
+    private function sourceOf(ReleaseCase $case): string
+    {
+        $from = self::segments($this->directory);
+        $to = self::segments($case->path ?? $case->file);
+        while ($from !== [] && $to !== [] && $from[0] === $to[0]) {
+            array_shift($from);
+            array_shift($to);
+        }
+
+        return implode('/', [...array_fill(0, count($from), '..'), ...$to]);
+    }
+
+
+    /**
+     * @return list<string> The absolute path's segments, with `.` and `..` resolved without touching the filesystem
+     */
+    private static function segments(string $path): array
+    {
+        if (!str_starts_with($path, '/')) {
+            $path = getcwd() . '/' . $path;
+        }
+        $segments = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '..') {
+                array_pop($segments);
+            } elseif ($segment !== '' && $segment !== '.') {
+                $segments[] = $segment;
+            }
+        }
+
+        return $segments;
     }
 
 
@@ -129,6 +256,7 @@ final readonly class GoldenFile
 
         return json_encode(
             [
+                'file' => $this->sourceOf($result->case),
                 'sp' => $result->case->spEntityId,
                 'case' => $result->case->name,
                 'released' => self::sorted($released),

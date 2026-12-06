@@ -157,6 +157,7 @@ final class CaseFile
                 ($case['mode'] ?? 'exact') === 'subset',
                 ($case['ordered'] ?? false) === true,
                 is_string($description) ? $description : null,
+                $path,
             );
         }
 

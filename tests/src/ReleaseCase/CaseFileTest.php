@@ -38,6 +38,7 @@ final class CaseFileTest extends TestCase
                         'urn:oasis:names:tc:SAML:attribute:subject-id' => ['student01@example.org'],
                         'chainOrder' => ['config', 'idp'],
                     ],
+                    path: self::CASES . '/passing/sp-one.yaml',
                 ),
                 new ReleaseCase(
                     'sp-one.yaml',
@@ -49,6 +50,7 @@ final class CaseFileTest extends TestCase
                         'urn:oasis:names:tc:SAML:attribute:subject-id' => ['staff01@example.org'],
                         'chainOrder' => ['config', 'idp'],
                     ],
+                    path: self::CASES . '/passing/sp-one.yaml',
                 ),
             ],
             $cases,
