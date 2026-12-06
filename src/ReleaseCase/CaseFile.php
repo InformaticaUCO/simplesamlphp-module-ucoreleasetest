@@ -4,19 +4,30 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 
+use LogicException;
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Validator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
-use function array_is_list;
+use function array_filter;
+use function array_key_exists;
+use function array_values;
 use function basename;
 use function file_exists;
 use function file_get_contents;
+use function implode;
 use function in_array;
 use function is_array;
 use function is_dir;
+use function is_object;
 use function is_string;
+use function json_decode;
+use function json_encode;
+use function preg_match;
+use function rawurldecode;
 use function rtrim;
 use function sort;
 use function sprintf;
@@ -27,15 +38,26 @@ use function substr;
  * Reads release cases from a YAML file, or from every `.yaml` and `.yml` file under a directory.
  *
  * ```yaml
+ * users:
+ *   <key>: {<name>: [<value>, ...]}
  * cases:
  *   <case name>:
+ *     description: <what it checks>
  *     sp: <SP entity ID>
- *     attributes: {<name>: [<value>, ...]}
+ *     user: <key in users>        # or: attributes: {<name>: [<value>, ...]}
  *     expected: {<name>: [<value>, ...]}
+ *     absent: [<name>, ...]
+ *     mode: exact | subset
+ *     ordered: true | false
  * ```
+ *
+ * Each file is validated against `schema/release-cases.schema.json`.
  */
 final class CaseFile
 {
+    private const string SCHEMA = __DIR__ . '/../../schema/release-cases.schema.json';
+
+
     /**
      * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase> Files in name order, cases in file order
      * @throws \SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException
@@ -77,26 +99,49 @@ final class CaseFile
     private static function load(string $path, string $file): array
     {
         try {
-            $data = Yaml::parse((string) file_get_contents($path));
+            $parsed = Yaml::parse((string) file_get_contents($path), Yaml::PARSE_OBJECT_FOR_MAP);
         } catch (ParseException $e) {
             throw new CaseFileException(sprintf('%s: %s', $file, $e->getMessage()), 0, $e);
         }
-        if (!is_array($data) || !is_array($data['cases'] ?? null) || array_is_list($data['cases'])) {
-            throw new CaseFileException(sprintf("%s: expected a 'cases' map of case name to case.", $file));
-        }
+        self::validate($file, $parsed);
+
+        $data = self::map(json_decode((string) json_encode($parsed), true));
+        $users = self::map($data['users'] ?? []);
 
         $cases = [];
-        foreach ($data['cases'] as $name => $case) {
+        foreach (self::map($data['cases'] ?? []) as $name => $raw) {
             $name = (string) $name;
-            if (!is_array($case) || !is_string($case['sp'] ?? null)) {
-                throw new CaseFileException(sprintf("%s: case '%s' needs 'sp', the SP entity ID.", $file, $name));
+            $case = self::map($raw);
+            $user = $case['user'] ?? null;
+            if (array_key_exists('user', $case) === array_key_exists('attributes', $case)) {
+                throw new CaseFileException(sprintf(
+                    "%s: case '%s' at /cases/%s: needs exactly one of 'user' and 'attributes'.",
+                    $file,
+                    $name,
+                    $name,
+                ));
             }
+            if ($user !== null && (!is_string($user) || !array_key_exists($user, $users))) {
+                throw new CaseFileException(sprintf(
+                    "%s: case '%s' at /cases/%s/user: '%s' is not in 'users'.",
+                    $file,
+                    $name,
+                    $name,
+                    is_string($user) ? $user : '',
+                ));
+            }
+
+            $description = $case['description'] ?? null;
             $cases[] = new ReleaseCase(
                 $file,
                 $name,
-                $case['sp'],
-                self::attributes($file, $name, 'attributes', $case),
-                self::attributes($file, $name, 'expected', $case),
+                is_string($case['sp'] ?? null) ? $case['sp'] : '',
+                self::attributes(is_string($user) ? $users[$user] : ($case['attributes'] ?? [])),
+                self::attributes($case['expected'] ?? []),
+                array_values(array_filter(self::map($case['absent'] ?? []), is_string(...))),
+                ($case['mode'] ?? 'exact') === 'subset',
+                ($case['ordered'] ?? false) === true,
+                is_string($description) ? $description : null,
             );
         }
 
@@ -104,36 +149,51 @@ final class CaseFile
     }
 
 
-    /**
-     * @param array<mixed> $case
-     * @return array<string, list<mixed>>
-     */
-    private static function attributes(string $file, string $name, string $key, array $case): array
+    private static function validate(string $file, mixed $parsed): void
     {
-        $attributes = $case[$key] ?? null;
-        if (!is_array($attributes) || ($attributes !== [] && array_is_list($attributes))) {
-            throw new CaseFileException(sprintf(
-                "%s: case '%s' needs '%s', a map of attribute name to a list of values.",
-                $file,
-                $name,
-                $key,
-            ));
+        $schema = json_decode((string) file_get_contents(self::SCHEMA));
+        if (!is_object($schema)) {
+            throw new LogicException(sprintf("The schema '%s' is not a JSON object.", self::SCHEMA));
+        }
+        $error = (new Validator(max_errors: 20))->validate($parsed, $schema)->error();
+        if ($error === null) {
+            return;
         }
 
-        $normalised = [];
-        foreach ($attributes as $attribute => $values) {
-            if (!is_array($values) || !array_is_list($values)) {
-                throw new CaseFileException(sprintf(
-                    "%s: case '%s', %s '%s': the values must be a list.",
-                    $file,
-                    $name,
-                    $key,
-                    $attribute,
-                ));
+        $lines = [];
+        foreach ((new ErrorFormatter())->format($error, false) as $path => $messages) {
+            $case = '';
+            if (preg_match('#^/cases/([^/]+)#', $path, $match) === 1) {
+                $case = " case '" . rawurldecode($match[1]) . "'";
             }
-            $normalised[(string) $attribute] = $values;
+            foreach ((array) $messages as $message) {
+                $lines[] = sprintf('%s:%s at %s: %s', $file, $case, $path, $message);
+            }
+        }
+
+        throw new CaseFileException(implode("\n", $lines));
+    }
+
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    private static function attributes(mixed $attributes): array
+    {
+        $normalised = [];
+        foreach (self::map($attributes) as $name => $values) {
+            $normalised[(string) $name] = array_values(self::map($values));
         }
 
         return $normalised;
+    }
+
+
+    /**
+     * @return array<array-key, mixed> What the schema guarantees to be a map or a list, an empty one otherwise
+     */
+    private static function map(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
     }
 }

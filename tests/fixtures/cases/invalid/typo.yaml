@@ -1,0 +1,5 @@
+cases:
+  c:
+    sp: s
+    attributes: {uid: [a]}
+    expcted: {uid: [a]}
