@@ -229,3 +229,14 @@ $metadata['https://sp-random-copy.example.org/sp'] = $randomThen(
     'sp-random-copy',
     ['class' => 'core:AttributeCopy', 'loginToken' => 'tokenCopy'],
 );
+$metadata['https://sp-random-map-many.example.org/sp'] = $randomThen(
+    'sp-random-map-many',
+    ['class' => 'core:AttributeMap', 'loginToken' => 'token', 'mail' => 'email'],
+);
+$metadata['https://sp-random-php.example.org/sp'] = $randomThen(
+    'sp-random-php',
+    [
+        'class' => 'core:PHP',
+        'code' => '$attributes["greeting"] = ["hi " . ($attributes["givenName"][0] ?? "")]; unset($attributes["loginToken"]);',
+    ],
+);

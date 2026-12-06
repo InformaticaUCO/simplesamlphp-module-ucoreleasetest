@@ -93,8 +93,8 @@ final readonly class ChainResult
 
 
     /**
-     * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it,
-     * renamed it (removed it and added another) or copied its value.
+     * Why each attribute's value is only an example: a non-reproducible step set it, or a later step changed it
+     * or carried its value into another attribute (rename or copy).
      *
      * @return array<string, string>
      */
@@ -104,10 +104,6 @@ final readonly class ChainResult
         $before = [];
         foreach ($this->trace as $entry) {
             if ($entry->status === FilterStatus::Ran) {
-                $renamed = null;
-                foreach (array_keys($entry->removed) as $name) {
-                    $renamed ??= $examples[(string) $name] ?? null;
-                }
                 $exampleValues = [];
                 foreach ($examples as $name => $reason) {
                     foreach ((array) ($before[$name] ?? []) as $value) {
@@ -118,7 +114,7 @@ final readonly class ChainResult
                 }
                 foreach (array_keys($entry->added + $entry->changed) as $name) {
                     $name = (string) $name;
-                    $reason = $entry->unreproducible ?? $examples[$name] ?? $renamed
+                    $reason = $entry->unreproducible ?? $examples[$name]
                         ?? self::copiedFrom((array) ($entry->attributes[$name] ?? []), $exampleValues);
                     if ($reason !== null) {
                         $examples[$name] = $reason;

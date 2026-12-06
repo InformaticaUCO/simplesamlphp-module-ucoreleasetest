@@ -87,21 +87,32 @@ final class ChainEngineTest extends TestCase
 
 
     /**
-     * @return array<string, array{string, string}>
+     * @return array<string, array{0: string, 1: string, 2?: list<string>}>
      */
     public static function derivedRandomValues(): array
     {
         return [
             'renamed by AttributeMap' => ['https://sp-random-map.example.org/sp', 'token'],
+            'renamed by AttributeMap along with a real one' => [
+                'https://sp-random-map-many.example.org/sp',
+                'token',
+                ['email'],
+            ],
             'altered by AttributeAlter' => ['https://sp-random-alter.example.org/sp', 'loginToken'],
             'copied by AttributeCopy' => ['https://sp-random-copy.example.org/sp', 'tokenCopy'],
         ];
     }
 
 
+    /**
+     * @param list<string> $real
+     */
     #[DataProvider('derivedRandomValues')]
-    public function testAValueALaterStepDerivesFromANonReproducibleOneIsStillAnExample(string $sp, string $name): void
-    {
+    public function testAValueALaterStepDerivesFromANonReproducibleOneIsStillAnExample(
+        string $sp,
+        string $name,
+        array $real = [],
+    ): void {
         $diff = $this->simulate($sp, self::randomConfig())->sentDiff(self::USER);
 
         $examples = [];
@@ -111,6 +122,24 @@ final class ChainEngineTest extends TestCase
         $this->assertArrayHasKey($name, $examples);
         $this->assertSame(self::RANDOM_REASON, $examples[$name]);
         $this->assertNull($examples['uid']);
+        foreach ($real as $other) {
+            $this->assertArrayHasKey($other, $examples);
+            $this->assertNull($examples[$other], $other);
+        }
+    }
+
+
+    public function testAStepThatDropsAnExampleAndAddsAnUnrelatedAttributeDoesNotMarkIt(): void
+    {
+        $diff = $this->simulate('https://sp-random-php.example.org/sp', self::randomConfig())->sentDiff(self::USER);
+
+        $examples = [];
+        foreach ($diff->attributes as $row) {
+            $examples[$row->name] = $row->example;
+        }
+        $this->assertArrayNotHasKey('loginToken', $examples);
+        $this->assertArrayHasKey('greeting', $examples);
+        $this->assertNull($examples['greeting']);
     }
 
 
