@@ -175,6 +175,45 @@ final class CaseFileTest extends TestCase
     }
 
 
+    public function testANameIdIsRead(): void
+    {
+        $cases = $this->parse(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    nameId:\n"
+            . "      format: urn:oasis:names:tc:SAML:2.0:nameid-format:persistent\n      value: a\n"
+            . "  d:\n    sp: s\n    attributes: {uid: [a]}\n    nameId:\n"
+            . "      format: urn:oasis:names:tc:SAML:2.0:nameid-format:transient\n  e:\n    sp: s\n"
+            . "    attributes: {uid: [a]}\n",
+        );
+
+        $this->assertSame('urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', $cases[0]->nameIdFormat);
+        $this->assertSame('a', $cases[0]->nameIdValue);
+        $this->assertSame('urn:oasis:names:tc:SAML:2.0:nameid-format:transient', $cases[1]->nameIdFormat);
+        $this->assertNull($cases[1]->nameIdValue);
+        $this->assertNull($cases[2]->nameIdFormat);
+    }
+
+
+    public function testAValueWithTheTransientFormatIsRejectedNamingTheCase(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    nameId:\n"
+            . "      format: urn:oasis:names:tc:SAML:2.0:nameid-format:transient\n      value: abc\n",
+            "case 'c'",
+            '/cases/c/nameId',
+        );
+    }
+
+
+    public function testANameIdWithoutFormatIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    nameId:\n      value: a\n",
+            "case 'c'",
+            '/cases/c/nameId',
+        );
+    }
+
+
     public function testExpectedMayBeLeftOutWhenTheCaseOnlyListsAbsentAttributes(): void
     {
         $cases = $this->parse("cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    absent: [mail]\n");

@@ -18,6 +18,8 @@ final readonly class ReleaseCase
      * @param bool $subset Check only the expected and absent attributes, not that there are no others
      * @param bool $ordered Compare the order of each attribute's values
      * @param string|null $path The case file as it was opened, when it came from one
+     * @param string|null $nameIdFormat The NameID format the SP must receive, when the case checks it
+     * @param string|null $nameIdValue The NameID value the SP must receive, when the case checks it
      */
     public function __construct(
         public string $file,
@@ -30,6 +32,8 @@ final readonly class ReleaseCase
         public bool $ordered = false,
         public ?string $description = null,
         public ?string $path = null,
+        public ?string $nameIdFormat = null,
+        public ?string $nameIdValue = null,
     ) {
     }
 
