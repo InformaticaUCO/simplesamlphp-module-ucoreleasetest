@@ -330,3 +330,24 @@ msgstr "With warnings"
 
 msgid "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
 msgstr "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
+
+msgid "A random value, different on every login."
+msgstr "A random value, different on every login."
+
+msgid "Format from the SP's NameIDFormat"
+msgstr "Format from the SP's NameIDFormat"
+
+msgid "Format from the IdP's NameIDFormat"
+msgstr "Format from the IdP's NameIDFormat"
+
+msgid "Transient by default: neither the SP nor the IdP sets a NameIDFormat"
+msgstr "Transient by default: neither the SP nor the IdP sets a NameIDFormat"
+
+msgid "Set by"
+msgstr "Set by"
+
+msgid "No filter produced a NameID of the format %format%: a random transient value is sent instead."
+msgstr "No filter produced a NameID of the format %format%: a random transient value is sent instead."
+
+msgid "No filter produced a NameID: a random transient value is sent."
+msgstr "No filter produced a NameID: a random transient value is sent."

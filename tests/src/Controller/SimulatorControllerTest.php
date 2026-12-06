@@ -42,6 +42,12 @@ final class SimulatorControllerTest extends TestCase
 
     private const string SP_AUTHORIZE = 'https://sp-authorize.example.org/sp';
 
+    private const string SP_IDENTIFIERS = 'https://sp-identifiers.example.org/sp';
+
+    private const string PERSISTENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent';
+
+    private const string TRANSIENT = 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient';
+
     private const array STUDENT = [
         ['uid', 'student01'],
         ['mail', 'student01@example.org'],
@@ -582,6 +588,71 @@ final class SimulatorControllerTest extends TestCase
         $this->assertInstanceOf(
             Template::class,
             $this->simulate(self::SP_AUTHORIZE, self::STUDENT, ['download' => '1']),
+        );
+    }
+
+
+    public function testTheResultShowsTheNameIdAFilterProducesAboveTheAttributes(): void
+    {
+        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+
+        $this->assertMatchesRegularExpression(
+            '#id="urt-r-panel-released"[^>]*>\s*<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#')
+            . '">.*?<code class="urt-val">[0-9a-f]{40}</code>.*?Format from the SP&\#039;s NameIDFormat'
+            . '.*?Set by <a class="urt-by" href="\#urt-step-[0-9a-f]{10}"[^>]*>saml:PersistentNameID \(72\)</a>'
+            . '.*?</div>\s*<ul class="urt-diffs">#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#class="urt-nameid".*?urt-example.*?</div>#s', $html);
+    }
+
+
+    public function testANameIdNoFilterProducesIsARandomTransientValueMarkedAsAnExample(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
+            . '.*?<code class="urt-val">_[0-9a-f]{42}</code><span class="urt-example"[^>]*>Example</span>'
+            . '.*?Format from the SP&\#039;s NameIDFormat'
+            . '.*?No filter produced a NameID of the format ' . preg_quote(self::PERSISTENT, '#')
+            . ': a random transient value is sent instead\.#s',
+            $html,
+        );
+    }
+
+
+    public function testATransientNameIdAFilterProducesIsNamedAndMarkedAsAnExample(): void
+    {
+        $html = $this->html($this->simulateRandom());
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
+            . '.*?<span class="urt-example"[^>]*>Example</span>'
+            . '.*?Transient by default: neither the SP nor the IdP sets a NameIDFormat'
+            . '.*?Set by <a class="urt-by"[^>]*>saml:TransientNameID \(72\)</a>#s',
+            $html,
+        );
+    }
+
+
+    public function testADeniedLoginShowsNoNameId(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
+
+        $this->assertStringNotContainsString('urt-nameid', $html);
+    }
+
+
+    public function testTheNameIdIsShownInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->simulate(self::SP_TWO, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#class="urt-nameid".*?Formato del NameIDFormat del SP.*?Ningún filtro ha producido un NameID#s',
+            $html,
         );
     }
 

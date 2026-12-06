@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SimpleSAML\Module\ucoreleasetest\Engine;
 
 use ParseError;
+use SAML2\XML\saml\NameID;
 use SimpleSAML\Auth\ProcessingChain;
 use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
@@ -14,6 +15,7 @@ use SimpleSAML\Module\authorize\Auth\Process\Authorize;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use Throwable;
 
+use function array_diff_assoc;
 use function array_filter;
 use function array_key_exists;
 use function array_key_first;
@@ -153,6 +155,7 @@ final class ChainEngine
             $stage = FilterError::PRECONDITION;
             /** @var array<string, mixed> $received */
             $received = $state['Attributes'];
+            $nameIdsBefore = self::nameIdsOf($state);
             if (is_string($filter)) {
                 $trace[] = new TraceEntry($entry, FilterStatus::Skipped, $received, reason: $filter);
                 continue;
@@ -180,6 +183,7 @@ final class ChainEngine
                 $state['Attributes'],
                 $limits[$entry->id()] ?? null,
                 $status === FilterStatus::Ran ? $nonReproducible->reasonFor($entry->class) : null,
+                array_diff_assoc(self::nameIdsOf($state), $nameIdsBefore),
             );
         }
 
@@ -194,7 +198,32 @@ final class ChainEngine
             true,
             $skipped,
             $this->authorizations($filters, $trace, $denial),
+            self::nameIdsOf($state),
         );
+    }
+
+
+    /**
+     * The NameID values the state holds, by format: NameID objects, or the arrays of older filters.
+     *
+     * @param array<mixed> $state
+     * @return array<string, string>
+     */
+    private static function nameIdsOf(array $state): array
+    {
+        $nameIds = [];
+        foreach (is_array($state['saml:NameID'] ?? null) ? $state['saml:NameID'] : [] as $format => $nameId) {
+            $value = match (true) {
+                $nameId instanceof NameID => $nameId->getValue(),
+                is_array($nameId) => $nameId['Value'] ?? null,
+                default => $nameId,
+            };
+            if (is_string($value)) {
+                $nameIds[(string) $format] = $value;
+            }
+        }
+
+        return $nameIds;
     }
 
 
@@ -459,6 +488,7 @@ final class ChainEngine
     /**
      * @param array<string, mixed> $before
      * @param array<string, mixed> $after
+     * @param array<string, string> $nameIds
      */
     private function traceEntry(
         FilterEntry $filter,
@@ -467,6 +497,7 @@ final class ChainEngine
         array $after,
         ?LimitSource $limit,
         ?string $unreproducible = null,
+        array $nameIds = [],
     ): TraceEntry {
         $added = [];
         $changed = [];
@@ -488,7 +519,17 @@ final class ChainEngine
             }
         }
 
-        return new TraceEntry($filter, $status, $after, $added, $changed, $removed, limit: $limit, unreproducible: $unreproducible);
+        return new TraceEntry(
+            $filter,
+            $status,
+            $after,
+            $added,
+            $changed,
+            $removed,
+            limit: $limit,
+            unreproducible: $unreproducible,
+            nameIds: $nameIds,
+        );
     }
 
 

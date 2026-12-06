@@ -33,6 +33,7 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
@@ -569,6 +570,7 @@ final class SimulatorController
         }
 
         $saml = null;
+        $nameId = null;
         $diff = null;
         $completed = $result->chainRan && !$failed && !$result->denied();
         if ($completed) {
@@ -576,6 +578,7 @@ final class SimulatorController
         }
         if ($engine !== null && $completed) {
             $saml = $this->saml($engine, $result, $sp);
+            $nameId = $this->nameId($engine, $result, $sp);
         }
         $failedAt = null;
         $deniedBy = null;
@@ -639,6 +642,7 @@ final class SimulatorController
             'deniedBy' => $deniedBy,
             'diff' => $diff,
             'saml' => $saml,
+            'nameId' => $nameId,
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
             'released' => $released,
@@ -750,6 +754,26 @@ final class SimulatorController
         }
 
         return ['nameFormat' => $statement->nameFormat, 'included' => $statement->included, 'attributes' => $attributes];
+    }
+
+
+    /**
+     * @return array{format: string, value: string, requested: string, origin: string,
+     *     by: array{label: string, step: string}|null, example: bool}|null
+     */
+    private function nameId(ChainEngine $engine, ChainResult $result, string $sp): ?array
+    {
+        [$idpMetadata, $spMetadata] = $engine->metadataFor($sp);
+        $nameId = NameId::decide($idpMetadata, $spMetadata, $result);
+
+        return $nameId === null ? null : [
+            'format' => $nameId->format,
+            'value' => $nameId->value,
+            'requested' => $nameId->requested,
+            'origin' => $nameId->origin,
+            'by' => $nameId->producer === null ? null : $this->filterRef($nameId->producer),
+            'example' => !$nameId->reproducible,
+        ];
     }
 
 

@@ -77,6 +77,18 @@
 </div>
 
 <div role="tabpanel" id="urt-r-panel-released" aria-labelledby="urt-r-tab-released">
+{%- set nameId = result.nameId ?? null %}
+{%- if nameId is not null %}
+<div class="urt-nameid" data-urt-nameid="{{ nameId.format }}">
+<p class="urt-nameid-head"><b class="urt-attr">NameID</b> {{ macros.val(nameId.value, false) }}{% if nameId.example %}<span class="urt-example" title="{{ 'A random value, different on every login.'|trans }}">{{ 'Example'|trans }}</span>{% endif %}</p>
+<p class="urt-caption"><code>{{ nameId.format }}</code> · {% if nameId.origin == 'sp' %}{{ 'Format from the SP\'s NameIDFormat'|trans }}{% elseif nameId.origin == 'idp' %}{{ 'Format from the IdP\'s NameIDFormat'|trans }}{% else %}{{ 'Transient by default: neither the SP nor the IdP sets a NameIDFormat'|trans }}{% endif %}</p>
+<p class="urt-caption">
+{%- if nameId.by is not null %}{{ 'Set by'|trans }} {{ _self.by(nameId.by) }}
+{%- elseif nameId.requested != nameId.format %}{{ 'No filter produced a NameID of the format %format%: a random transient value is sent instead.'|trans({'%format%': nameId.requested}) }}
+{%- else %}{{ 'No filter produced a NameID: a random transient value is sent.'|trans }}
+{%- endif %}</p>
+</div>
+{%- endif %}
 {%- if diff.rows is empty and diff.removed is empty %}
 <p class="urt-empty">{{ 'No attributes.'|trans }}</p>
 {%- else %}
