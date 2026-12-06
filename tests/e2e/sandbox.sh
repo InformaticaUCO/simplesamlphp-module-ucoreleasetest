@@ -33,6 +33,7 @@ simulated=$(fetch "$simulator" --data-urlencode "csrf=$csrf" --data-urlencode "s
     --data-urlencode 'attributes[2][name]=eduPersonAffiliation' \
     --data-urlencode "attributes[2][values]=$(printf 'member\nstudent')")
 grep -Eq 'data-attribute="mail">.*urt-by"[^>]*>core:AttributeAlter \(42\)</a>' <<< "$simulated" || fail "the simulation does not name the filter"
+grep -Eq 'class="urt-step urt-o-[a-z]+"[^>]*><span class="urt-prio">42<' <<< "$simulated" || fail "the trace has no step for the filter"
 
 login_jar=$(mktemp)
 trap 'rm -f "$jar" "$login_jar"' EXIT

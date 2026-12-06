@@ -191,7 +191,7 @@ final class SimulatorControllerTest extends TestCase
             $html,
         );
         $this->assertStringNotContainsString('Access check', $html);
-        $this->assertStringNotContainsString('urt-diffs', $html);
+        $this->assertStringNotContainsString('urt-r-panel-released', $html);
     }
 
 
@@ -204,7 +204,7 @@ final class SimulatorControllerTest extends TestCase
             . '(?:(?!</div>).)*data-urt-step="[^"]+">[^<]*\(72\)</a>.*?The filter failed#s',
             $html,
         );
-        $this->assertStringNotContainsString('urt-diffs', $html);
+        $this->assertStringNotContainsString('urt-r-panel-released', $html);
     }
 
 
@@ -258,21 +258,41 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-    public function testTheTraceShowsEachFilterWithWhatItAddedChangedOrRemoved(): void
+    public function testTheTraceIsATimelineOfStepsInPriorityOrderWithOriginAndWhatEachFilterDid(): void
     {
         $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
 
         $this->assertMatchesRegularExpression(
-            '#<td>50</td>.*?core:AttributeAdd \(50\).*?config\.php.*?Added.*?eduPersonAffiliation.*?member.*?</tr>#s',
+            '#<ol class="urt-trace[^"]*">.*?'
+            . '<li class="urt-step urt-o-config"[^>]*data-urt-step-id[^>]*><span class="urt-prio">50</span>'
+            . '.*?core:AttributeAdd.*?urt-diff--add.*?eduPersonAffiliation.*?member.*?</li>#s',
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '#<td>55</td>.*?' . preg_quote(self::SP_THREE, '#') . '.*?Changed.*?mail.*?'
-            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</tr>#s',
+            '#<li class="urt-step urt-o-sp"[^>]*><span class="urt-prio">55</span>.*?urt-diff--chg.*?mail.*?'
+            . 'urt-val--old">student01@example\.org.*?student01@alumni\.example\.org.*?</li>#s',
             $html,
         );
-        $this->assertMatchesRegularExpression('#<td>99</td>.*?Removed.*?givenName.*?Ana.*?</tr>#s', $html);
-        $this->assertMatchesRegularExpression('#<td>60</td>.*?Hosted IdP.*?</tr>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-step urt-o-sp"[^>]*><span class="urt-prio">99</span>.*?urt-diff--del.*?givenName.*?Ana.*?</li>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('#<li class="urt-step urt-o-idp"[^>]*><span class="urt-prio">60</span>#', $html);
+        $this->assertMatchesRegularExpression('#<span class="urt-prio">50</span>.*?<span class="urt-prio">55</span>#s', $html);
+        $this->assertStringNotContainsString('urt-divider', $html);
+    }
+
+
+    public function testTheTraceCanShowOnlyTheStepsThatChangedSomething(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression('#data-urt-trace-mode="changes" aria-pressed="true">Only changes</button>#', $html);
+        $this->assertMatchesRegularExpression('#data-urt-trace-mode="all" aria-pressed="false">All <span class="urt-count">\+[1-9]#', $html);
+        $this->assertDoesNotMatchRegularExpression(
+            '#<li class="urt-step[^"]*"[^>]*data-urt-quiet="1"[^>]*><span class="urt-prio">50</span>#',
+            $html,
+        );
     }
 
 
@@ -320,25 +340,44 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate('https://sp-throws.example.org/sp', self::STUDENT));
 
         $this->assertStringNotContainsString('urt-r-panel-saml', $html);
-        $this->assertStringNotContainsString('urt-diffs', $html);
+        $this->assertStringNotContainsString('urt-r-panel-released', $html);
     }
 
 
-    public function testTheTraceMarksFiltersWhosePreconditionWasFalse(): void
+    public function testTheTraceMarksFiltersWhosePreconditionWasFalseAsQuiet(): void
     {
         $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
 
-        $this->assertMatchesRegularExpression('#<td>87</td>(?:(?!</tr>).)*Precondition false#s', $html);
-        $this->assertDoesNotMatchRegularExpression('#<td>86</td>(?:(?!</tr>).)*Precondition false#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-step[^"]*"[^>]*data-urt-quiet="1"[^>]*><span class="urt-prio">87</span>'
+            . '(?:(?!<li class="urt-step).)*Precondition false#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '#<span class="urt-prio">86</span>(?:(?!<li class="urt-step).)*Precondition false#s',
+            $html,
+        );
     }
 
 
-    public function testTheTraceMarksSkippedFiltersWithTheReason(): void
+    public function testTheTraceMarksSkippedFiltersAsQuietWithTheReasonOnHover(): void
     {
         $html = $this->html($this->simulate('https://sp-four.example.org/sp', self::STUDENT));
 
         $this->assertMatchesRegularExpression(
-            '#<td>85</td>(?:(?!</tr>).)*Skipped(?:(?!</tr>).)*Interactive: it redirects the user#s',
+            '#<li class="urt-step[^"]*"[^>]*data-urt-quiet="1" data-urt-skipped="1"[^>]*><span class="urt-prio">85</span>'
+            . '(?:(?!<li class="urt-step).)*urt-badge--off" title="Interactive: it redirects the user[^"]*">Skipped when simulating#s',
+            $html,
+        );
+    }
+
+
+    public function testAFilterThatRanWithoutChangingAnythingIsQuiet(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#data-urt-quiet="1"[^>]*><span class="urt-prio">\d+</span>(?:(?!<li class="urt-step).)*No changes#s',
             $html,
         );
     }
@@ -349,11 +388,11 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate('https://sp-throws.example.org/sp', self::STUDENT));
 
         $this->assertMatchesRegularExpression(
-            '#<td>72</td>(?:(?!</tr>).)*Failed(?:(?!</tr>).)*The filter failed'
-            . '(?:(?!</tr>).)*Attributes received(?:(?!</tr>).)*before(?:(?!</tr>).)*</tr>#s',
+            '#<li class="urt-step urt-o-[a-z]+ urt-step--err"[^>]*><span class="urt-prio">72</span>(?:(?!<li class="urt-step).)*Failed'
+            . '(?:(?!<li class="urt-step).)*The filter failed(?:(?!<li class="urt-step).)*Attributes received(?:(?!<li class="urt-step).)*before(?:(?!<li class="urt-step).)*</li>#s',
             $html,
         );
-        $this->assertStringNotContainsString('<td>73</td>', $html);
+        $this->assertStringNotContainsString('<span class="urt-prio">73</span>', $html);
         $this->assertStringContainsString('The chain fails', $html);
     }
 
@@ -489,8 +528,11 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
 
         $this->assertStringContainsString('Access denied', $html);
-        $this->assertMatchesRegularExpression('#<td>70</td>(?:(?!</tr>).)*Denied#s', $html);
-        $this->assertStringNotContainsString('<td>75</td>', $html);
+        $this->assertMatchesRegularExpression(
+            '#urt-step--err"[^>]*><span class="urt-prio">70</span>(?:(?!<li class="urt-step).)*urt-badge--err">Denied#s',
+            $html,
+        );
+        $this->assertStringNotContainsString('<span class="urt-prio">75</span>', $html);
     }
 
 
@@ -924,11 +966,11 @@ final class SimulatorControllerTest extends TestCase
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '#<td>55</td>.*?' . preg_quote(self::SP_THREE, '#') . '.*?Changed.*?mail.*?'
-            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</tr>#s',
+            '#<span class="urt-prio">55</span>.*?urt-diff--chg.*?mail.*?'
+            . 'student01@example\.org.*?student01@alumni\.example\.org.*?</li>#s',
             $html,
         );
-        $this->assertStringNotContainsString('<td>99</td>', $html);
+        $this->assertStringNotContainsString('<span class="urt-prio">99</span>', $html);
         $this->assertStringNotContainsString('data-attribute="chainOrder"', $html);
     }
 
@@ -939,7 +981,10 @@ final class SimulatorControllerTest extends TestCase
             'config' => '{"class": "core:AttributeAdd", "marker": ["yes"]}',
         ]));
 
-        $this->assertMatchesRegularExpression('#<td>0</td>.*?core:AttributeAdd.*?Added.*?marker.*?yes.*?</tr>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#<span class="urt-prio">0</span>.*?core:AttributeAdd.*?urt-diff--add.*?marker.*?yes.*?</li>#s',
+            $html,
+        );
         $this->assertMatchesRegularExpression('#data-attribute="marker".*?<code>yes</code>#s', $html);
         $this->assertStringContainsString('>{&quot;class&quot;: &quot;core:AttributeAdd&quot;', $html);
     }
@@ -1018,7 +1063,7 @@ final class SimulatorControllerTest extends TestCase
             'config' => '{"class": "consent:Consent"}',
         ]));
 
-        $this->assertMatchesRegularExpression('#Skipped.*?Interactive: it redirects the user#s', $html);
+        $this->assertMatchesRegularExpression('#Interactive: it redirects the user[^"]*">Skipped when simulating#s', $html);
     }
 
 

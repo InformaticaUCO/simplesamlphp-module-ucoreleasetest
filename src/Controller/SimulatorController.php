@@ -541,6 +541,17 @@ final class SimulatorController
         }
         foreach ($result->trace as $index => $entry) {
             $trace[$index]['step'] = $this->stepId($entry->filter);
+            $trace[$index]['allowed'] = false;
+            foreach ($result->authorizations as $check) {
+                if ($check->filter === $entry->filter && $check->outcome === AuthorizeOutcome::Allowed) {
+                    $trace[$index]['allowed'] = true;
+                }
+            }
+            $trace[$index]['quiet'] = match ($entry->status) {
+                FilterStatus::PreconditionFalse, FilterStatus::Skipped => true,
+                FilterStatus::Ran => !$trace[$index]['allowed'] && !($entry->added !== [] || $entry->changed !== [] || $entry->removed !== []),
+                default => false,
+            };
         }
 
         return [
