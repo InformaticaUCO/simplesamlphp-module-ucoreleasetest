@@ -61,16 +61,20 @@ $document = new DOMDocument();
 
 if ($mode === 'nameid-html') {
     @$document->loadHTML($input);
-    foreach ($document->getElementsByTagName('div') as $div) {
-        if (!$div->hasAttribute('data-urt-nameid')) {
+    foreach ($document->getElementsByTagName('dl') as $dl) {
+        if (!$dl->hasAttribute('data-urt-nameid')) {
             continue;
         }
-        $example = false;
-        foreach ($div->getElementsByTagName('span') as $span) {
-            $example = $example || in_array('urt-example', explode(' ', $span->getAttribute('class')), true);
+        $format = $dl->getAttribute('data-urt-nameid');
+        $classes = [];
+        foreach ($dl->getElementsByTagName('*') as $element) {
+            array_push($classes, ...explode(' ', $element->getAttribute('class')));
         }
-        $value = $div->getElementsByTagName('code')->item(0)->textContent ?? '';
-        echo $div->getAttribute('data-urt-nameid'), "\t", $example ? '*' : $value, "\n";
+        // A transient NameID is always random, and the page no longer marks it
+        $transient = $format === 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient';
+        $random = $transient || in_array('urt-example', $classes, true);
+        $value = $dl->getElementsByTagName('code')->item(0)->textContent ?? '';
+        echo $format, "\t", $random ? '*' : $value, "\n";
         break;
     }
     exit(0);

@@ -3,6 +3,49 @@
 <a class="urt-by" href="#{{ ref.step }}" data-urt-step="{{ ref.step }}">{{ ref.label }}</a>
 {%- endmacro -%}
 
+{#- A standard SAML format shows its last segments, the URN stays in the tooltip -#}
+{%- macro standard(urn) -%}
+{{ urn matches '/^urn:oasis:names:tc:SAML:[12]\\.[01]:(nameid|attrname)-format:[^:]+$/' ? 1 }}
+{%- endmacro -%}
+
+{%- macro format(urn) -%}
+<code title="{{ urn }}">{{ _self.standard(urn) is not empty ? urn|split(':')|last : urn }}</code>
+{%- endmacro -%}
+
+{%- macro notes(nameId) -%}
+{%- if nameId.by is not null %} {{ _self.by(nameId.by) }}{% endif %}
+{%- if nameId.example and nameId.format != 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient' %} <span class="urt-example">{{ 'Not reproducible'|trans }}</span>{% endif %}
+{%- endmacro -%}
+
+{%- macro unmet(nameId) -%}
+{%- if nameId.by is null and nameId.requested != nameId.format %} <span class="urt-nameid-warn">{{ (nameId.origin == 'sp' ? 'SP requests %format%' : 'IdP requests %format%')|trans({'%format%': _self.format(nameId.requested)})|raw }}</span>{% endif %}
+{%- endmacro -%}
+
+{%- macro nameId(nameId, attr) -%}
+{%- set unmet = _self.unmet(nameId) %}
+{%- set origins = {'sp': 'SP', 'idp': 'IdP', 'default': 'default'|trans} %}
+<dl class="urt-nameid" {{ attr }}="{{ nameId.format }}">
+<dt>NameID</dt><dd>{{ macros.val(nameId.value, false) }}{{ _self.notes(nameId) }}</dd>
+<dt>{{ 'Format'|trans }}</dt><dd>{{ _self.format(nameId.format) }}
+{%- if unmet is not empty %}{{ unmet }}
+{%- elseif nameId.origin is not null %} <span class="urt-nameid-origin">{{ origins[nameId.origin] }}</span>
+{%- endif %}</dd>
+</dl>
+{%- endmacro -%}
+
+{#- The assertion as the SP reads it: one element per line, the children indented -#}
+{%- macro open(name, attrs = []) -%}
+<span class="urt-xt">&lt;{{ name }}</span>
+{%- for attr in attrs %} <span class="urt-xa{% if attr[2] is defined %} urt-xa--{{ attr[2] }}{% endif %}">{{ attr[0] }}=
+{%- set short = _self.standard(attr[1]) is not empty -%}
+<span class="urt-xs"{% if short %} title="{{ attr[1] }}"{% endif %}>"{{ short ? '…' ~ attr[1]|split(':')|slice(-2)|join(':') : attr[1] }}"</span>{% if loop.last %}<span class="urt-xt">&gt;</span>{% endif %}</span>
+{%- endfor %}{% if attrs is empty %}<span class="urt-xt">&gt;</span>{% endif %}
+{%- endmacro -%}
+
+{%- macro close(name) -%}
+<span class="urt-xt">&lt;/{{ name }}&gt;</span>
+{%- endmacro -%}
+
 {%- macro chip(kind, text, title, count) -%}
 <button type="button" class="urt-tchip{% if kind != '' %} urt-tchip--{{ kind }}{% endif %}" data-urt-diff-filter="{{ kind }}" aria-pressed="{{ kind == '' ? 'true' : 'false' }}" title="{{ title }}"{% if count == 0 %} disabled="disabled"{% endif %}>{{ text }}</button>
 {%- endmacro -%}
@@ -68,16 +111,7 @@
 <div role="tabpanel" id="urt-r-panel-released" aria-labelledby="urt-r-tab-released">
 {%- set nameId = result.nameId ?? null %}
 {%- if nameId is not null %}
-<div class="urt-nameid" data-urt-nameid="{{ nameId.format }}">
-<p class="urt-nameid-head"><b class="urt-attr">NameID</b> {{ macros.val(nameId.value, false) }}{% if nameId.example %}<span class="urt-example" title="{{ 'A random value, different on every login.'|trans }}">{{ 'Example'|trans }}</span>{% endif %}</p>
-<p class="urt-caption"><code>{{ nameId.format }}</code>{% if nameId.origin is not null %} · {% endif %}{% if nameId.origin is null %}{% elseif nameId.origin == 'sp' %}{{ 'Format from the SP\'s NameIDFormat'|trans }}{% elseif nameId.origin == 'idp' %}{{ 'Format from the IdP\'s NameIDFormat'|trans }}{% else %}{{ 'Transient by default: neither the SP nor the IdP sets a NameIDFormat'|trans }}{% endif %}</p>
-<p class="urt-caption">
-{%- if nameId.by is not null %}{{ 'Set by'|trans }} {{ _self.by(nameId.by) }}
-{%- elseif nameId.origin is null %}
-{%- elseif nameId.requested != nameId.format %}{{ 'No filter produced a NameID of the format %format%: a random transient value is sent instead.'|trans({'%format%': nameId.requested}) }}
-{%- else %}{{ 'No filter produced a NameID: a random transient value is sent.'|trans }}
-{%- endif %}</p>
-</div>
+{{ _self.nameId(nameId, 'data-urt-nameid') }}
 {%- endif %}
 {%- if diff.rows is empty and diff.removed is empty %}
 <p class="urt-empty">{{ 'No attributes.'|trans }}</p>
@@ -103,25 +137,36 @@
 {%- if result.saml is null %}
 <p class="urt-empty">{{ 'No attributes.'|trans }}</p>
 {%- else %}
-{%- if result.nameId is not null %}
-<p class="urt-caption" data-saml-nameid="{{ result.nameId.format }}">{{ 'Subject NameID'|trans }} {{ macros.val(result.nameId.value, false) }} <code>{{ result.nameId.format }}</code></p>
+<div class="urt-xml">
+{%- if nameId is not null %}
+<div class="urt-xl">{{ _self.open('Subject') }}</div>
+<div class="urt-xc">
+<div class="urt-xl" data-saml-nameid="{{ nameId.format }}">{{ _self.open('NameID', [['Format', nameId.format]]) }}{{ macros.val(nameId.value, false) }}{{ _self.close('NameID') }}
+{%- set notes = (_self.notes(nameId) ~ _self.unmet(nameId))|trim %}
+{%- if notes is not empty %} <span class="urt-xnote">{{ notes|raw }}</span>{% endif %}</div>
+</div>
+<div class="urt-xl">{{ _self.close('Subject') }}</div>
 {%- endif %}
 {%- if not result.saml.included %}
-<p class="urt-empty">{{ 'The SP\'s metadata turns the attributes off (simplesaml.attributes), so the assertion carries none.'|trans }}</p>
-{%- else %}
-<p class="urt-caption">NameFormat <code>{{ result.saml.nameFormat }}</code></p>
-{%- if result.saml.attributes is empty %}
-<p class="urt-empty">{{ 'No attributes.'|trans }}</p>
-{%- else %}
-<div class="urt-scroll"><table class="urt-table">
-<thead><tr><th scope="col">{{ 'Name'|trans }}</th><th scope="col">{{ 'Encoding'|trans }}</th><th scope="col">{{ 'Values'|trans }}</th></tr></thead>
-<tbody>
+<div class="urt-xl urt-xm">&lt;!-- simplesaml.attributes: false --&gt;</div>
+{%- elseif result.saml.attributes is not empty %}
+<div class="urt-xl">{{ _self.open('AttributeStatement') }}</div>
+<div class="urt-xc">
 {%- for attribute in result.saml.attributes %}
-<tr data-saml-attribute="{{ attribute.name }}"><td><b class="urt-attr">{{ attribute.name }}</b></td><td>{{ attribute.encoding }}</td><td>{{ macros.vals(attribute.values, []) }}</td></tr>
+<div class="urt-xn" data-saml-attribute="{{ attribute.name }}">
+<div class="urt-xl">{{ _self.open('Attribute', [['Name', attribute.name, 'key'], ['NameFormat', result.saml.nameFormat, 'dim']]) }}{% if attribute.encoding != 'string' %} <span class="urt-xnote"><span class="urt-xenc">{{ attribute.encoding }}</span></span>{% endif %}</div>
+<div class="urt-xc">
+{%- for value in attribute.values %}
+<div class="urt-xl">{{ _self.open('AttributeValue') }}{{ macros.val(value, false) }}{{ _self.close('AttributeValue') }}</div>
 {%- endfor %}
-</tbody></table></div>
+</div>
+<div class="urt-xl">{{ _self.close('Attribute') }}</div>
+</div>
+{%- endfor %}
+</div>
+<div class="urt-xl">{{ _self.close('AttributeStatement') }}</div>
 {%- endif %}
-{%- endif %}
+</div>
 {%- endif %}
 </div>
 
