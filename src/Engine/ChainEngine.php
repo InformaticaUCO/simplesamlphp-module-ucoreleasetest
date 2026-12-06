@@ -9,6 +9,7 @@ use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use Throwable;
 
 use function array_filter;
 use function array_key_first;
@@ -67,9 +68,18 @@ final class ChainEngine
 
         $entries = [];
         $filters = [];
+        $errors = [];
         foreach ($configured as [$entry, $filterConfig]) {
             $entries[] = $entry;
-            $filters[] = $this->build($entry->priority, $filterConfig);
+            try {
+                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
+            }
+        }
+
+        if ($errors !== []) {
+            return new ChainResult($attributes, $entries, [], $errors, false);
         }
 
         $state = [
@@ -80,20 +90,28 @@ final class ChainEngine
             ProcessingChain::FILTERS_INDEX => [],
         ];
         $trace = [];
-        foreach ($filters as $i => $filter) {
-            $before = $state['Attributes'];
+        foreach ($filters as [$entry, $filter]) {
+            $stage = FilterError::PRECONDITION;
+            /** @var array<string, mixed> $received */
+            $received = $state['Attributes'];
             $status = FilterStatus::PreconditionFalse;
-            if ($filter->checkPrecondition($state) === true) {
-                $filter->process($state);
-                $status = FilterStatus::Ran;
+            try {
+                if ($filter->checkPrecondition($state) === true) {
+                    $stage = FilterError::RUN;
+                    $filter->process($state);
+                    $status = FilterStatus::Ran;
+                }
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
+                break;
             }
-            $trace[] = $this->traceEntry($entries[$i], $status, $before, $state['Attributes']);
+            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
         }
 
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries, $trace);
+        return new ChainResult($released, $entries, $trace, $errors);
     }
 
 
