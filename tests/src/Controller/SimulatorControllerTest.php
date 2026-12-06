@@ -329,15 +329,16 @@ final class SimulatorControllerTest extends TestCase
         );
         // SP encoding base64 for uid, IdP encoding base64 for sn, plain mail
         $this->assertMatchesRegularExpression(
-            '#<tr data-saml-attribute="uid">(?:(?!</tr>).)*base64(?:(?!</tr>).)*<code class="urt-val">c3RhZmYwMQ==</code>#s',
+            '#data-saml-attribute="uid">(?:(?!class="urt-xn").)*base64(?:(?!class="urt-xn").)*'
+            . '<code class="urt-val">c3RhZmYwMQ==</code>#s',
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '#<tr data-saml-attribute="sn">(?:(?!</tr>).)*<code class="urt-val">RXhhbXBsZQ==</code>#s',
+            '#data-saml-attribute="sn">(?:(?!class="urt-xn").)*<code class="urt-val">RXhhbXBsZQ==</code>#s',
             $html,
         );
         $this->assertMatchesRegularExpression(
-            '#<tr data-saml-attribute="mail">(?:(?!</tr>).)*<code class="urt-val">staff01@example\.org</code>#s',
+            '#data-saml-attribute="mail">(?:(?!class="urt-xn").)*<code class="urt-val">staff01@example\.org</code>#s',
             $html,
         );
     }
@@ -597,42 +598,59 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
 
         $this->assertMatchesRegularExpression(
-            '#id="urt-r-panel-released"[^>]*>\s*<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#')
-            . '">.*?<code class="urt-val">[0-9a-f]{40}</code>.*?Format from the SP&\#039;s NameIDFormat'
-            . '.*?Set by <a class="urt-by" href="\#urt-step-[0-9a-f]{10}"[^>]*>saml:PersistentNameID \(72\)</a>'
-            . '.*?</div>\s*<ul class="urt-diffs">#s',
+            '#id="urt-r-panel-released"[^>]*>\s*<dl class="urt-nameid" data-urt-nameid="'
+            . preg_quote(self::PERSISTENT, '#') . '">\s*<dt>NameID</dt><dd><code class="urt-val">[0-9a-f]{40}</code>'
+            . ' <a class="urt-by" href="\#urt-step-[0-9a-f]{10}"[^>]*>saml:PersistentNameID \(72\)</a></dd>'
+            . '\s*<dt>Format</dt><dd>' . $this->format(self::PERSISTENT, 'persistent')
+            . ' <span class="urt-nameid-origin">SP</span></dd>\s*</dl>\s*<ul class="urt-diffs">#s',
             $html,
         );
-        $this->assertDoesNotMatchRegularExpression('#class="urt-nameid".*?urt-example.*?</div>#s', $html);
+        $this->assertDoesNotMatchRegularExpression('#<dl class="urt-nameid"(?:(?!</dl>).)*urt-example#s', $html);
     }
 
 
-    public function testANameIdNoFilterProducesIsARandomTransientValueMarkedAsAnExample(): void
+    public function testANameIdNoFilterProducesIsARandomTransientSentWithAWarning(): void
     {
         $html = $this->html($this->simulate(self::SP_TWO, self::STUDENT));
 
         $this->assertMatchesRegularExpression(
-            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
-            . '.*?<code class="urt-val">_[0-9a-f]{42}</code><span class="urt-example"[^>]*>Example</span>'
-            . '.*?Format from the SP&\#039;s NameIDFormat'
-            . '.*?No filter produced a NameID of the format ' . preg_quote(self::PERSISTENT, '#')
-            . ': a random transient value is sent instead\.#s',
+            '#<dl class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
+            . '\s*<dt>NameID</dt><dd><code class="urt-val">_[0-9a-f]{42}</code></dd>'
+            . '\s*<dt>Format</dt><dd>' . $this->format(self::TRANSIENT, 'transient')
+            . ' <span class="urt-nameid-warn">SP requests ' . $this->format(self::PERSISTENT, 'persistent')
+            . '</span></dd>#s',
             $html,
         );
     }
 
 
-    public function testATransientNameIdAFilterProducesIsNamedAndMarkedAsAnExample(): void
+    public function testATransientNameIdTheSpAsksForNeedsNoFilterAndSaysNoMore(): void
+    {
+        $html = $this->html($this->simulate(self::SP_ONE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<dt>NameID</dt><dd><code class="urt-val">_[0-9a-f]{42}</code></dd>'
+            . '\s*<dt>Format</dt><dd>' . $this->format(self::TRANSIENT, 'transient')
+            . ' <span class="urt-nameid-origin">SP</span></dd>#',
+            $html,
+        );
+        $this->assertStringNotContainsString('urt-nameid-warn', $html);
+    }
+
+
+    public function testATransientNameIdAFilterProducesIsNamedWithNoMarker(): void
     {
         $html = $this->html($this->simulateRandom());
 
         $this->assertMatchesRegularExpression(
-            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
-            . '.*?<span class="urt-example"[^>]*>Example</span>'
-            . '.*?Transient by default: neither the SP nor the IdP sets a NameIDFormat'
-            . '.*?Set by <a class="urt-by"[^>]*>saml:TransientNameID \(72\)</a>#s',
+            '#<dl class="urt-nameid" data-urt-nameid="' . preg_quote(self::TRANSIENT, '#') . '">'
+            . '\s*<dt>NameID</dt><dd><code class="urt-val">[^<]+</code>'
+            . ' <a class="urt-by"[^>]*>saml:TransientNameID \(72\)</a></dd>'
+            . '\s*<dt>Format</dt><dd>' . $this->format(self::TRANSIENT, 'transient')
+            . ' <span class="urt-nameid-origin">default</span></dd>#s',
             $html,
         );
+        $this->assertDoesNotMatchRegularExpression('#<dl class="urt-nameid"(?:(?!</dl>).)*urt-example#s', $html);
     }
 
 
@@ -650,25 +668,59 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-    public function testTheSamlViewShowsTheNameIdInTheSubject(): void
+    public function testTheSamlViewShowsTheNameIdWhereTheAssertionHasIt(): void
     {
         $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
 
         $this->assertMatchesRegularExpression(
-            '#id="urt-r-panel-saml".*?<p class="urt-caption" data-saml-nameid="' . preg_quote(self::PERSISTENT, '#')
-            . '">Subject NameID.*?<code class="urt-val">[0-9a-f]{40}</code>#s',
+            '#id="urt-r-panel-saml".*?<span class="urt-xt">&lt;Subject</span>.*?'
+            . '<div class="urt-xl" data-saml-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '<span class="urt-xt">&lt;NameID</span> <span class="urt-xa">Format=<span class="urt-xs" title="'
+            . preg_quote(self::PERSISTENT, '#') . '">"…nameid-format:persistent"</span>'
+            . '.*?<code class="urt-val">[0-9a-f]{40}</code><span class="urt-xt">&lt;/NameID&gt;</span>'
+            . ' <span class="urt-xnote"><a class="urt-by"[^>]*>saml:PersistentNameID \(72\)</a>#s',
             $html,
         );
     }
 
 
-    public function testTheSamlSubjectIsTranslated(): void
+    public function testTheSamlViewShowsTheNameFormatOnEachAttribute(): void
+    {
+        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-xn" data-saml-attribute="uid">\s*'
+            . '<div class="urt-xl"><span class="urt-xt">&lt;Attribute</span>'
+            . ' <span class="urt-xa urt-xa--key">Name=<span class="urt-xs">"uid"</span></span>'
+            . ' <span class="urt-xa urt-xa--dim">NameFormat=<span class="urt-xs" title="'
+            . preg_quote('urn:oasis:names:tc:SAML:2.0:attrname-format:uri', '#') . '">"…attrname-format:uri"</span>#',
+            $html,
+        );
+    }
+
+
+    public function testTheSamlViewWarnsOfANameIdNoFilterProduces(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#data-saml-nameid="[^"]*">.*?&lt;/NameID&gt;</span> <span class="urt-xnote">'
+            . '<span class="urt-nameid-warn">SP requests <code[^>]*>persistent</code></span>#',
+            $html,
+        );
+    }
+
+
+    public function testTheNameIdLabelsAreTranslated(): void
     {
         $this->useLanguage('es');
 
-        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+        $html = $this->html($this->simulateRandom());
 
-        $this->assertStringContainsString('NameID del sujeto', $html);
+        $this->assertMatchesRegularExpression(
+            '#<dt>Formato</dt><dd><code[^>]*>transient</code> <span class="urt-nameid-origin">por defecto</span>#',
+            $html,
+        );
     }
 
 
@@ -680,15 +732,17 @@ final class SimulatorControllerTest extends TestCase
         ]));
 
         $this->assertMatchesRegularExpression(
-            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
-            . '.*?<code class="urt-val">student01</code>#s',
+            '#<dl class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '\s*<dt>NameID</dt><dd><code class="urt-val">student01</code>'
+            . ' <a class="urt-by"[^>]*>saml:AttributeNameID \(0\)</a></dd>'
+            . '\s*<dt>Format</dt><dd>' . $this->format(self::PERSISTENT, 'persistent') . '</dd>#s',
             $html,
         );
-        $this->assertDoesNotMatchRegularExpression('#class="urt-nameid".*?urt-example#s', $html);
+        $this->assertDoesNotMatchRegularExpression('#<dl class="urt-nameid"(?:(?!</dl>).)*urt-example#s', $html);
     }
 
 
-    public function testANameIdFromANonReproducibleStepIsMarkedAsAnExample(): void
+    public function testANameIdFromANonReproducibleStepIsMarkedAsNotReproducible(): void
     {
         $controller = $this->controller(['nonreproducible.add' => ['saml:PersistentNameID']]);
         $html = $this->html($controller->index(Request::create('/', 'POST', [
@@ -698,14 +752,16 @@ final class SimulatorControllerTest extends TestCase
         ])));
 
         $this->assertMatchesRegularExpression(
-            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
-            . '.*?<code class="urt-val">[0-9a-f]{40}</code><span class="urt-example"#s',
+            '#<dl class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '\s*<dt>NameID</dt><dd><code class="urt-val">[0-9a-f]{40}</code>'
+            . '(?:(?!</dd>).)*<span class="urt-example">Not reproducible</span></dd>#s',
             $html,
         );
     }
 
 
-    public function testTestAFilterMarksANameIdFromANonReproducibleFilterAsAnExample(): void
+
+    public function testTestAFilterMarksANameIdFromANonReproducibleFilterAsNotReproducible(): void
     {
         $controller = $this->controller(['nonreproducible.add' => ['saml:AttributeNameID']]);
         $html = $this->html($controller->filter(Request::create('/', 'POST', [
@@ -717,8 +773,9 @@ final class SimulatorControllerTest extends TestCase
         ])));
 
         $this->assertMatchesRegularExpression(
-            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
-            . '.*?<code class="urt-val">student01</code><span class="urt-example"#s',
+            '#<dl class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '\s*<dt>NameID</dt><dd><code class="urt-val">student01</code>'
+            . '(?:(?!</dd>).)*<span class="urt-example">Not reproducible</span></dd>#s',
             $html,
         );
     }
@@ -739,7 +796,8 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->simulate(self::SP_TWO, self::STUDENT));
 
         $this->assertMatchesRegularExpression(
-            '#class="urt-nameid".*?Formato del NameIDFormat del SP.*?Ningún filtro ha producido un NameID#s',
+            '#<span class="urt-nameid-warn">El SP pide <code title="' . preg_quote(self::PERSISTENT, '#')
+            . '">persistent</code></span>#',
             $html,
         );
     }
@@ -1725,5 +1783,11 @@ final class SimulatorControllerTest extends TestCase
             $moduleConfig,
             $this->token(),
         );
+    }
+
+
+    private function format(string $urn, string $short): string
+    {
+        return '<code title="' . preg_quote($urn, '#') . '">' . $short . '</code>';
     }
 }

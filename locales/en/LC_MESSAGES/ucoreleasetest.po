@@ -97,8 +97,6 @@ msgstr "Does not load"
 msgid "Download case"
 msgstr "Download case"
 
-msgid "Encoding"
-msgstr "Encoding"
 
 msgid "Example user"
 msgstr "Example user"
@@ -133,8 +131,6 @@ msgstr "IdP"
 msgid "Input"
 msgstr "Input"
 
-msgid "Name"
-msgstr "Name"
 
 msgid "Neither the filter nor the SP or IdP metadata list attributes: it removes nothing."
 msgstr "Neither the filter nor the SP or IdP metadata list attributes: it removes nothing."
@@ -301,8 +297,6 @@ msgstr "The pasted text is not valid JSON or YAML."
 msgid "The rule matched for:"
 msgstr "The rule matched for:"
 
-msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
-msgstr "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
 
 msgid "Trace"
 msgstr "Trace"
@@ -313,8 +307,6 @@ msgstr "Trace steps"
 msgid "value"
 msgstr "value"
 
-msgid "Values"
-msgstr "Values"
 
 msgid "Values, one per line"
 msgstr "Values, one per line"
@@ -325,26 +317,15 @@ msgstr "With warnings"
 msgid "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
 msgstr "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
 
-msgid "A random value, different on every login."
-msgstr "A random value, different on every login."
+msgid "default"
+msgstr "default"
 
-msgid "Format from the SP's NameIDFormat"
-msgstr "Format from the SP's NameIDFormat"
+msgid "Format"
+msgstr "Format"
 
-msgid "Format from the IdP's NameIDFormat"
-msgstr "Format from the IdP's NameIDFormat"
+msgid "SP requests %format%"
+msgstr "SP requests %format%"
 
-msgid "Transient by default: neither the SP nor the IdP sets a NameIDFormat"
-msgstr "Transient by default: neither the SP nor the IdP sets a NameIDFormat"
+msgid "IdP requests %format%"
+msgstr "IdP requests %format%"
 
-msgid "Set by"
-msgstr "Set by"
-
-msgid "No filter produced a NameID of the format %format%: a random transient value is sent instead."
-msgstr "No filter produced a NameID of the format %format%: a random transient value is sent instead."
-
-msgid "No filter produced a NameID: a random transient value is sent."
-msgstr "No filter produced a NameID: a random transient value is sent."
-
-msgid "Subject NameID"
-msgstr "Subject NameID"
