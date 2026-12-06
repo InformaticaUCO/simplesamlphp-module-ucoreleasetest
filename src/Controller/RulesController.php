@@ -132,10 +132,10 @@ final class RulesController
         $t->addTemplatesFromModule('admin');
         $t->data['filters'] = $filters;
         $t->data['nameErrors'] = array_map(static fn (FilterError $e): string => $e->message, $description->errors);
-        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), $this->term($request, 'spq'), $sp);
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
         $t->data['sp'] = $sp;
         $t->data['q'] = $term;
-        $t->data['spq'] = $this->term($request, 'spq');
+        $t->data['spq'] = SpPicker::term($request);
 
         $this->menu->addOption('logout', $this->authUtils->getAdminLogoutURL(), Translate::noop('Log out'));
         $template = $this->menu->insert($t);

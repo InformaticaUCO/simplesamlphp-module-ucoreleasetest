@@ -1,26 +1,12 @@
 {% set pagetitle = 'Test a filter'|trans %}
 {% set frontpage_section = 'ucoreleasetest' %}
-{% extends "base.twig" %}
+{% set workspace_tab = 'filter' %}
+{% extends "@ucoreleasetest/workspace.twig" %}
 
-{% block content %}
-    {%- include "@admin/includes/menu.twig" %}
-
-    <h2>{{ pagetitle }}</h2>
-
+{% block workspace %}
     <div class="message-box warning">
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
-
-    <p><a href="{{ moduleURL('ucoreleasetest/simulate', sp is null ? {} : {'sp': sp}) }}">{{ 'Simulate the whole chain of a service provider'|trans }}</a></p>
-
-    <form method="get" class="pure-form pure-form-stacked">
-        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
-        <select name="sp" id="ucoreleasetest-sp">
-            <option value=""{% if sp is null %} selected{% endif %}>{{ 'Pick a service provider'|trans }}</option>
-            {%- include "@ucoreleasetest/includes/sp-options.twig" %}
-        </select>
-        <button type="submit" class="pure-button">{{ 'Show its filters'|trans }}</button>
-    </form>
 
     {% if sp is not null %}
     <form method="post" class="pure-form pure-form-stacked">

@@ -12,7 +12,8 @@ fail() { echo "e2e: $1" >&2; exit 1; }
 form=$(fetch -L -o /dev/null -w '%{url_effective}' "$base/module.php/ucoreleasetest/rules")
 page=$(fetch -L "$form" --data-urlencode username=admin --data-urlencode password=admin)
 
-grep -q '<select name="sp"' <<< "$page" || fail "no rules view after the admin login"
+grep -q 'class="urt-tab"' <<< "$page" || fail "no rules view after the admin login"
+grep -q 'ucoreleasetest/simulate/filter' <<< "$page" || fail "the tabs do not link the filter test"
 for expected in 'core:AttributeAdd (41)' 'core:AttributeAlter (42)' 'sandboxMarker'; do
     grep -q "$expected" <<< "$page" || fail "the rules view does not list '$expected'"
 done

@@ -1,26 +1,18 @@
 {% set pagetitle = 'Release simulator'|trans %}
 {% set frontpage_section = 'ucoreleasetest' %}
-{% extends "base.twig" %}
+{% set workspace_tab = 'simulate' %}
+{% extends "@ucoreleasetest/workspace.twig" %}
 
-{% block content %}
+{% block workspace %}
     {%- import "@ucoreleasetest/includes/macros.twig" as macros %}
-    {%- include "@admin/includes/menu.twig" %}
-
-    <h2>{{ pagetitle }}</h2>
 
     <div class="message-box warning">
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
 
-    <p><a href="{{ moduleURL('ucoreleasetest/simulate/filter', sp is null ? {} : {'sp': sp}) }}">{{ 'Test a single filter'|trans }}</a></p>
-
     <form method="post" class="pure-form pure-form-stacked">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
-        <select name="sp" id="ucoreleasetest-sp">
-            <option value=""{% if sp is null %} selected{% endif %}>{{ 'Pick a service provider'|trans }}</option>
-            {%- include "@ucoreleasetest/includes/sp-options.twig" %}
-        </select>
+        <input type="hidden" name="sp" value="{{ sp }}">
 
         {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
         <p>{{ 'Submit to get more empty rows.'|trans }}</p>

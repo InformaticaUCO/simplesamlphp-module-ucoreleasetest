@@ -143,7 +143,8 @@ final class SimulatorController
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['csrf'] = $this->token()->value();
-        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
+        $t->data['spq'] = SpPicker::term($request);
         $t->data['sp'] = $sp;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
         $t->data['missingSp'] = $posted && $fill === null && $sp === null;
@@ -261,7 +262,8 @@ final class SimulatorController
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['csrf'] = $this->token()->value();
-        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
+        $t->data['spq'] = SpPicker::term($request);
         $t->data['sp'] = $sp;
         $t->data['chain'] = array_map(
             static fn (DescribedFilter $f): array => [
