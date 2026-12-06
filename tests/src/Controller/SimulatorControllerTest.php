@@ -760,7 +760,6 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-
     public function testTestAFilterMarksANameIdFromANonReproducibleFilterAsNotReproducible(): void
     {
         $controller = $this->controller(['nonreproducible.add' => ['saml:AttributeNameID']]);

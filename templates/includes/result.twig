@@ -3,20 +3,31 @@
 <a class="urt-by" href="#{{ ref.step }}" data-urt-step="{{ ref.step }}">{{ ref.label }}</a>
 {%- endmacro -%}
 
-{#- A standard SAML format shows its last segment, the URN stays in the tooltip -#}
-{%- macro format(urn, label = null) -%}
-<code title="{{ label is null ? urn : label ~ ' ' ~ urn }}">{{ urn matches '/^urn:oasis:names:tc:SAML:[12]\\.[01]:(nameid|attrname)-format:[^:]+$/' ? urn|split(':')|last : urn }}</code>
+{#- A standard SAML format shows its last segments, the URN stays in the tooltip -#}
+{%- macro standard(urn) -%}
+{{ urn matches '/^urn:oasis:names:tc:SAML:[12]\\.[01]:(nameid|attrname)-format:[^:]+$/' ? 1 }}
+{%- endmacro -%}
+
+{%- macro format(urn) -%}
+<code title="{{ urn }}">{{ _self.standard(urn) is not empty ? urn|split(':')|last : urn }}</code>
+{%- endmacro -%}
+
+{%- macro notes(nameId) -%}
+{%- if nameId.by is not null %} {{ _self.by(nameId.by) }}{% endif %}
+{%- if nameId.example and nameId.format != 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient' %} <span class="urt-example">{{ 'Not reproducible'|trans }}</span>{% endif %}
+{%- endmacro -%}
+
+{%- macro unmet(nameId) -%}
+{%- if nameId.by is null and nameId.requested != nameId.format %} <span class="urt-nameid-warn">{{ (nameId.origin == 'sp' ? 'SP requests %format%' : 'IdP requests %format%')|trans({'%format%': _self.format(nameId.requested)})|raw }}</span>{% endif %}
 {%- endmacro -%}
 
 {%- macro nameId(nameId, attr) -%}
-{%- set unmet = nameId.by is null and nameId.requested != nameId.format %}
+{%- set unmet = _self.unmet(nameId) %}
 {%- set origins = {'sp': 'SP', 'idp': 'IdP', 'default': 'default'|trans} %}
 <dl class="urt-nameid" {{ attr }}="{{ nameId.format }}">
-<dt>NameID</dt><dd>{{ macros.val(nameId.value, false) }}
-{%- if nameId.by is not null %} {{ _self.by(nameId.by) }}{% endif %}
-{%- if nameId.example and nameId.format != 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient' %} <span class="urt-example">{{ 'Not reproducible'|trans }}</span>{% endif %}</dd>
+<dt>NameID</dt><dd>{{ macros.val(nameId.value, false) }}{{ _self.notes(nameId) }}</dd>
 <dt>{{ 'Format'|trans }}</dt><dd>{{ _self.format(nameId.format) }}
-{%- if unmet %} <span class="urt-nameid-warn">{{ (nameId.origin == 'sp' ? 'SP requests %format%' : 'IdP requests %format%')|trans({'%format%': _self.format(nameId.requested)})|raw }}</span>
+{%- if unmet is not empty %}{{ unmet }}
 {%- elseif nameId.origin is not null %} <span class="urt-nameid-origin">{{ origins[nameId.origin] }}</span>
 {%- endif %}</dd>
 </dl>
@@ -26,7 +37,7 @@
 {%- macro open(name, attrs = []) -%}
 <span class="urt-xt">&lt;{{ name }}</span>
 {%- for attr in attrs %} <span class="urt-xa{% if attr[2] is defined %} urt-xa--{{ attr[2] }}{% endif %}">{{ attr[0] }}=
-{%- set short = attr[1] matches '/^urn:oasis:names:tc:SAML:[12]\\.[01]:(nameid|attrname)-format:[^:]+$/' -%}
+{%- set short = _self.standard(attr[1]) is not empty -%}
 <span class="urt-xs"{% if short %} title="{{ attr[1] }}"{% endif %}>"{{ short ? '…' ~ attr[1]|split(':')|slice(-2)|join(':') : attr[1] }}"</span>{% if loop.last %}<span class="urt-xt">&gt;</span>{% endif %}</span>
 {%- endfor %}{% if attrs is empty %}<span class="urt-xt">&gt;</span>{% endif %}
 {%- endmacro -%}
@@ -131,13 +142,8 @@
 <div class="urt-xl">{{ _self.open('Subject') }}</div>
 <div class="urt-xc">
 <div class="urt-xl" data-saml-nameid="{{ nameId.format }}">{{ _self.open('NameID', [['Format', nameId.format]]) }}{{ macros.val(nameId.value, false) }}{{ _self.close('NameID') }}
-{%- set unmet = nameId.by is null and nameId.requested != nameId.format %}
-{%- set example = nameId.example and nameId.format != 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient' %}
-{%- if nameId.by is not null or unmet or example %} <span class="urt-xnote">
-{%- if nameId.by is not null %}{{ _self.by(nameId.by) }}{% endif %}
-{%- if example %}<span class="urt-example">{{ 'Not reproducible'|trans }}</span>{% endif %}
-{%- if unmet %}<span class="urt-nameid-warn">{{ (nameId.origin == 'sp' ? 'SP requests %format%' : 'IdP requests %format%')|trans({'%format%': _self.format(nameId.requested)})|raw }}</span>{% endif %}
-</span>{% endif %}</div>
+{%- set notes = (_self.notes(nameId) ~ _self.unmet(nameId))|trim %}
+{%- if notes is not empty %} <span class="urt-xnote">{{ notes|raw }}</span>{% endif %}</div>
 </div>
 <div class="urt-xl">{{ _self.close('Subject') }}</div>
 {%- endif %}
