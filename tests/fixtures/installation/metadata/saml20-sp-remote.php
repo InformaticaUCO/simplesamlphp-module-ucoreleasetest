@@ -1,6 +1,7 @@
 <?php
 
 $metadata['https://sp-one.example.org/sp'] = [
+    'name' => ['en' => 'Library portal', 'es' => 'Portal de biblioteca'],
     'AssertionConsumerService' => 'https://sp-one.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-one.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
@@ -10,6 +11,7 @@ $metadata['https://sp-one.example.org/sp'] = [
 ];
 
 $metadata['https://sp-two.example.org/sp'] = [
+    'UIInfo' => ['DisplayName' => ['en' => 'Staff intranet']],
     'AssertionConsumerService' => 'https://sp-two.example.org/sp/acs',
     'SingleLogoutService' => 'https://sp-two.example.org/sp/slo',
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
@@ -120,5 +122,20 @@ $metadata['https://sp-five.example.org/sp'] = [
     'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
     'authproc' => [
         61 => ['class' => 'core:AttributeAdd', '%name' => 'Mark as reviewed', 'reviewed' => ['yes']],
+    ],
+];
+
+// Configuration the rules view must mask or escape
+$metadata['https://sp-secret.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-secret.example.org/sp/acs',
+    'authproc' => [
+        40 => [
+            'class' => 'ldap:AttributeAddFromLDAP',
+            'ldap.hostname' => 'ldap.example.org',
+            'ldap.password' => 'fixture-bind-password',
+        ],
+        41 => ['class' => 'core:AttributeAdd', 'note' => ['<b>not markup</b>']],
+        42 => ['class' => 'core:PHP', 'code' => "\$attributes['x'] = ['<i>y</i>'];\n"],
+        43 => ['class' => 'core:AttributeAdd', 'apiToken' => ['fixture-api-token']],
     ],
 ];

@@ -7,9 +7,9 @@ namespace SimpleSAML\Module\ucoreleasetest\Engine;
 use SimpleSAML\Auth\ProcessingChain;
 use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
-use SimpleSAML\Error\CriticalConfigurationError;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use Throwable;
 
 use function array_diff_key;
@@ -17,12 +17,14 @@ use function array_filter;
 use function array_key_exists;
 use function array_key_first;
 use function array_keys;
+use function array_map;
 use function array_slice;
 use function array_values;
 use function count;
 use function in_array;
 use function is_array;
 use function is_string;
+use function ksort;
 use function method_exists;
 use function min;
 use function sprintf;
@@ -54,17 +56,9 @@ final class ChainEngine
      */
     public function run(string $spEntityId, array $attributes): ChainResult
     {
-        $idpEntityId = (string) array_key_first($this->metadata->getList(self::IDP_HOSTED));
+        $idpEntityId = $this->idpEntityId();
         $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
-        try {
-            $spMetadata = $this->metadata->getMetaData($spEntityId, self::SP_REMOTE);
-        } catch (MetadataNotFound) {
-            throw new UnknownEntityException(sprintf(
-                "The SP '%s' is not in the %s metadata.",
-                $spEntityId,
-                self::SP_REMOTE,
-            ));
-        }
+        $spMetadata = $this->spMetadata($spEntityId);
 
         $nameErrors = [];
         $configured = $this->mergedChain($nameErrors, [
@@ -135,16 +129,104 @@ final class ChainEngine
     }
 
 
+    /**
+     * The chain of an SP, or the config and IdP part of every chain when $spEntityId is null, loading each filter to find the ones that fail, without running them.
+     *
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function describe(?string $spEntityId): ChainDescription
+    {
+        $idpEntityId = $this->idpEntityId();
+        $idpMetadata = $this->metadata->getMetaData($idpEntityId, self::IDP_HOSTED);
+        $chains = [
+            'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
+            $idpEntityId => $idpMetadata['authproc'] ?? [],
+        ];
+        if ($spEntityId !== null) {
+            $chains[$spEntityId] = $this->spMetadata($spEntityId)['authproc'] ?? [];
+        }
+
+        $errors = [];
+        $filters = [];
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
+        foreach ($this->mergedChain($errors, $chains) as [$entry, $filterConfig]) {
+            $skipReason = $skipList->reasonFor($entry->class);
+            $loadError = null;
+            if ($skipReason === null) {
+                try {
+                    $this->build($entry->priority, $filterConfig);
+                } catch (Throwable $e) {
+                    $loadError = $e->getMessage();
+                }
+            }
+            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
+        }
+
+        return new ChainDescription($idpEntityId, $filters, $errors);
+    }
+
+
+    /**
+     * @return list<string> The entity IDs of the SPs in the metadata
+     */
+    public function serviceProviders(): array
+    {
+        return array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE)));
+    }
+
+
+    /**
+     * @return array<string, list<string>> Each SP entity ID with its display names, English first
+     */
+    public function serviceProviderNames(): array
+    {
+        $names = [];
+        foreach ($this->metadata->getList(self::SP_REMOTE) as $entityId => $metadata) {
+            $found = [];
+            foreach ([$metadata['name'] ?? null, $metadata['UIInfo']['DisplayName'] ?? null] as $source) {
+                if (is_string($source)) {
+                    $found[] = $source;
+                } elseif (is_array($source)) {
+                    ksort($source);
+                    // English first: it is the one shown
+                    $source = ['en' => $source['en'] ?? null] + $source;
+                    $found = [...$found, ...array_filter($source, is_string(...))];
+                }
+            }
+            $names[(string) $entityId] = array_values(array_unique($found));
+        }
+
+        return $names;
+    }
+
+
+    private function idpEntityId(): string
+    {
+        return (string) array_key_first($this->metadata->getList(self::IDP_HOSTED));
+    }
+
+
+    /**
+     * @return array<mixed>
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException
+     */
+    private function spMetadata(string $spEntityId): array
+    {
+        try {
+            return $this->metadata->getMetaData($spEntityId, self::SP_REMOTE);
+        } catch (MetadataNotFound) {
+            throw new UnknownEntityException(sprintf(
+                "The SP '%s' is not in the %s metadata.",
+                $spEntityId,
+                self::SP_REMOTE,
+            ));
+        }
+    }
+
+
     private function moduleConfig(): Configuration
     {
-        if ($this->moduleConfig !== null) {
-            return $this->moduleConfig;
-        }
-        try {
-            return Configuration::getConfig('module_ucoreleasetest.php');
-        } catch (CriticalConfigurationError) {
-            return Configuration::loadFromArray([]);
-        }
+        return $this->moduleConfig ?? ModuleConfig::load();
     }
 
 
