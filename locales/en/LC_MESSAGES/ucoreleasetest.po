@@ -354,3 +354,33 @@ msgstr "Values, one per line"
 
 msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
 msgstr "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
+
+msgid "Before the SP filters"
+msgstr "Before the SP filters"
+
+msgid "No filter outside the SP's own runs: these are the entered attributes."
+msgstr "No filter outside the SP's own runs: these are the entered attributes."
+
+msgid "The attributes after %filter%, the last filter that is not the SP's own."
+msgstr "The attributes after %filter%, the last filter that is not the SP's own."
+
+msgid "No attributes."
+msgstr "No attributes."
+
+msgid "SAML attribute statement"
+msgstr "SAML attribute statement"
+
+msgid "As the IdP would encode it for this SP. It is not signed or sent."
+msgstr "As the IdP would encode it for this SP. It is not signed or sent."
+
+msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
+msgstr "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
+
+msgid "Name format"
+msgstr "Name format"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Encoding"
+msgstr "Encoding"

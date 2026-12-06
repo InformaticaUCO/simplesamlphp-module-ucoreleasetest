@@ -125,6 +125,72 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testTheBeforeSpViewShowsTheAttributesAfterTheLastFilterThatIsNotTheSps(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [
+            ['uid', 'staff01'],
+            ['eduPersonAffiliation', 'staff'],
+        ]));
+
+        // The last non-SP filter is the installation's own one, at priority 90; the SP's 95 has not run yet
+        $this->assertMatchesRegularExpression(
+            '#<section id="before-sp">(?:(?!</section>).)*after(?:(?!</section>).)*\(90\)'
+            . '(?:(?!</section>).)*<code>chainOrder</code>: <code>config</code>, <code>idp</code>, <code>sp</code>#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#<section id="before-sp">(?:(?!</section>).)*staffOnly#s', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="staffOnly"#', $html);
+    }
+
+
+    public function testTheSamlViewShowsNamesNameFormatAndValuesAsTheIdpEncodesThem(): void
+    {
+        $html = $this->html($this->simulate(self::SP_TWO, [
+            ['uid', 'staff01'],
+            ['sn', 'Example'],
+            ['mail', 'staff01@example.org'],
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#<section id="saml">(?:(?!</section>).)*urn:oasis:names:tc:SAML:2\.0:attrname-format:basic#s',
+            $html,
+        );
+        // SP encoding base64 for uid, IdP encoding base64 for sn, plain mail
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="uid">(?:(?!</tr>).)*base64(?:(?!</tr>).)*<code>c3RhZmYwMQ==</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="sn">(?:(?!</tr>).)*<code>RXhhbXBsZQ==</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<tr data-saml-attribute="mail">(?:(?!</tr>).)*<code>staff01@example\.org</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testTheSamlViewUsesTheUriNameFormatByDefault(): void
+    {
+        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<section id="saml">(?:(?!</section>).)*urn:oasis:names:tc:SAML:2\.0:attrname-format:uri#s',
+            $html,
+        );
+    }
+
+
+    public function testNeitherViewIsShownWhenTheChainFails(): void
+    {
+        $html = $this->html($this->simulate('https://sp-throws.example.org/sp', self::STUDENT));
+
+        $this->assertStringNotContainsString('id="before-sp"', $html);
+        $this->assertStringNotContainsString('id="saml"', $html);
+    }
+
+
     public function testTheTraceMarksFiltersWhosePreconditionWasFalse(): void
     {
         $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\Controller;
 
+use InvalidArgumentException;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\BadRequest;
 use SimpleSAML\Error\NotFound;
@@ -21,6 +22,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
+use SimpleSAML\Module\ucoreleasetest\Saml\AttributeStatement;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
@@ -111,7 +113,7 @@ final class SimulatorController
         $result = null;
         if ($posted && $sp !== null) {
             try {
-                $result = $this->present($engine->run($sp, $this->attributes($rows)), $sp);
+                $result = $this->present($engine, $engine->run($sp, $entered = $this->attributes($rows)), $sp, $entered);
             } catch (UnknownEntityException $e) {
                 throw new NotFound($e->getMessage());
             }
@@ -206,13 +208,14 @@ final class SimulatorController
 
 
     /**
+     * @param array<string, list<string>> $entered
      * @return array{
      *     downloadable: bool,
      *     released: list<array{name: string, values: list<array{value: string, producer: string|null}>}>,
      *     ...
      * }
      */
-    private function present(ChainResult $result, string $sp): array
+    private function present(ChainEngine $engine, ChainResult $result, string $sp, array $entered): array
     {
         $errors = ['load' => [], 'name' => []];
         $failures = [];
@@ -280,15 +283,71 @@ final class SimulatorController
             ];
         }
 
+        $beforeSp = null;
+        $saml = null;
+        if ($result->chainRan && !$failed) {
+            $beforeSp = $this->beforeSp($result, $sp, $entered);
+            $saml = $this->saml($engine, $result, $sp);
+        }
+
         return [
             'chainRan' => $result->chainRan,
             'downloadable' => $result->chainRan && !$failed,
             'failed' => $failed,
+            'beforeSp' => $beforeSp,
+            'saml' => $saml,
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
             'released' => $released,
             'trace' => $trace,
         ];
+    }
+
+
+    /**
+     * The attributes after the last filter that is not the SP's own, read from the trace: no second run.
+     * Filters of the SP with a lower priority number have already run by then.
+     *
+     * @param array<string, list<string>> $entered
+     * @return array{after: string|null, attributes: array<string, list<string>>}
+     */
+    private function beforeSp(ChainResult $result, string $sp, array $entered): array
+    {
+        $last = null;
+        foreach ($result->trace as $entry) {
+            if ($entry->filter->origin !== $sp) {
+                $last = $entry;
+            }
+        }
+
+        return $last === null
+            ? ['after' => null, 'attributes' => $this->displayAttributes($entered)]
+            : ['after' => $last->filter->label(), 'attributes' => $this->displayAttributes($last->attributes)];
+    }
+
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function saml(ChainEngine $engine, ChainResult $result, string $sp): array
+    {
+        [$idpMetadata, $spMetadata] = $engine->metadataFor($sp);
+        try {
+            $statement = AttributeStatement::build(
+                $idpMetadata,
+                $spMetadata,
+                $this->displayAttributes($result->attributes),
+            );
+        } catch (InvalidArgumentException $e) {
+            throw new BadRequest($e->getMessage());
+        }
+
+        $attributes = [];
+        foreach ($statement->attributes as $name => $values) {
+            $attributes[] = ['name' => (string) $name, 'encoding' => $statement->encodings[$name], 'values' => $values];
+        }
+
+        return ['nameFormat' => $statement->nameFormat, 'included' => $statement->included, 'attributes' => $attributes];
     }
 
 
