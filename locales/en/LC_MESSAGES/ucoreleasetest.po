@@ -351,3 +351,6 @@ msgstr "No filter produced a NameID of the format %format%: a random transient v
 
 msgid "No filter produced a NameID: a random transient value is sent."
 msgstr "No filter produced a NameID: a random transient value is sent."
+
+msgid "Subject NameID"
+msgstr "Subject NameID"

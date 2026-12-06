@@ -636,6 +636,58 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testAStepThatSetsTheNameIdShowsItAndIsNotQuiet(): void
+    {
+        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-step[^"]*" id="urt-step-[0-9a-f]{10}" data-urt-step-id="[^"]*">'
+            . '<span class="urt-prio">72</span>.*?saml:PersistentNameID.*?'
+            . '<li class="urt-diff urt-diff--add" data-urt-step-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '.*?NameID.*?<code class="urt-val">[0-9a-f]{40}</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testTheSamlViewShowsTheNameIdInTheSubject(): void
+    {
+        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+
+        $this->assertMatchesRegularExpression(
+            '#id="urt-r-panel-saml".*?<p class="urt-caption" data-saml-nameid="' . preg_quote(self::PERSISTENT, '#')
+            . '">Subject NameID.*?<code class="urt-val">[0-9a-f]{40}</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testTheSamlSubjectIsTranslated(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->simulate(self::SP_IDENTIFIERS, [['uid', 'student01']]));
+
+        $this->assertStringContainsString('NameID del sujeto', $html);
+    }
+
+
+    public function testTestAFilterShowsTheNameIdTheFilterProduces(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "saml:AttributeNameID", "identifyingAttribute": "uid", "Format": "'
+                . self::PERSISTENT . '"}',
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '.*?<code class="urt-val">student01</code>#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#class="urt-nameid".*?urt-example#s', $html);
+    }
+
+
     public function testADeniedLoginShowsNoNameId(): void
     {
         $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
