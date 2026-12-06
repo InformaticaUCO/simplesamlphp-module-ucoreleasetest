@@ -12,6 +12,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
+use SimpleSAML\Module\ucoreleasetest\Engine\NameSource;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
@@ -32,6 +33,8 @@ final class ChainEngineTest extends TestCase
     private const string SP_THREE = 'https://sp-three.example.org/sp';
 
     private const string SP_FOUR = 'https://sp-four.example.org/sp';
+
+    private const string SP_FIVE = 'https://sp-five.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
 
@@ -413,5 +416,170 @@ final class ChainEngineTest extends TestCase
             array_values(array_unique(array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped))),
         );
         $this->assertArrayNotHasKey('marker', $result->attributes);
+    }
+
+
+    /**
+     * @param array<string, array<int, string|array{string, string}>> $names
+     */
+    private function simulateNamed(string $spEntityId, array $names, ?bool $supportsName = null): ChainResult
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => $names]),
+            $supportsName,
+        );
+
+        return $engine->run($spEntityId, self::USER);
+    }
+
+
+    /**
+     * @return list<string>
+     */
+    private function nameMessages(ChainResult $result): array
+    {
+        return array_values(array_map(
+            static fn (FilterError $e): string => $e->message,
+            array_filter($result->errors, static fn (FilterError $e): bool => $e->stage === FilterError::NAME),
+        ));
+    }
+
+
+    private function filterAt(ChainResult $result, string $origin, int $priority): FilterEntry
+    {
+        foreach ($result->filters as $filter) {
+            if ($filter->origin === $origin && $filter->priority === $priority) {
+                return $filter;
+            }
+        }
+
+        $this->fail("No filter at $origin / $priority");
+    }
+
+
+    public function testFiltersWithoutNameOrConfigAreUnnamedAndShownAsClassPlusPriority(): void
+    {
+        $filter = $this->filterAt($this->simulateNamed(self::SP_TWO, []), 'authproc.idp', 50);
+
+        $this->assertNull($filter->name);
+        $this->assertSame(NameSource::None, $filter->nameSource);
+        $this->assertSame('core:AttributeAdd (50)', $filter->label());
+    }
+
+
+    public function testANameFromTheModuleConfigIsKeyedByOriginAndPriority(): void
+    {
+        $result = $this->simulateNamed(self::SP_TWO, [
+            'authproc.idp' => [50 => 'Everyone is a member'],
+            self::SP_TWO => [95 => 'Staff marker'],
+        ]);
+
+        $idp = $this->filterAt($result, 'authproc.idp', 50);
+        $this->assertSame('Everyone is a member', $idp->name);
+        $this->assertSame(NameSource::Config, $idp->nameSource);
+        $this->assertSame('Everyone is a member', $idp->label());
+        $this->assertSame('Staff marker', $this->filterAt($result, self::SP_TWO, 95)->name);
+        $this->assertNull($this->filterAt($result, self::IDP, 60)->name);
+        $this->assertSame([], $this->nameMessages($result));
+    }
+
+
+    public function testAConfiguredNameWithTheExpectedClassIsAccepted(): void
+    {
+        $result = $this->simulateNamed(self::SP_TWO, [
+            self::IDP => [65 => ['saml:SubjectID', 'Subject ID']],
+        ]);
+
+        $this->assertSame('Subject ID', $this->filterAt($result, self::IDP, 65)->name);
+        $this->assertSame([], $this->nameMessages($result));
+    }
+
+
+    public function testAConfiguredClassThatDoesNotMatchIsAnError(): void
+    {
+        $result = $this->simulateNamed(self::SP_TWO, [
+            self::IDP => [65 => ['core:AttributeAlter', 'Subject ID']],
+        ]);
+
+        $this->assertSame(
+            ["The name 'Subject ID' for filter " . self::IDP . " at priority 65 expects class "
+                . "'core:AttributeAlter', but the filter is 'saml:SubjectID'."],
+            $this->nameMessages($result),
+        );
+    }
+
+
+    public function testAConfiguredNameWithNoFilterAtThatOriginAndPriorityIsAnError(): void
+    {
+        $result = $this->simulateNamed(self::SP_TWO, [
+            'authproc.idp' => [51 => 'Ghost'],
+        ]);
+
+        $this->assertSame(
+            ["The name 'Ghost' is configured for authproc.idp at priority 51, but there is no filter there."],
+            $this->nameMessages($result),
+        );
+    }
+
+
+    public function testNamesOfOriginsOutsideTheChainAreNotChecked(): void
+    {
+        $result = $this->simulateNamed(self::SP_TWO, [self::SP_ONE => [70 => 'Limit']]);
+
+        $this->assertSame([], $this->nameMessages($result));
+    }
+
+
+    public function testWhenSupportedTheNameComesFromTheFiltersOwnConfig(): void
+    {
+        $result = $this->simulateNamed(self::SP_FIVE, [
+            self::SP_FIVE => [61 => 'Ignored config name'],
+        ], true);
+
+        $filter = $this->filterAt($result, self::SP_FIVE, 61);
+        $this->assertSame('Mark as reviewed', $filter->name);
+        $this->assertSame(NameSource::FilterOption, $filter->nameSource);
+        $this->assertSame([], $this->nameMessages($result));
+    }
+
+
+    public function testWhenSupportedFiltersWithoutNameOptionFallBackToTheModuleConfig(): void
+    {
+        $result = $this->simulateNamed(self::SP_FIVE, ['authproc.idp' => [50 => 'From config']], true);
+
+        $filter = $this->filterAt($result, 'authproc.idp', 50);
+        $this->assertSame('From config', $filter->name);
+        $this->assertSame(NameSource::Config, $filter->nameSource);
+    }
+
+
+    public function testANameOptionWithoutSimpleSamlPhpSupportIsAnError(): void
+    {
+        $result = $this->simulateNamed(self::SP_FIVE, [], false);
+
+        $filter = $this->filterAt($result, self::SP_FIVE, 61);
+        $this->assertNull($filter->name);
+        $this->assertSame(NameSource::None, $filter->nameSource);
+        $this->assertSame(
+            ["The filter " . self::SP_FIVE . " at priority 61 (core:AttributeAdd) has '%name', but this "
+                . "SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute."],
+            $this->nameMessages($result),
+        );
+    }
+
+
+    public function testSupportIsDetectedFromTheInstalledFilterClassByDefault(): void
+    {
+        $supported = method_exists(\SimpleSAML\Auth\ProcessingFilter::class, 'getFilterName');
+
+        $result = $this->simulateNamed(self::SP_FIVE, []);
+
+        $this->assertCount($supported ? 0 : 1, $this->nameMessages($result));
+        $this->assertSame(
+            $supported ? 'Mark as reviewed' : null,
+            $this->filterAt($result, self::SP_FIVE, 61)->name,
+        );
     }
 }

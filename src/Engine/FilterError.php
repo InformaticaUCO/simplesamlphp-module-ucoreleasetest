@@ -15,6 +15,8 @@ final readonly class FilterError
 
     public const string RUN = 'run';
 
+    public const string NAME = 'name';
+
 
     /**
      * @param string $stage One of the stage constants

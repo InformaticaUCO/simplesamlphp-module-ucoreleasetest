@@ -16,6 +16,27 @@ $result->attributes; // what the SP receives
 $result->filters;    // origin, priority and class of each filter, in run order
 ```
 
+## Filter names
+
+Every filter of the result has a name and the source of that name (`$filter->name`, `$filter->nameSource`).
+There are three sources, tried in this order:
+
+1. `%name` in the filter's own configuration, when the installed SimpleSAMLphp supports it. Support is detected with
+   `method_exists(ProcessingFilter::class, 'getFilterName')`, not by version, so a patched SimpleSAMLphp works.
+2. The `names` map of `module_ucoreleasetest.php`, by origin and priority. A value is a name, or
+   `[expected class, name]` to detect that the filter at that priority changed and the name went stale.
+3. None: the filter is unnamed and `$filter->label()` gives its class plus priority.
+
+Name mistakes are errors in `$result->errors`, not exceptions:
+
+- `%name` on a filter when SimpleSAMLphp does not support it. Filters such as `core:AttributeAdd` treat unknown keys
+  as attributes, so the name would be released to the SP.
+- A configured name with no filter at that origin and priority.
+- A configured class that does not match the filter's.
+
+Two filters at the same priority in one PHP array replace each other before the module sees them, so the engine
+cannot detect it.
+
 ## Skipped filters
 
 Filters that redirect, end the process or touch real systems are removed before they are built, so a simulation

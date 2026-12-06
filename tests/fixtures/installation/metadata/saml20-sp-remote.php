@@ -103,3 +103,12 @@ $metadata['https://sp-four.example.org/sp'] = [
         88 => ['class' => 'core:AttributeAdd', 'marker' => ['added']],
     ],
 ];
+
+$metadata['https://sp-five.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-five.example.org/sp/acs',
+    'SingleLogoutService' => 'https://sp-five.example.org/sp/slo',
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+    'authproc' => [
+        61 => ['class' => 'core:AttributeAdd', '%name' => 'Mark as reviewed', 'reviewed' => ['yes']],
+    ],
+];

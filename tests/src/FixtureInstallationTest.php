@@ -27,7 +27,7 @@ final class FixtureInstallationTest extends TestCase
     }
 
 
-    public function testTheFixtureInstallationHostsAnIdpAndThreeSps(): void
+    public function testTheFixtureInstallationHostsAnIdpAndSps(): void
     {
         $handler = MetaDataStorageHandler::getMetadataHandler();
 
@@ -36,9 +36,9 @@ final class FixtureInstallationTest extends TestCase
             array_keys($handler->getList('saml20-idp-hosted')),
         );
         $sps = array_keys($handler->getList('saml20-sp-remote'));
-        $this->assertContains('https://sp-one.example.org/sp', $sps);
-        $this->assertContains('https://sp-two.example.org/sp', $sps);
-        $this->assertContains('https://sp-three.example.org/sp', $sps);
+        foreach (['one', 'two', 'three', 'four', 'five'] as $name) {
+            $this->assertContains("https://sp-$name.example.org/sp", $sps);
+        }
     }
 
 
