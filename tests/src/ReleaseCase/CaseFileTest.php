@@ -10,6 +10,7 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 
 use function array_map;
+use function file_get_contents;
 use function file_put_contents;
 use function sys_get_temp_dir;
 use function tempnam;
@@ -104,5 +105,190 @@ final class CaseFileTest extends TestCase
         $this->expectException(CaseFileException::class);
 
         CaseFile::casesIn(self::CASES . '/no-such-dir');
+    }
+
+
+    /**
+     * @return list<\SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase>
+     */
+    private function parse(string $yaml): array
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'case');
+        file_put_contents($path, $yaml);
+
+        try {
+            return CaseFile::casesIn($path);
+        } finally {
+            unlink($path);
+        }
+    }
+
+
+    private function assertRejected(string $yaml, string ...$fragments): void
+    {
+        try {
+            $this->parse($yaml);
+            $this->fail('The case file should have been rejected.');
+        } catch (CaseFileException $e) {
+            foreach ($fragments as $fragment) {
+                $this->assertStringContainsString($fragment, $e->getMessage());
+            }
+        }
+    }
+
+
+    public function testTheOptionalKeysDefaultToExactUnorderedComparison(): void
+    {
+        $cases = $this->parse("cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    expected: {uid: [a]}\n");
+
+        $this->assertEquals(
+            new ReleaseCase('', 'c', 's', ['uid' => ['a']], ['uid' => ['a']]),
+            $this->withoutFile($cases[0]),
+        );
+        $this->assertFalse($cases[0]->subset);
+        $this->assertFalse($cases[0]->ordered);
+        $this->assertSame([], $cases[0]->absent);
+        $this->assertNull($cases[0]->description);
+    }
+
+
+    private function withoutFile(ReleaseCase $case): ReleaseCase
+    {
+        return new ReleaseCase('', $case->name, $case->spEntityId, $case->attributes, $case->expected);
+    }
+
+
+    public function testEveryKeyOfACaseIsRead(): void
+    {
+        $cases = $this->parse(
+            "cases:\n  c:\n    description: Staff do not get the id\n    sp: s\n    attributes: {uid: [a]}\n"
+            . "    expected: {uid: [a]}\n    absent: [mail, eduPersonTargetedID]\n    mode: subset\n"
+            . "    ordered: true\n",
+        );
+
+        $this->assertSame('Staff do not get the id', $cases[0]->description);
+        $this->assertSame(['mail', 'eduPersonTargetedID'], $cases[0]->absent);
+        $this->assertTrue($cases[0]->subset);
+        $this->assertTrue($cases[0]->ordered);
+    }
+
+
+    public function testExpectedMayBeLeftOutWhenTheCaseOnlyListsAbsentAttributes(): void
+    {
+        $cases = $this->parse("cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    absent: [mail]\n");
+
+        $this->assertSame([], $cases[0]->expected);
+    }
+
+
+    public function testACaseTakesItsUserFromTheSharedFixtures(): void
+    {
+        $cases = $this->parse(
+            "users:\n  student:\n    uid: [student01]\n    mail: [student01@example.org]\n"
+            . "cases:\n  a:\n    sp: s\n    user: student\n    expected: {uid: [student01]}\n"
+            . "  b:\n    sp: t\n    user: student\n    expected: {}\n",
+        );
+
+        $this->assertSame(['uid' => ['student01'], 'mail' => ['student01@example.org']], $cases[0]->attributes);
+        $this->assertSame($cases[0]->attributes, $cases[1]->attributes);
+    }
+
+
+    public function testAnUnknownUserFixtureNamesFileCaseAndPath(): void
+    {
+        $this->assertRejected(
+            "users:\n  student: {uid: [a]}\ncases:\n  c:\n    sp: s\n    user: studnet\n    expected: {}\n",
+            'studnet',
+            "case 'c'",
+            '/cases/c/user',
+        );
+    }
+
+
+    public function testACaseWithBothUserAndAttributesIsRejected(): void
+    {
+        $this->assertRejected(
+            "users:\n  student: {uid: [a]}\ncases:\n  c:\n    sp: s\n    user: student\n    attributes: {uid: [a]}\n",
+            "case 'c'",
+        );
+    }
+
+
+    public function testACaseWithNeitherUserNorAttributesIsRejected(): void
+    {
+        $this->assertRejected("cases:\n  c:\n    sp: s\n    expected: {}\n", "case 'c'");
+    }
+
+
+    public function testAnUnknownKeyIsRejectedWithFileCaseAndPath(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    expcted: {uid: [a]}\n",
+            "case 'c'",
+            '/cases/c',
+            'expcted',
+        );
+    }
+
+
+    public function testAnUnknownTopLevelKeyIsRejected(): void
+    {
+        $this->assertRejected("cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\nuser: {}\n", '/', 'user');
+    }
+
+
+    public function testAWrongTypeIsRejectedWithItsPath(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    ordered: yes please\n",
+            "case 'c'",
+            '/cases/c/ordered',
+        );
+    }
+
+
+    public function testAWrongModeIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    mode: partial\n",
+            '/cases/c/mode',
+        );
+    }
+
+
+    public function testAScalarWhereAListOfValuesGoesIsRejectedWithItsPath(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: a}\n",
+            '/cases/c/attributes/uid',
+        );
+    }
+
+
+    public function testAnAbsentAttributeThatIsNotAStringIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    absent: [[mail]]\n",
+            '/cases/c/absent/0',
+        );
+    }
+
+
+    public function testTheErrorNamesTheFileRelativeToTheCasesPath(): void
+    {
+        try {
+            CaseFile::casesIn(self::CASES . '/invalid');
+            $this->fail('The directory should have been rejected.');
+        } catch (CaseFileException $e) {
+            $this->assertStringStartsWith('typo.yaml: ', $e->getMessage());
+        }
+    }
+
+
+    public function testTheJsonSchemaShipsWithTheModule(): void
+    {
+        $schema = __DIR__ . '/../../../schema/release-cases.schema.json';
+
+        $this->assertJson((string) file_get_contents($schema));
     }
 }
