@@ -1,0 +1,70 @@
+{% macro attributeList(attributes) %}
+    <ul>
+        {%- for name, values in attributes %}
+        <li><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
+        {%- endfor %}
+    </ul>
+{% endmacro %}
+
+<h3>{{ 'Trace'|trans }}</h3>
+<table class="pure-table pure-table-bordered">
+    <thead>
+        <tr>
+            <th>{{ 'Priority'|trans }}</th>
+            <th>{{ 'Filter'|trans }}</th>
+            <th>{{ 'Origin'|trans }}</th>
+            <th>{{ 'Result'|trans }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {%- for filter in result.trace %}
+        <tr>
+            <td>{{ filter.priority }}</td>
+            <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
+            <td>
+                {%- if filter.originKind == 'config' -%}
+                    {{ 'Configuration (config.php)'|trans }}
+                {%- elseif filter.originKind == 'pasted' -%}
+                    {{ 'Pasted filter'|trans }}
+                {%- elseif filter.originKind == 'idp' -%}
+                    {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
+                {%- else -%}
+                    {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
+                {%- endif -%}
+            </td>
+            <td>
+                {%- if filter.status == 'precondition' %}
+                <p><strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}</p>
+                {%- elseif filter.status == 'skipped' %}
+                <p><strong>{{ 'Skipped'|trans }}</strong>: {{ filter.reason }}</p>
+                {%- elseif filter.status == 'failed' %}
+                <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
+                <p>{{ 'Attributes received'|trans }}</p>
+                {{ _self.attributeList(filter.failure.received ?? []) }}
+                {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
+                <p>{{ 'No changes'|trans }}</p>
+                {%- else %}
+                    {%- if filter.added is not empty %}
+                    <p><strong>{{ 'Added'|trans }}</strong></p>
+                    {{ _self.attributeList(filter.added) }}
+                    {%- endif %}
+                    {%- if filter.changed is not empty %}
+                    <p><strong>{{ 'Changed'|trans }}</strong></p>
+                    <ul>
+                        {%- for name, changes in filter.changed %}
+                        {%- for change in changes %}
+                        <li><code>{{ name }}</code>: <code>{{ change.from }}</code> &rarr; <code>{{ change.to }}</code></li>
+                        {%- endfor %}
+                        {%- endfor %}
+                    </ul>
+                    {%- endif %}
+                    {%- if filter.removed is not empty %}
+                    <p><strong>{{ 'Removed'|trans }}</strong></p>
+                    {{ _self.attributeList(filter.removed) }}
+                    {%- endif %}
+                {%- endif %}
+            </td>
+        </tr>
+        {%- endfor %}
+    </tbody>
+</table>

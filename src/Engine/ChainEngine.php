@@ -67,6 +67,47 @@ final class ChainEngine
             $spEntityId => $spMetadata['authproc'] ?? [],
         ]);
 
+        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $nameErrors);
+    }
+
+
+    /**
+     * Runs one filter on its own, built and run as in a chain: same builder, skip list and error handling.
+     * It sees the SP's metadata, but not the rest of the chain.
+     *
+     * @param array<mixed> $filterConfig The filter as written in an authproc array, class included
+     * @param array<string, mixed> $attributes The user's attributes
+     * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
+     */
+    public function runFilter(
+        string $spEntityId,
+        array $filterConfig,
+        array $attributes,
+        ?FilterEntry $entry = null,
+    ): ChainResult {
+        $idpMetadata = $this->metadata->getMetaData($this->idpEntityId(), self::IDP_HOSTED);
+        $spMetadata = $this->spMetadata($spEntityId);
+        $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
+        $entry ??= new FilterEntry('', 0, $class);
+
+        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata, []);
+    }
+
+
+    /**
+     * @param list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}> $configured
+     * @param array<string, mixed> $attributes
+     * @param array<mixed> $idpMetadata
+     * @param array<mixed> $spMetadata
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors
+     */
+    private function simulate(
+        array $configured,
+        array $attributes,
+        array $idpMetadata,
+        array $spMetadata,
+        array $nameErrors,
+    ): ChainResult {
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $entries = [];
         $skipped = [];

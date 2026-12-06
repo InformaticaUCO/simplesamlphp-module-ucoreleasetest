@@ -351,3 +351,48 @@ msgstr "Valores, uno por línea"
 
 msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
 msgstr "Si eduPersonPrincipalName tiene dominio (la parte tras la @), añade también el grupo realm-SCOPE y, para cada valor, un grupo llamado ATTRIBUTE-SCOPE-VALUE."
+
+msgid "Attributes after"
+msgstr "Atributos después"
+
+msgid "Attributes before"
+msgstr "Atributos antes"
+
+msgid "Filter of the chain"
+msgstr "Filtro de la cadena"
+
+msgid "No attributes."
+msgstr "Sin atributos."
+
+msgid "Or a filter pasted as JSON or YAML, which takes precedence"
+msgstr "O un filtro pegado como JSON o YAML, que tiene prioridad"
+
+msgid "Pasted filter"
+msgstr "Filtro pegado"
+
+msgid "Pick a filter"
+msgstr "Elige un filtro"
+
+msgid "Pick a filter or paste one."
+msgstr "Elige un filtro o pega uno."
+
+msgid "Show its filters"
+msgstr "Mostrar sus filtros"
+
+msgid "Simulate the whole chain of a service provider"
+msgstr "Simular la cadena completa de un proveedor de servicio"
+
+msgid "Test a filter"
+msgstr "Probar un filtro"
+
+msgid "Test a single filter"
+msgstr "Probar un solo filtro"
+
+msgid "Test the filter"
+msgstr "Probar el filtro"
+
+msgid "The pasted filter is not valid JSON or YAML."
+msgstr "El filtro pegado no es JSON ni YAML válido."
+
+msgid "The pasted filter needs a class."
+msgstr "El filtro pegado necesita una clase."

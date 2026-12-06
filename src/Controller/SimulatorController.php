@@ -14,10 +14,12 @@ use SimpleSAML\Module\ucoreleasetest\AccessGuard;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
+use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\FilterConfigParser;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
@@ -82,21 +84,14 @@ final class SimulatorController
 
     public function index(Request $request): Response
     {
-        $denied = $this->guard->check($request);
+        $denied = $this->enter($request);
         if ($denied !== null) {
             return $denied;
         }
-        // Before the login, so a disabled page does not reveal it exists
-        if (!$this->moduleConfig->getOptionalBoolean('enabled', true)) {
-            throw new NotFound();
-        }
-        $this->authUtils->requireAdmin();
-        // After the login, which is what gives the session its ID
-        $this->csrf ??= CsrfToken::forCurrentSession();
 
         $posted = $request->isMethod('POST');
         $input = $posted ? $request->request->all() : $request->query->all();
-        if ($posted && !$this->csrf->isValid($input['csrf'] ?? null)) {
+        if ($posted && !$this->token()->isValid($input['csrf'] ?? null)) {
             throw new BadRequest('The form token is missing or wrong: reload the simulator and try again.');
         }
         $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
@@ -115,13 +110,141 @@ final class SimulatorController
         $t = new Template($this->config, 'ucoreleasetest:simulate.twig');
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
-        $t->data['csrf'] = $this->csrf->value();
+        $t->data['csrf'] = $this->token()->value();
         $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
         $t->data['sp'] = $sp;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
         $t->data['missingSp'] = $posted && $sp === null;
         $t->data['result'] = $result;
 
+        return $this->withMenu($t);
+    }
+
+
+    /**
+     * Tests one filter alone on made-up attributes: one of the SP's chain or one pasted as JSON or YAML.
+     */
+    public function filter(Request $request): Response
+    {
+        $denied = $this->enter($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $posted = $request->isMethod('POST');
+        $input = $posted ? $request->request->all() : $request->query->all();
+        if ($posted && !$this->token()->isValid($input['csrf'] ?? null)) {
+            throw new BadRequest('The form token is missing or wrong: reload the filter test and try again.');
+        }
+        $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
+        $picked = is_string($input['filter'] ?? null) ? $input['filter'] : '';
+        $config = is_string($input['config'] ?? null) ? $input['config'] : '';
+        $rows = $this->rows($input['attributes'] ?? []);
+        $attributes = $this->attributes($rows);
+
+        $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
+        $chain = [];
+        $result = null;
+        $error = null;
+        try {
+            $chain = $sp === null ? [] : $engine->describe($sp)->filters;
+            if ($posted && $sp !== null) {
+                [$entry, $filterConfig, $error] = $this->chosenFilter($chain, $picked, $config);
+                if ($filterConfig !== null) {
+                    $result = $this->present($engine->runFilter($sp, $filterConfig, $attributes, $entry), $sp);
+                }
+            }
+        } catch (UnknownEntityException $e) {
+            throw new NotFound($e->getMessage());
+        }
+
+        $t = new Template($this->config, 'ucoreleasetest:simulate-filter.twig');
+        // For the admin menu include
+        $t->addTemplatesFromModule('admin');
+        $t->data['csrf'] = $this->token()->value();
+        $t->data['sps'] = SpPicker::options($engine->serviceProviderNames());
+        $t->data['sp'] = $sp;
+        $t->data['chain'] = array_map(
+            static fn (DescribedFilter $f): array => [
+                'value' => self::filterKey($f->filter),
+                'label' => $f->filter->label() . ' - ' . $f->filter->origin,
+            ],
+            $chain,
+        );
+        $t->data['picked'] = $picked;
+        $t->data['config'] = $config;
+        $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
+        $t->data['before'] = $this->displayAttributes($attributes);
+        $t->data['error'] = $error;
+        $t->data['result'] = $result;
+
+        return $this->withMenu($t);
+    }
+
+
+    /**
+     * The pasted configuration when there is one, else the picked filter of the chain.
+     *
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter> $chain
+     * @return array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry|null, array<mixed>|null, string|null} The filter, its configuration and the
+     *     reason there is none: 'invalid', 'noclass' or 'none'
+     */
+    private function chosenFilter(array $chain, string $picked, string $pasted): array
+    {
+        if (trim($pasted) !== '') {
+            $config = FilterConfigParser::parse($pasted);
+            if ($config === null) {
+                return [null, null, 'invalid'];
+            }
+
+            return FilterConfigParser::hasClass($config) ? [null, $config, null] : [null, null, 'noclass'];
+        }
+        foreach ($chain as $described) {
+            if (self::filterKey($described->filter) === $picked) {
+                return [$described->filter, $described->config, null];
+            }
+        }
+
+        return [null, null, 'none'];
+    }
+
+
+    private static function filterKey(FilterEntry $filter): string
+    {
+        return $filter->priority . '@' . $filter->origin;
+    }
+
+
+    /**
+     * The checks every page of the simulator starts with.
+     */
+    private function enter(Request $request): ?Response
+    {
+        $denied = $this->guard->check($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+        // Before the login, so a disabled page does not reveal it exists
+        if (!$this->moduleConfig->getOptionalBoolean('enabled', true)) {
+            throw new NotFound();
+        }
+        $this->authUtils->requireAdmin();
+
+        return null;
+    }
+
+
+    /**
+     * Created after the login, which is what gives the session its ID.
+     */
+    private function token(): CsrfToken
+    {
+        return $this->csrf ??= CsrfToken::forCurrentSession();
+    }
+
+
+    private function withMenu(Template $t): Template
+    {
         $this->menu->addOption('logout', $this->authUtils->getAdminLogoutURL(), Translate::noop('Log out'));
         $template = $this->menu->insert($t);
         $template->getLocalization()->addModuleDomain('ucoreleasetest');
@@ -258,6 +381,7 @@ final class SimulatorController
     private function originKind(FilterEntry $filter, string $sp): string
     {
         return match ($filter->origin) {
+            '' => 'pasted',
             'authproc.idp' => 'config',
             $sp => 'sp',
             default => 'idp',
