@@ -27,6 +27,7 @@ final readonly class ChainResult
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck> $authorizations The chain's
      *     authorize:Authorize filters, in run order
+     * @param array<string, string> $nameIds The NameID values the chain left in the state, by format
      */
     public function __construct(
         public array $attributes,
@@ -36,7 +37,26 @@ final readonly class ChainResult
         public bool $chainRan = true,
         public array $skipped = [],
         public array $authorizations = [],
+        public array $nameIds = [],
     ) {
+    }
+
+
+    /**
+     * The filter that last set or changed the NameID of the format, or null when none did.
+     */
+    public function nameIdProducer(string $format): ?FilterEntry
+    {
+        if (!array_key_exists($format, $this->nameIds)) {
+            return null;
+        }
+        foreach (array_reverse($this->trace) as $entry) {
+            if (array_key_exists($format, $entry->nameIds)) {
+                return $entry->filter;
+            }
+        }
+
+        return null;
     }
 
 

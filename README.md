@@ -89,7 +89,10 @@ denied by a filter, the chain fails at a filter or the chain cannot be built (on
 load, linking to its card in the rules view), with chips counting the attributes added (+), changed (~) and removed
 (−) that filter the list. The *Sent* tab is a diff against the entered attributes: added, changed (previous values
 struck), removed (grouped under the filter that removed them) and unchanged, with the last filter that touched each
-attribute linked to its trace step. *SAML assertion* shows the statement as the IdP would encode it, and *Trace* every
+attribute linked to its trace step. Above the attributes, the NameID the SP receives, decided as SimpleSAMLphp's SAML2
+IdP does for a plain AuthnRequest (`Saml\NameId`): the format from the SP's `NameIDFormat`, else the IdP's, else
+transient, and the value the chain set for that format, with the filter that set it; when none did, a random transient
+value, marked as an example. *SAML assertion* shows the statement as the IdP would encode it, and *Trace* every
 filter: what it added, changed or removed, or whether its precondition was false, it was skipped (with the reason) or
 it failed (with the error and the attributes it received).
 

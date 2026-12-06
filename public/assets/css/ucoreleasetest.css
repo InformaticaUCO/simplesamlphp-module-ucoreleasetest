@@ -898,6 +898,25 @@
     overflow-x: auto;
 }
 
+.urt-nameid {
+    margin: 0 0 var(--urt-s2);
+    padding-bottom: var(--urt-s2);
+    border-bottom: 1px solid var(--urt-line);
+}
+
+.urt-nameid-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0 0 0.2rem;
+}
+
+.urt-nameid .urt-caption {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 .urt-table {
     width: 100%;
     border-collapse: collapse;

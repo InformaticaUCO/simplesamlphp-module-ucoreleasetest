@@ -182,6 +182,7 @@ $metadata['https://sp-metadata-limit.example.org/sp'] = [
 // Identifiers that filters build from the state: the SP, the IdP and their metadata
 $metadata['https://sp-identifiers.example.org/sp'] = [
     'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-identifiers.example.org/sp/acs']],
+    'NameIDFormat' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
     'authproc' => [
         70 => [
             'class' => 'saml:PairwiseID',
