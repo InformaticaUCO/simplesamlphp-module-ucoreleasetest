@@ -6,6 +6,7 @@ namespace SimpleSAML\Module\ucoreleasetest\Cli;
 
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFileException;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
+use SimpleSAML\Module\ucoreleasetest\ReleaseCase\GoldenFile;
 use Throwable;
 
 use function array_filter;
@@ -34,14 +35,20 @@ final class ReleaseCasesCommand
 
     public const int USAGE = 2;
 
-    private const array OPTIONS = ['config', 'metadata', 'cases'];
+    private const array OPTIONS = ['config', 'metadata', 'cases', 'golden'];
+
+    private const array REQUIRED = ['config', 'metadata', 'cases'];
+
+    private const string UPDATE_COMMAND = 'ucoreleasetest <same options> --golden=<dir> --write-golden';
 
     private const string USAGE_TEXT = <<<'TEXT'
-        Usage: ucoreleasetest --config=<dir> --metadata=<dir> --cases=<path>
+        Usage: ucoreleasetest --config=<dir> --metadata=<dir> --cases=<path> [--golden=<dir> [--write-golden]]
 
           --config=<dir>    Directory with the installation's config.php
           --metadata=<dir>  Directory with the installation's flat-file metadata
           --cases=<path>    A case file, or a directory searched for .yaml and .yml files
+          --golden=<dir>    Compare what each case releases with its golden file in <dir>
+          --write-golden    Write the golden files instead of comparing (needs --golden)
 
         Exit codes: 0 all cases pass, 1 case failures or chain errors, 2 usage or case file errors.
         TEXT;
@@ -93,15 +100,44 @@ final class ReleaseCasesCommand
         }
 
         $failed = count(array_filter($results, static fn ($result): bool => !$result->passed()));
+        $stale = 0;
+        if (isset($options['golden'])) {
+            $golden = new GoldenFile($options['golden']);
+            foreach ($results as $result) {
+                if ($options['write-golden']) {
+                    $golden->write($result);
+                    continue;
+                }
+                $status = $golden->status($result);
+                if ($status === GoldenFile::MATCHES) {
+                    continue;
+                }
+                $stale++;
+                $missing = $status === GoldenFile::MISSING;
+                $label = $result->case->label();
+                fwrite($stdout, ($missing ? 'MISSING ' : 'STALE ') . $label . "\n");
+                fwrite($stdout, $missing
+                    ? '  no golden file at ' . $golden->pathFor($result->case) . "\n"
+                    : $golden->diff($result) . "\n");
+            }
+            if ($stale > 0) {
+                fwrite($stdout, sprintf(
+                    "\n%d golden files out of date. To update them, run: %s\n",
+                    $stale,
+                    self::UPDATE_COMMAND,
+                ));
+            }
+        }
         fwrite($stdout, sprintf("\n%d cases, %d failed\n", count($results), $failed));
 
-        return $failed === 0 ? self::PASSED : self::FAILED;
+        return $failed + $stale === 0 ? self::PASSED : self::FAILED;
     }
 
 
     /**
      * @param list<string> $args
-     * @return array{config: string, metadata: string, cases: string}|string The options, or what is wrong
+     * @return array{config: string, metadata: string, cases: string, golden?: string, write-golden: bool}|string
+     *     The options, or what is wrong
      */
     private static function parse(array $args): array|string
     {
@@ -113,6 +149,10 @@ final class ReleaseCasesCommand
             }
             $equals = strpos($arg, '=');
             $name = substr($arg, 2, $equals === false ? null : $equals - 2);
+            if ($name === 'write-golden' && $equals === false) {
+                $options[$name] = true;
+                continue;
+            }
             if (!in_array($name, self::OPTIONS, true)) {
                 return sprintf("Unknown option '%s'.", $arg);
             }
@@ -125,11 +165,15 @@ final class ReleaseCasesCommand
             }
         }
 
-        foreach (self::OPTIONS as $name) {
+        foreach (self::REQUIRED as $name) {
             if (($options[$name] ?? '') === '') {
                 return sprintf("The option '--%s' is required.", $name);
             }
         }
+        if (isset($options['write-golden']) && ($options['golden'] ?? '') === '') {
+            return "The option '--write-golden' needs '--golden=<dir>'.";
+        }
+        $options['write-golden'] = isset($options['write-golden']);
 
         return $options;
     }

@@ -144,6 +144,8 @@ vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/rele
 | `--config=<dir>` | Directory with the installation's `config.php` |
 | `--metadata=<dir>` | Directory with the flat-file metadata |
 | `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
+| `--golden=<dir>` | Compare what each case releases with its golden file in `<dir>` |
+| `--write-golden` | Write the golden files instead of comparing (needs `--golden`) |
 
 Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
 
@@ -160,6 +162,25 @@ FAIL students.yaml > https://sp.example.org/sp > student gets uid and mail
 ```
 
 The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
+
+### Golden files
+
+A golden file records what an SP receives in one case: its attributes, with names and values sorted, so the same
+configuration always gives the same file. They let a reviewer see in the pull request diff what changes for each SP.
+
+```bash
+# After changing the configuration: write the files and commit them with the change
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases \
+    --golden=tests/golden --write-golden
+
+# In CI: fail when the committed files are out of date
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases --golden=tests/golden
+```
+
+There is one file per case, at `<golden dir>/<case file without extension>/<case name as a slug>.json`. Without
+`--write-golden` the command fails (exit `1`) when a file differs, printing the line diff and the command to update it
+(`STALE`), or when it does not exist (`MISSING`). Review workflow: change the configuration, run with
+`--write-golden`, commit the changed golden files, and review their diff in the pull request.
 
 Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up
 users.
