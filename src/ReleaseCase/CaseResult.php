@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 
+use function array_map;
 use function implode;
 use function json_encode;
 use function sprintf;
@@ -45,9 +48,11 @@ final readonly class CaseResult
         }
         foreach ($this->diff->missing as $name => $values) {
             $lines[] = sprintf('  missing:   %s: %s', $name, self::json($values));
+            $lines = [...$lines, ...$this->touchedBy($name)];
         }
         foreach ($this->diff->extra as $name => $values) {
             $lines[] = sprintf('  extra:     %s: %s', $name, self::json($values));
+            $lines = [...$lines, ...$this->touchedBy($name)];
         }
         foreach ($this->diff->different as $name => $values) {
             $lines[] = sprintf(
@@ -56,9 +61,43 @@ final readonly class CaseResult
                 self::json($values['expected']),
                 self::json($values['released']),
             );
+            $lines = [...$lines, ...$this->touchedBy($name)];
         }
 
         return implode("\n", $lines);
+    }
+
+
+    /**
+     * @return list<string> The filters that touched the attribute, or nothing when none did
+     */
+    private function touchedBy(string $attribute): array
+    {
+        $filters = array_map(
+            static fn (FilterEntry $filter): string => sprintf('%s at %s', $filter->label(), $filter->origin),
+            $this->chain?->touching($attribute) ?? [],
+        );
+
+        return $filters === [] ? [] : ['    touched by: ' . implode(', ', $filters)];
+    }
+
+
+    /**
+     * One line per filter left out of the simulation, with the reason.
+     *
+     * @return list<string>
+     */
+    public function skippedLines(): array
+    {
+        return array_map(
+            static fn (SkippedFilter $skipped): string => sprintf(
+                '%s at %s: %s',
+                $skipped->filter->label(),
+                $skipped->filter->origin,
+                $skipped->reason,
+            ),
+            $this->chain->skipped ?? [],
+        );
     }
 
 

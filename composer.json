@@ -17,6 +17,9 @@
     }
   ],
   "type": "simplesamlphp-module",
+  "bin": [
+    "bin/ucoreleasetest"
+  ],
   "autoload": {
     "psr-4": {
       "SimpleSAML\\Module\\ucoreleasetest\\": "src/"

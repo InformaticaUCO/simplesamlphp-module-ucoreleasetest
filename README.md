@@ -4,7 +4,7 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine and release cases for PHPUnit, with no CLI or pages yet.
+The module is under construction: it has the chain engine and release cases for PHPUnit and a CLI, with no pages yet.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -124,9 +124,72 @@ students.yaml > https://sp.example.org/sp > student gets uid and mail
   different: uid: expected ["student01"], released ["student02"]
 ```
 
+Under each differing attribute the message names the filters that added, changed or removed one of its values, in
+run order: `touched by: core:AttributeAdd (50) at authproc.idp, ...`. An unnamed filter shows its class and priority.
+
 The metadata is read from the flat files in the metadata directory, whatever `metadata.sources` in `config.php` says.
 SimpleSAMLphp keeps its configuration in static state: each case loads the installation again and the state is cleared
 after it.
+
+## Release cases in CI
+
+`vendor/bin/ucoreleasetest` runs the same cases without PHPUnit, so CI needs no PHP code:
+
+```bash
+vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--config=<dir>` | Directory with the installation's `config.php` |
+| `--metadata=<dir>` | Directory with the flat-file metadata |
+| `--cases=<path>` | A case file, or a directory searched for `.yaml` and `.yml` files |
+
+Exit codes: `0` all cases pass, `1` case failures or chain errors, `2` usage or case file errors.
+
+Each case prints `PASS` or `FAIL`. A failing case shows its differences, the filters that touched each differing
+attribute and any filter left out of the simulation:
+
+```
+FAIL students.yaml > https://sp.example.org/sp > student gets uid and mail
+  missing:   eduPersonAffiliation: ["member"]
+    touched by: core:AttributeAdd (50) at authproc.idp, core:AttributeLimit (70) at https://sp.example.org/sp
+  skipped:   consent:Consent (85) at https://sp.example.org/sp: Interactive: it redirects
+
+2 cases, 1 failed
+```
+
+The output is plain text, with no colours, so it reads the same in a terminal and in a CI log.
+
+Do not put real users' data in case files: they are committed to the repository and shown in CI logs. Use made-up
+users.
+
+GitHub Actions:
+
+```yaml
+release-cases:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+    - run: composer install --no-interaction
+    - run: vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
+
+GitLab CI:
+
+```yaml
+release-cases:
+  image: php:8.4-cli
+  before_script:
+    - apt-get update && apt-get install -y git unzip
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-interaction
+  script:
+    - vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
+```
 
 ## Requirements
 
