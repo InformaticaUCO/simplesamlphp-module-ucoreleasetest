@@ -1,0 +1,45 @@
+# Demo fixtures for the sandbox simulator. Made-up users only.
+users:
+  student:
+    uid: [student]
+    mail: [student@example.org]
+    givenName: [Lucía]
+    eduPersonAffiliation: [member, student]
+  employee:
+    uid: [employee]
+    mail: [employee@example.org]
+    givenName: [Javier]
+    eduPersonAffiliation: [member, employee]
+  lecturer:
+    uid: [lecturer]
+    mail: [lecturer@example.org, l.lecturer@example.org]
+    givenName: [Carmen]
+    eduPersonAffiliation: [member, faculty, employee]
+  visitor:
+    uid: [visitor]
+    eduPersonAffiliation: [affiliate]
+
+cases:
+  the campus gets learner instead of student:
+    sp: https://campus.example.org/sp
+    user: student
+    expected:
+      uid: [student]
+      mail: [student@example.org]
+      givenName: [Lucía]
+      eduPersonScopedAffiliation: [member@example.org, learner@example.org]
+
+  the library gets no personal data:
+    sp: https://library.example.org/sp
+    user: student
+    absent: [uid, mail, givenName]
+    mode: subset
+
+  the intranet adds the department for staff:
+    sp: https://intranet.example.org/sp
+    user: employee
+    expected:
+      uid: [employee]
+      mail: [employee@example.org]
+      eduPersonPrincipalName: [employee@example.org]
+      department: [IT services]

@@ -363,7 +363,10 @@ vendor/bin/sandbox smoke
 tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches a real login
 ```
 
-`sandbox/` holds the module's configuration for it and two named filters for the e2e script.
+`sandbox/` holds a demo with made-up data: a chain of config.php filters, three SPs with their own filters and
+`attributes` (`sandbox/metadata`), and release cases whose users the simulator offers as fixtures
+(`sandbox/release-cases`). The e2e script checks priorities 41 and 42. If the sandbox runs with another `SSP_BASEURL`,
+pass it to the script as `SANDBOX_URL`.
 
 ## License
 
