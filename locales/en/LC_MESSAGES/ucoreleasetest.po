@@ -118,6 +118,9 @@ msgstr "Duplicate name"
 msgid "every value of %attribute% matches one of %values%"
 msgstr "every value of %attribute% matches one of %values%"
 
+msgid "Download as release case"
+msgstr "Download as release case"
+
 msgid "Failed"
 msgstr "Failed"
 
