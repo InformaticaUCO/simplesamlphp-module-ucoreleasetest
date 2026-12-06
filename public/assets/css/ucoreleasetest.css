@@ -80,6 +80,14 @@
     color: var(--urt-accent);
 }
 
+/* SSP's base theme gives every a:hover/a:focus a dark fill and its own padding; links here set --urt-pad and --urt-hover-bg instead. */
+.urt-app a:hover,
+.urt-app a:focus {
+    padding: var(--urt-pad, 0);
+    background-color: var(--urt-hover-bg, transparent);
+    color: var(--urt-accent);
+}
+
 .urt-head {
     display: flex;
     flex-wrap: wrap;
@@ -187,18 +195,17 @@
 }
 
 .urt-sp-opt {
+    --urt-pad: var(--urt-s2) var(--urt-s3);
+    --urt-hover-bg: var(--urt-sunken);
     display: grid;
-    padding: var(--urt-s2) var(--urt-s3);
+    padding: var(--urt-pad);
     border-radius: var(--urt-r1);
     color: var(--urt-ink) !important;
     text-decoration: none;
 }
 
-.urt-sp-opt:hover {
-    background: var(--urt-sunken);
-}
-
 .urt-sp-opt[aria-current="true"] {
+    --urt-hover-bg: var(--urt-accent-soft);
     background: var(--urt-accent-soft);
 }
 
@@ -298,8 +305,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--urt-s2);
+    --urt-pad: 0.55rem 0.9rem;
     margin-bottom: -1px;
-    padding: 0.55rem 0.9rem;
+    padding: var(--urt-pad);
     border: 1px solid transparent;
     border-bottom: 3px solid transparent;
     border-radius: var(--urt-r1) var(--urt-r1) 0 0;
@@ -327,7 +335,7 @@
 }
 
 .urt-tabs--sub .urt-tab {
-    padding: 0.4rem 0.7rem;
+    --urt-pad: 0.4rem 0.7rem;
     font-size: 0.875rem;
 }
 
@@ -756,10 +764,6 @@
     color: #ffffff;
 }
 
-.urt-diff--del .urt-vals .urt-val {
-    text-decoration: line-through;
-}
-
 .urt-diff--add .urt-val,
 .urt-diff--chg .urt-val,
 .urt-diff--del .urt-val {
@@ -771,8 +775,9 @@
 }
 
 .urt-diff-group > .urt-by {
+    --urt-pad: 0 var(--urt-s2) 0.2rem;
     display: block;
-    padding: 0 var(--urt-s2) 0.2rem;
+    padding: var(--urt-pad);
     font-weight: 600;
 }
 
@@ -1197,7 +1202,8 @@
 }
 
 .urt-link {
-    padding: 0.15rem 0.3rem;
+    --urt-pad: 0.15rem 0.3rem;
+    padding: var(--urt-pad);
     border-radius: var(--urt-r1);
     font-size: 0.82rem;
     font-weight: 600;

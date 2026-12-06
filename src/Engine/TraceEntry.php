@@ -26,6 +26,7 @@ final readonly class TraceEntry
         public array $changed = [],
         public array $removed = [],
         public ?string $reason = null,
+        public ?LimitSource $limit = null,
     ) {
     }
 

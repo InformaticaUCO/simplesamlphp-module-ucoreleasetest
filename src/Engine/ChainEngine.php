@@ -65,7 +65,7 @@ final class ChainEngine
         $nameErrors = [];
         [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId, $nameErrors);
 
-        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $nameErrors);
+        return $this->simulate($configured, $attributes, $spEntityId, $idpMetadata, $spMetadata, $nameErrors);
     }
 
 
@@ -88,7 +88,7 @@ final class ChainEngine
         $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
         $entry ??= new FilterEntry('', 0, $class);
 
-        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata, []);
+        return $this->simulate([[$entry, $filterConfig]], $attributes, $spEntityId, $idpMetadata, $spMetadata, []);
     }
 
 
@@ -102,6 +102,7 @@ final class ChainEngine
     private function simulate(
         array $configured,
         array $attributes,
+        string $spEntityId,
         array $idpMetadata,
         array $spMetadata,
         array $nameErrors,
@@ -111,7 +112,9 @@ final class ChainEngine
         $skipped = [];
         $filters = [];
         $errors = [];
+        $limits = [];
         foreach ($configured as [$entry, $filterConfig]) {
+            $limits[$entry->id()] = LimitSource::of($filterConfig, $idpMetadata, $spMetadata);
             $reason = $skipList->reasonFor($entry->class);
             if ($reason !== null) {
                 $skipped[] = new SkippedFilter($entry, $reason);
@@ -141,6 +144,9 @@ final class ChainEngine
             'Attributes' => $attributes,
             'Source' => $idpMetadata,
             'Destination' => $spMetadata,
+            // As SimpleSAML\IdP sets them: PairwiseID and others read the SP from here
+            'core:IdP' => 'saml2:' . $this->idpEntityId(),
+            'core:SP' => $spEntityId,
             'ReturnCall' => [self::class, 'neverResumed'],
             ProcessingChain::FILTERS_INDEX => [],
         ];
@@ -170,7 +176,7 @@ final class ChainEngine
                 $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
                 break;
             }
-            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
+            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes'], $limits[$entry->id()] ?? null);
         }
 
         /** @var array<string, mixed> $released A denied login sends the SP nothing */
@@ -254,8 +260,9 @@ final class ChainEngine
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
         ];
+        $spMetadata = $spEntityId === null ? null : $this->spMetadata($spEntityId);
         if ($spEntityId !== null) {
-            $chains[$spEntityId] = $this->spMetadata($spEntityId)['authproc'] ?? [];
+            $chains[$spEntityId] = $spMetadata['authproc'] ?? [];
         }
 
         $errors = [];
@@ -271,7 +278,13 @@ final class ChainEngine
                     $loadError = $e->getMessage();
                 }
             }
-            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
+            $filters[] = new DescribedFilter(
+                $entry,
+                $filterConfig,
+                $skipReason,
+                $loadError,
+                LimitSource::of($filterConfig, $idpMetadata, $spMetadata),
+            );
         }
 
         return new ChainDescription($idpEntityId, $filters, $errors);
@@ -443,8 +456,13 @@ final class ChainEngine
      * @param array<string, mixed> $before
      * @param array<string, mixed> $after
      */
-    private function traceEntry(FilterEntry $filter, FilterStatus $status, array $before, array $after): TraceEntry
-    {
+    private function traceEntry(
+        FilterEntry $filter,
+        FilterStatus $status,
+        array $before,
+        array $after,
+        ?LimitSource $limit,
+    ): TraceEntry {
         $added = [];
         $changed = [];
         $removed = [];
@@ -465,7 +483,7 @@ final class ChainEngine
             }
         }
 
-        return new TraceEntry($filter, $status, $after, $added, $changed, $removed);
+        return new TraceEntry($filter, $status, $after, $added, $changed, $removed, limit: $limit);
     }
 
 

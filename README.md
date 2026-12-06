@@ -64,6 +64,9 @@ by warnings, and the search box by text; both work as plain GET links without Ja
 filter test. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose
 key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
 
+A `core:AttributeLimit` whose list comes from the metadata (no list of its own, or `'default' => true`) shows the
+`attributes` of the SP, or of the IdP, that it applies; the simulator's trace shows it on that step too.
+
 It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
 
 `describe()` is the engine operation behind it: the chain without building or running it.
@@ -360,7 +363,10 @@ vendor/bin/sandbox smoke
 tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config; the simulator matches a real login
 ```
 
-`sandbox/` holds the module's configuration for it and two named filters for the e2e script.
+`sandbox/` holds a demo with made-up data: a chain of config.php filters, three SPs with their own filters and
+`attributes` (`sandbox/metadata`), and release cases whose users the simulator offers as fixtures
+(`sandbox/release-cases`). The e2e script checks priorities 41 and 42. If the sandbox runs with another `SSP_BASEURL`,
+pass it to the script as `SANDBOX_URL`.
 
 ## License
 

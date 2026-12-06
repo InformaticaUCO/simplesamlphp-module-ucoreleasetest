@@ -37,6 +37,7 @@
 {%- elseif step.allowed %} <span class="urt-badge urt-badge--ok">{{ 'Allowed'|trans }}</span>
 {%- elseif step.quiet %} <span class="urt-badge urt-badge--off">{{ 'No changes'|trans }}</span>
 {%- endif %}</div>
+{{ macros.limit(step.limit) }}
 {%- if step.status == 'failed' %}
 <p class="urt-note urt-note--err"><code>{{ step.failure.message ?? '' }}</code></p>
 <details class="urt-fold"><summary>{{ 'Attributes received'|trans }}</summary>

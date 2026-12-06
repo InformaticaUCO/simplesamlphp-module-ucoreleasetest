@@ -23,3 +23,23 @@
         {%- endfor %}
     </ul>
 {% endmacro %}
+
+{%- macro limit(limit) -%}
+{%- if limit is not null -%}
+<p class="urt-note urt-limit">
+{%- if limit.origin == 'each-sp' -%}
+{{ limit.fallback ? 'The list in the metadata of each SP comes first; this one applies only when the SP has none.'|trans : 'Without a list of its own, it allows only the attributes listed in the metadata of each SP.'|trans }}
+{%- elseif limit.origin == 'none' -%}
+{{ 'Neither the filter nor the SP or IdP metadata list attributes: it removes nothing.'|trans }}
+{%- else -%}
+{%- set messages = {
+    'sp': 'Allows only the attributes listed in the SP metadata:'|trans,
+    'idp': 'Allows only the attributes listed in the IdP metadata:'|trans,
+    'sp-idp': 'Allows only the attributes listed in the SP and IdP metadata:'|trans,
+} -%}
+{{ messages[limit.origin] }}
+{% for attribute in limit.attributes %}<b class="urt-attr">{{ attribute }}</b>{% if not loop.last %}, {% endif %}{% endfor %}
+{%- endif -%}
+</p>
+{%- endif -%}
+{%- endmacro -%}

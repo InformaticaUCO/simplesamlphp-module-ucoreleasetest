@@ -52,6 +52,15 @@ msgstr "All"
 msgid "Allowed"
 msgstr "Allowed"
 
+msgid "Allows only the attributes listed in the IdP metadata:"
+msgstr "Allows only the attributes listed in the IdP metadata:"
+
+msgid "Allows only the attributes listed in the SP and IdP metadata:"
+msgstr "Allows only the attributes listed in the SP and IdP metadata:"
+
+msgid "Allows only the attributes listed in the SP metadata:"
+msgstr "Allows only the attributes listed in the SP metadata:"
+
 msgid "at"
 msgstr "at"
 
@@ -132,6 +141,9 @@ msgstr "Name"
 
 msgid "Name errors"
 msgstr "Name errors"
+
+msgid "Neither the filter nor the SP or IdP metadata list attributes: it removes nothing."
+msgstr "Neither the filter nor the SP or IdP metadata list attributes: it removes nothing."
 
 msgid "New"
 msgstr "New"
@@ -274,6 +286,9 @@ msgstr "The filter does not load"
 msgid "The filter fails"
 msgstr "The filter fails"
 
+msgid "The list in the metadata of each SP comes first; this one applies only when the SP has none."
+msgstr "The list in the metadata of each SP comes first; this one applies only when the SP has none."
+
 msgid "The pasted filter is not valid JSON or YAML."
 msgstr "The pasted filter is not valid JSON or YAML."
 
@@ -295,9 +310,6 @@ msgstr "Trace"
 msgid "Trace steps"
 msgstr "Trace steps"
 
-msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
-msgstr "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
-
 msgid "value"
 msgstr "value"
 
@@ -309,3 +321,6 @@ msgstr "Values, one per line"
 
 msgid "With warnings"
 msgstr "With warnings"
+
+msgid "Without a list of its own, it allows only the attributes listed in the metadata of each SP."
+msgstr "Without a list of its own, it allows only the attributes listed in the metadata of each SP."

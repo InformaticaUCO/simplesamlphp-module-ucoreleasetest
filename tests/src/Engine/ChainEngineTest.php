@@ -7,6 +7,7 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\Engine;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\saml\Auth\Process\PairwiseID;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainCheck;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
@@ -836,6 +837,26 @@ final class ChainEngineTest extends TestCase
         $this->assertSame(FilterStatus::Ran, $result->trace[0]->status);
         $this->assertSame('core:AttributeAdd', $result->trace[0]->filter->class);
         $this->assertSame(['marker' => ['added']], $result->trace[0]->added);
+    }
+
+
+    public function testFiltersSeeTheSpAndIdpAsInARealLogin(): void
+    {
+        $config = ['class' => 'saml:PairwiseID', 'identifyingAttribute' => 'uid', 'scopeAttribute' => 'scope'];
+        $attributes = ['uid' => ['student01'], 'scope' => ['example.org']];
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+        );
+
+        $state = ['Attributes' => $attributes, 'core:SP' => self::SP_ONE, 'core:IdP' => 'saml2:' . self::IDP];
+        (new PairwiseID($config, null))->process($state);
+
+        $this->assertSame(
+            $state['Attributes'],
+            $engine->runFilter(self::SP_ONE, $config, $attributes)->attributes,
+        );
     }
 
 

@@ -17,8 +17,14 @@ function ucoreleasetest_hook_adminmenu(Template &$template): void
         return;
     }
     $template->getLocalization()->addModuleDomain('ucoreleasetest');
-    $template->data['menu']['ucoreleasetest'] = [
+    $entry = ['ucoreleasetest' => [
         'url' => Module::getModuleURL('ucoreleasetest/rules'),
         'name' => Translate::noop('Authproc rules'),
-    ];
+    ]];
+    $menu = $template->data['menu'] ?? [];
+    // Admin controllers add "logout" before this hook runs; keep it last.
+    $logout = array_search('logout', array_keys($menu), true);
+    $template->data['menu'] = $logout === false
+        ? $menu + $entry
+        : array_slice($menu, 0, $logout, true) + $entry + array_slice($menu, $logout, null, true);
 }

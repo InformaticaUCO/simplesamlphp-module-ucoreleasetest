@@ -4,10 +4,6 @@
 {% extends "@ucoreleasetest/workspace.twig" %}
 
 {% block workspace %}
-    <div class="message-box warning">
-        {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
-    </div>
-
     <div class="urt-sim">
         <form class="urt-panel" id="urt-sim-form" method="post">
             <input type="hidden" name="csrf" value="{{ csrf }}">
