@@ -11,11 +11,9 @@ final readonly class LoadCheckResult
 {
     /**
      * @param list<string> $errors One line each, a problem shared by several SPs listed once
-     * @param list<string> $warnings One line each
      */
     public function __construct(
         public array $errors = [],
-        public array $warnings = [],
     ) {
     }
 

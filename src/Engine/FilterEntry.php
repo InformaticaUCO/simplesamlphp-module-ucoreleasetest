@@ -16,23 +16,21 @@ final readonly class FilterEntry
     /**
      * @param string $origin 'authproc.idp', the hosted IdP entity ID or the SP entity ID
      * @param string $class The class as configured: 'module:Name' or a class name
-     * @param string|null $name The human name, null when the filter is unnamed
      */
     public function __construct(
         public string $origin,
         public int $priority,
         public string $class,
-        public ?string $name = null,
     ) {
     }
 
 
     /**
-     * The name, or class plus priority for an unnamed filter.
+     * Class plus priority.
      */
     public function label(): string
     {
-        return $this->name ?? sprintf('%s (%d)', $this->class, $this->priority);
+        return sprintf('%s (%d)', $this->class, $this->priority);
     }
 
 

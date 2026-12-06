@@ -12,7 +12,6 @@ use SimpleSAML\Logger\LoggingHandlerInterface;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
-use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RealLogin;
@@ -119,7 +118,7 @@ final class RealLoginDifferentialTest extends TestCase
         ))->run($spEntityId, $attributes);
 
         $outcome = match (true) {
-            !$simulated->chainRan || $this->filterFailed($simulated) => RealLogin::FAILED,
+            !$simulated->chainRan || $simulated->errors !== [] => RealLogin::FAILED,
             $simulated->denied() => RealLogin::DENIED,
             default => RealLogin::RELEASED,
         };
@@ -200,20 +199,5 @@ final class RealLoginDifferentialTest extends TestCase
                 "For $spEntityId as $user, the NameID value differs (real login, simulation)",
             );
         }
-    }
-
-
-    /**
-     * A name error is a warning about the configuration: the chain still runs as SimpleSAMLphp runs it.
-     */
-    private function filterFailed(ChainResult $result): bool
-    {
-        foreach ($result->errors as $error) {
-            if ($error->stage !== FilterError::NAME) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

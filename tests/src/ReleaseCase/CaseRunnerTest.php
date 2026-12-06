@@ -7,7 +7,6 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\ReleaseCase;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
-use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseResult;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
@@ -349,79 +348,6 @@ final class CaseRunnerTest extends TestCase
 
         $this->assertTrue($check->passed());
         $this->assertSame([], $check->errors);
-    }
-
-
-    public function testAnErrorOfASharedChainIsReportedOnce(): void
-    {
-        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
-
-        $check = $runner->loadCheck(true);
-
-        $this->assertCount(
-            1,
-            array_keys($check->errors, 'name: The filter core:AttributeAdd (50) at authproc.idp has no name.'),
-        );
-    }
-
-
-    public function testUnnamedFiltersFailTheLoadCheckOnlyWithTheOption(): void
-    {
-        $runner = CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
-
-        $this->assertTrue($runner->loadCheck()->passed());
-        $required = $runner->loadCheck(true);
-
-        $this->assertFalse($required->passed());
-        $this->assertContains(
-            'name: The filter core:AttributeLimit (70) at https://sp-one.example.org/sp has no name.',
-            $required->errors,
-        );
-    }
-
-
-    public function testANameOptionTheInstalledSimpleSamlPhpDoesNotSupportFailsTheLoadCheck(): void
-    {
-        CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
-        $runner = new CaseRunner(new ChainEngine(
-            Configuration::getInstance(),
-            MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray([]),
-            false,
-        ));
-
-        $check = $runner->loadCheck();
-
-        $this->assertFalse($check->passed());
-        $this->assertContains(
-            "name: The filter https://sp-five.example.org/sp at priority 61 (core:AttributeAdd) has '%name', but "
-                . 'this SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute.',
-            $check->errors,
-        );
-    }
-
-
-    public function testDuplicateNamesAreWarningsThatDoNotFailTheLoadCheck(): void
-    {
-        CaseRunner::forInstallation(
-            self::INSTALLATION . '/../duplicate-names/config',
-            self::CLEAN . '/metadata',
-        );
-        $runner = new CaseRunner(new ChainEngine(
-            Configuration::getInstance(),
-            MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray([]),
-            true,
-        ));
-
-        $check = $runner->loadCheck();
-
-        $this->assertTrue($check->passed());
-        $this->assertSame(
-            ["The name 'Everyone is a member' is used by 2 filters: authproc.idp at priority 50, "
-                . 'authproc.idp at priority 80.'],
-            $check->warnings,
-        );
     }
 
 

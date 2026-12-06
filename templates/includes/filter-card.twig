@@ -6,8 +6,8 @@
 <{{ tag }} class="urt-card urt-o-{{ filter.originKind }}{% if filter.loadError is not null %} urt-card--err{% endif %}"{% if not compact %} id="{{ filter.anchor }}"{% if filter.hidden %} hidden="hidden"{% endif %} data-urt-card-origin="{{ filter.originKind }}" data-urt-flags="{% if filter.warning %}warn{% endif %}"{% endif %}>
 <span class="urt-prio" title="{{ 'Priority'|trans }}">{{ filter.priority }}</span>
 <div class="urt-card-id"><div class="urt-card-head">
-{%- set title = filter.name ?? filter.class -%}
-{%- set titleClass = filter.name is not null ? 'urt-card-title' : 'urt-card-title urt-card-title--class' -%}
+{%- set title = filter.class -%}
+{%- set titleClass = 'urt-card-title urt-card-title--class' -%}
 {%- if compact and filter.originKind != 'pasted' -%}
 <h3 class="{{ titleClass }}"><a class="urt-card-link" href="{{ moduleURL('ucoreleasetest/rules', {'sp': sp}) }}#{{ filter.anchor }}">{{ title }}</a></h3>
 {%- else -%}
@@ -16,14 +16,11 @@
 {%- if filter.loadError is not null -%}
 <span class="urt-badge urt-badge--err">{{ 'Does not load'|trans }}</span>
 {%- endif -%}
-{%- if filter.unsupportedName -%}
-<span class="urt-badge urt-badge--err">{{ '%name unsupported'|trans }}</span>
-{%- endif -%}
 {%- if filter.skipReason is not null -%}
 <span class="urt-badge urt-badge--off" title="{{ filter.skipReason }}">{{ 'Skipped when simulating'|trans }}</span>
 {%- endif -%}
 </div>
-<p class="urt-meta"><span class="urt-origin"{% if filter.originKind != 'config' %} title="{{ filter.origin }}"{% endif %}>{{ originLabels[filter.originKind] }}</span>{% if filter.name is not null %}<span class="urt-cls">{{ filter.class }}</span>{% endif %}</p></div>
+<p class="urt-meta"><span class="urt-origin"{% if filter.originKind != 'config' %} title="{{ filter.origin }}"{% endif %}>{{ originLabels[filter.originKind] }}</span></p></div>
 <div class="urt-card-cfg">
 {%- if filter.loadError is not null -%}
 <p class="urt-note urt-note--err"><code>{{ filter.loadError }}</code></p>

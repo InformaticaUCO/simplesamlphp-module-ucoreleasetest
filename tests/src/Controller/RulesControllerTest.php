@@ -95,17 +95,6 @@ final class RulesControllerTest extends TestCase
     }
 
 
-    public function testANamedFilterShowsItsNameAndClass(): void
-    {
-        $html = $this->page(['sp' => 'https://sp-five.example.org/sp'], supportsName: true);
-
-        $this->assertStringContainsString('<h3 class="urt-card-title">Mark as reviewed</h3>', $html);
-        $this->assertStringContainsString('<span class="urt-cls">core:AttributeAdd</span>', $html);
-        $this->assertStringNotContainsString('<dt>%name</dt>', $html);
-        $this->assertStringNotContainsString('urt-badge', $html);
-    }
-
-
     public function testConfigurationIsShownAsTypedTokens(): void
     {
         $html = $this->page();
@@ -170,11 +159,11 @@ final class RulesControllerTest extends TestCase
     }
 
 
-    public function testAnUnsupportedNameGetsTheBadgeAndKeepsTheKey(): void
+    public function testAFilterWithANameKeyHasNoBadgeAndIsLabelledByClassAndPriority(): void
     {
-        $html = $this->page(['sp' => 'https://sp-five.example.org/sp'], supportsName: false);
+        $html = $this->page(['sp' => 'https://sp-five.example.org/sp']);
 
-        $this->assertSame(1, substr_count($html, '<span class="urt-badge urt-badge--err">%name unsupported</span>'));
+        $this->assertStringNotContainsString('urt-badge', $html);
         $this->assertStringContainsString('<dt>%name</dt>', $html);
         $this->assertStringContainsString(
             '<h3 class="urt-card-title urt-card-title--class">core:AttributeAdd</h3>',
@@ -542,9 +531,9 @@ final class RulesControllerTest extends TestCase
      * @param array<string, string> $query
      * @param array<string, mixed> $moduleConfig
      */
-    private function page(array $query = [], array $moduleConfig = [], bool $supportsName = false): string
+    private function page(array $query = [], array $moduleConfig = []): string
     {
-        $response = $this->controller($moduleConfig, supportsName: $supportsName)->index(new Request($query));
+        $response = $this->controller($moduleConfig)->index(new Request($query));
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
         $this->assertInstanceOf(Template::class, $response);
@@ -559,14 +548,12 @@ final class RulesControllerTest extends TestCase
     private function controller(
         array $moduleConfig = [],
         ?Utils\Auth $auth = null,
-        bool $supportsName = false,
     ): RulesController {
         return new RulesController(
             Configuration::getInstance(),
             $auth ?? $this->createStub(Utils\Auth::class),
             new Menu(),
             $moduleConfig,
-            $supportsName,
         );
     }
 

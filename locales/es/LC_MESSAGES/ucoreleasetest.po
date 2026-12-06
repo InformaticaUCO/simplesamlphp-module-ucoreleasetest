@@ -16,9 +16,6 @@ msgstr "%count% claves"
 msgid "%count% skipped"
 msgstr "%count% omitidos"
 
-msgid "%name unsupported"
-msgstr "%name sin soporte"
-
 msgid "+ Add attribute"
 msgstr "+ Añadir atributo"
 
@@ -138,9 +135,6 @@ msgstr "Entrada"
 
 msgid "Name"
 msgstr "Nombre"
-
-msgid "Name errors"
-msgstr "Errores de nombre"
 
 msgid "Neither the filter nor the SP or IdP metadata list attributes: it removes nothing."
 msgstr "Ni el filtro ni los metadatos del SP o del IdP tienen lista: no quita nada."

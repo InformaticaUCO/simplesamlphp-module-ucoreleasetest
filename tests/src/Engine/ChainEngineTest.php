@@ -656,28 +656,14 @@ final class ChainEngineTest extends TestCase
     private function simulateNamed(
         string $spEntityId,
         array $moduleConfig = [],
-        ?bool $supportsName = null,
     ): ChainResult {
         $engine = new ChainEngine(
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::loadFromArray($moduleConfig),
-            $supportsName,
         );
 
         return $engine->run($spEntityId, self::USER);
-    }
-
-
-    /**
-     * @return list<string>
-     */
-    private function nameMessages(ChainResult $result): array
-    {
-        return array_values(array_map(
-            static fn (FilterError $e): string => $e->message,
-            array_filter($result->errors, static fn (FilterError $e): bool => $e->stage === FilterError::NAME),
-        ));
     }
 
 
@@ -693,80 +679,25 @@ final class ChainEngineTest extends TestCase
     }
 
 
-    public function testFiltersWithoutNameOptionAreUnnamedAndShownAsClassPlusPriority(): void
+    public function testFiltersAreLabelledByClassAndPriority(): void
     {
         $filter = $this->filterAt($this->simulateNamed(self::SP_TWO), 'authproc.idp', 50);
 
-        $this->assertNull($filter->name);
         $this->assertSame('core:AttributeAdd (50)', $filter->label());
-    }
-
-
-    public function testANamesKeyLeftInTheModuleConfigIsIgnored(): void
-    {
-        $result = $this->simulateNamed(self::SP_TWO, ['names' => [
-            'authproc.idp' => [50 => 'Everyone is a member', 51 => 'Ghost'],
-            self::SP_ONE => [70 => 'Limit'],
-            'https://typo.example.org/sp' => [70 => 'Gone'],
-        ]]);
-
-        $this->assertNull($this->filterAt($result, 'authproc.idp', 50)->name);
-        $this->assertSame([], $this->nameMessages($result));
-    }
-
-
-    public function testWhenSupportedTheNameComesFromTheFiltersOwnConfig(): void
-    {
-        $result = $this->simulateNamed(self::SP_FIVE, [], true);
-
-        $this->assertSame('Mark as reviewed', $this->filterAt($result, self::SP_FIVE, 61)->name);
-        $this->assertNull($this->filterAt($result, 'authproc.idp', 50)->name);
-        $this->assertSame([], $this->nameMessages($result));
-    }
-
-
-    public function testANameOptionWithoutSimpleSamlPhpSupportIsAnError(): void
-    {
-        $result = $this->simulateNamed(self::SP_FIVE, [], false);
-
-        $filter = $this->filterAt($result, self::SP_FIVE, 61);
-        $this->assertNull($filter->name);
-        $this->assertSame(
-            ["The filter " . self::SP_FIVE . " at priority 61 (core:AttributeAdd) has '%name', but this "
-                . "SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute."],
-            $this->nameMessages($result),
-        );
-    }
-
-
-    public function testSupportIsDetectedFromTheInstalledFilterClassByDefault(): void
-    {
-        $supported = method_exists(\SimpleSAML\Auth\ProcessingFilter::class, 'getFilterName');
-
-        $result = $this->simulateNamed(self::SP_FIVE);
-
-        $this->assertCount($supported ? 0 : 1, $this->nameMessages($result));
-        $this->assertSame(
-            $supported ? 'Mark as reviewed' : null,
-            $this->filterAt($result, self::SP_FIVE, 61)->name,
-        );
     }
 
 
     private function check(
         string $spEntityId,
-        ?bool $supportsName = null,
-        bool $require = false,
         ?Configuration $config = null,
     ): ChainCheck {
         $engine = new ChainEngine(
             $config ?? Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::loadFromArray([]),
-            $supportsName,
         );
 
-        return $engine->check($spEntityId, $require);
+        return $engine->check($spEntityId);
     }
 
 
@@ -783,12 +714,27 @@ final class ChainEngineTest extends TestCase
     }
 
 
-    public function testTheCheckOfAHealthyChainHasNoErrorsOrWarnings(): void
+    public function testTheCheckOfAHealthyChainHasNoErrors(): void
     {
-        $check = $this->check(self::SP_TWO, true);
+        $check = $this->check(self::SP_TWO);
 
         $this->assertSame([], $check->errors);
-        $this->assertSame([], $check->warnings);
+    }
+
+
+    public function testAFilterWithANameKeyIsNotACheckError(): void
+    {
+        $this->assertSame([], $this->check(self::SP_FIVE)->errors);
+    }
+
+
+    public function testANameKeyIsReleasedAsAnAttributeAsSimpleSamlPhpDoes(): void
+    {
+        $result = $this->simulateNamed(self::SP_FIVE);
+
+        $this->assertSame([], $result->errors);
+        $this->assertSame(['Mark as reviewed'], $result->attributes['%name'] ?? null);
+        $this->assertSame('core:AttributeAdd (61)', $this->filterAt($result, self::SP_FIVE, 61)->label());
     }
 
 
@@ -808,80 +754,6 @@ final class ChainEngineTest extends TestCase
         $check = $this->check('https://sp-precondition-throws.example.org/sp');
 
         $this->assertSame([], $check->errors);
-    }
-
-
-    public function testTheCheckReportsANameTheInstalledSimpleSamlPhpDoesNotSupport(): void
-    {
-        $unsupported = $this->check(self::SP_FIVE, false);
-        $this->assertCount(1, $unsupported->errors);
-        $this->assertSame(FilterError::NAME, $unsupported->errors[0]->stage);
-        $this->assertStringContainsString("has '%name'", $unsupported->errors[0]->message);
-    }
-
-
-    public function testUnnamedFiltersAreAnErrorOnlyWhenNamesAreRequired(): void
-    {
-        $this->assertSame([], $this->check(self::SP_ONE)->errors);
-
-        $required = $this->check(self::SP_ONE, null, true);
-
-        $this->assertSame(
-            [
-                ['authproc.idp', 50],
-                [self::IDP, 60],
-                [self::IDP, 65],
-                [self::SP_ONE, 70],
-                ['authproc.idp', 80],
-                [self::IDP, 80],
-                ['authproc.idp', 90],
-            ],
-            array_map(
-                static fn (FilterError $e): array => [$e->filter->origin, $e->filter->priority],
-                $required->errors,
-            ),
-        );
-        $this->assertSame(FilterError::NAME, $required->errors[0]->stage);
-        $this->assertSame(
-            'The filter core:AttributeAdd (50) at authproc.idp has no name.',
-            $required->errors[0]->message,
-        );
-    }
-
-
-    public function testTwoFiltersWithTheSameNameInOneChainAreAWarning(): void
-    {
-        $check = $this->check(
-            self::SP_FIVE,
-            true,
-            config: $this->namedIdpChain('Mark as reviewed', 'Mark as reviewed'),
-        );
-
-        $this->assertSame([], $check->errors);
-        $this->assertSame(
-            ["The name 'Mark as reviewed' is used by 3 filters: authproc.idp at priority 50, "
-                . self::SP_FIVE . ' at priority 61, authproc.idp at priority 80.'],
-            $check->warnings,
-        );
-    }
-
-
-    public function testTheSameNameInDifferentChainsIsNotAWarning(): void
-    {
-        $check = $this->check(self::SP_TWO, true, config: $this->namedIdpChain('Mark as reviewed', 'Other'));
-
-        $this->assertSame([], $check->warnings);
-    }
-
-
-    private function namedIdpChain(string $first, string $second): Configuration
-    {
-        return Configuration::loadFromArray([
-            'authproc.idp' => [
-                50 => ['class' => 'core:AttributeAdd', '%name' => $first, 'a' => ['b']],
-                80 => ['class' => 'core:AttributeAdd', '%name' => $second, 'c' => ['d']],
-            ],
-        ]);
     }
 
 

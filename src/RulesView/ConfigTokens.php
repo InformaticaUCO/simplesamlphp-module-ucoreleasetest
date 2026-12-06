@@ -43,10 +43,9 @@ final class ConfigTokens
 
     /**
      * @param array<mixed> $config
-     * @param bool $named Whether '%name' is the card's title, so it is not repeated as a key
      * @return list<Row>
      */
-    public static function rows(array $config, bool $named = false): array
+    public static function rows(array $config): array
     {
         $rows = [];
         $positional = array_filter($config, is_int(...), ARRAY_FILTER_USE_KEY);
@@ -61,7 +60,7 @@ final class ConfigTokens
             ];
         }
         foreach ($config as $key => $value) {
-            if (is_int($key) || $key === 'class' || ($named && $key === '%name')) {
+            if (is_int($key) || $key === 'class') {
                 continue;
             }
             $rows[] = self::row($key, $value);
