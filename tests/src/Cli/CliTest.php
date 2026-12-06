@@ -9,6 +9,7 @@ use SimpleSAML\Auth\ProcessingFilter;
 
 use function array_diff;
 use function array_slice;
+use function basename;
 use function copy;
 use function dirname;
 use function file_get_contents;
@@ -17,6 +18,7 @@ use function glob;
 use function is_dir;
 use function is_file;
 use function is_resource;
+use function json_decode;
 use function method_exists;
 use function mkdir;
 use function proc_close;
@@ -134,6 +136,57 @@ final class CliTest extends TestCase
         } finally {
             $this->removeDir($dir);
         }
+    }
+
+
+    public function testGoldenFilesRecordTheNameIdAndItsValueWhenReproducible(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'case') . '.yaml';
+        file_put_contents($file, "cases:\n"
+            . "  persistent:\n    sp: https://sp-identifiers.example.org/sp\n"
+            . "    attributes: {uid: [a], schacHomeOrganization: [example.org]}\n    mode: subset\n"
+            . "  transient:\n    sp: https://sp-one.example.org/sp\n    attributes: {uid: [a]}\n    mode: subset\n");
+        $dir = $this->goldenDir();
+        try {
+            [, $stdout] = $this->cli(
+                [...array_slice($this->options('passing'), 0, 2), "--cases=$file", "--golden=$dir", '--write-golden'],
+            );
+
+            $this->assertStringContainsString('2 cases, 0 failed', $stdout);
+            $base = $dir . '/' . basename($file, '.yaml');
+            $persistent = json_decode((string) file_get_contents("$base/persistent.json"), true);
+            $transient = json_decode((string) file_get_contents("$base/transient.json"), true);
+            $this->assertIsArray($persistent);
+            $this->assertIsArray($transient);
+            $nameId = $persistent['nameId'] ?? null;
+            $this->assertIsArray($nameId);
+            $this->assertSame('urn:oasis:names:tc:SAML:2.0:nameid-format:persistent', $nameId['format'] ?? null);
+            $this->assertArrayHasKey('value', $nameId);
+            $this->assertSame(
+                ['format' => 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient'],
+                $transient['nameId'] ?? null,
+            );
+        } finally {
+            unlink($file);
+            $this->removeDir($dir);
+        }
+    }
+
+
+    public function testAFailingNameIdPrintsTheExpectedAndTheReleasedOne(): void
+    {
+        [$code, $stdout] = $this->cliWithCase(
+            "cases:\n  wrong:\n    sp: https://sp-one.example.org/sp\n    attributes: {uid: [a]}\n"
+            . "    mode: subset\n    nameId:\n      format: urn:oasis:names:tc:SAML:2.0:nameid-format:persistent\n"
+            . "      value: abc\n",
+        );
+
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString(
+            '  nameId:    expected format urn:oasis:names:tc:SAML:2.0:nameid-format:persistent, value abc, '
+            . 'released format urn:oasis:names:tc:SAML:2.0:nameid-format:transient, value ',
+            $stdout,
+        );
     }
 
 

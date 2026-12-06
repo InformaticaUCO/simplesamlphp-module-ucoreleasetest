@@ -10,6 +10,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 
 use function array_map;
 use function array_push;
@@ -119,6 +120,6 @@ final class CaseRunner
             $case->absent,
             $case->subset,
             $case->ordered,
-        ), $chain, $errors);
+        ), $chain, $errors, NameId::decide(...$this->engine->metadataFor($case->spEntityId), result: $chain));
     }
 }

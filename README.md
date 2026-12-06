@@ -150,6 +150,9 @@ cases:
     absent: [eduPersonTargetedID]
     mode: subset
     ordered: false
+    nameId:                 # optional
+      format: urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
+      value: student01      # not with the transient format
 ```
 
 | Key | Required | Meaning |
@@ -161,6 +164,7 @@ cases:
 | `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode. An attribute in both `absent` and `expected` is a case file error |
 | `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
 | `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
+| `nameId` | no | The NameID the SP receives: `format`, and `value` when it is reproducible. Not checked when left out. A `value` with the transient format, which is random on every login, is a case file error. The failure output shows the expected and the released NameID |
 | `description` | no | What the case checks. Shown first in the failure output |
 
 `users` is per file: a case refers to the fixtures of its own file.
@@ -267,7 +271,8 @@ The output is plain text, with no colours, so it reads the same in a terminal an
 
 ### Golden files
 
-A golden file records what an SP receives in one case: its attributes, with names and values sorted, so the same
+A golden file records what an SP receives in one case: its attributes, with names and values sorted, and its NameID
+(the format, and the value when it is reproducible: a transient NameID records the format only), so the same
 configuration always gives the same file. They let a reviewer see in the pull request diff what changes for each SP.
 
 ```bash

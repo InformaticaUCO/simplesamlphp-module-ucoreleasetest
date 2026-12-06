@@ -152,6 +152,103 @@ final class CaseRunnerTest extends TestCase
     }
 
 
+    private function nameIdCase(string $sp, ?string $format, ?string $value): CaseResult
+    {
+        return $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'nameid',
+            $sp,
+            ['uid' => ['student01'], 'schacHomeOrganization' => ['example.org']],
+            [],
+            subset: true,
+            nameIdFormat: $format,
+            nameIdValue: $value,
+        ));
+    }
+
+
+    public function testACaseWithoutNameIdDoesNotCheckIt(): void
+    {
+        $this->assertTrue($this->nameIdCase('https://sp-identifiers.example.org/sp', null, null)->passed());
+    }
+
+
+    public function testTheNameIdFormatAndValueOfTheSpPassTheCase(): void
+    {
+        $result = $this->nameIdCase(
+            'https://sp-identifiers.example.org/sp',
+            'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+            '5a792696aff5b8b03f7585a1ff0ba0fda9df6a36',
+        );
+
+        $this->assertSame([], $result->errors);
+        $this->assertTrue($result->passed(), $result->failureMessage());
+    }
+
+
+    public function testATransientNameIdPassesOnItsFormatAlone(): void
+    {
+        $this->assertTrue($this->nameIdCase(
+            'https://sp-one.example.org/sp',
+            'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+            null,
+        )->passed());
+    }
+
+
+    public function testAnotherNameIdFormatFailsTheCaseShowingBoth(): void
+    {
+        $result = $this->nameIdCase(
+            'https://sp-identifiers.example.org/sp',
+            'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+            null,
+        );
+
+        $this->assertFalse($result->passed());
+        $this->assertStringContainsString(
+            "  nameId:    expected format urn:oasis:names:tc:SAML:2.0:nameid-format:transient,"
+            . " released format urn:oasis:names:tc:SAML:2.0:nameid-format:persistent, value 5a792696aff5b8b03f7585a1ff0ba0fda9df6a36",
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testAnotherNameIdValueFailsTheCaseShowingBoth(): void
+    {
+        $result = $this->nameIdCase(
+            'https://sp-identifiers.example.org/sp',
+            'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+            'other',
+        );
+
+        $this->assertFalse($result->passed());
+        $this->assertStringContainsString(
+            "  nameId:    expected format urn:oasis:names:tc:SAML:2.0:nameid-format:persistent, value other,"
+            . " released format urn:oasis:names:tc:SAML:2.0:nameid-format:persistent, value 5a792696aff5b8b03f7585a1ff0ba0fda9df6a36",
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testANameIdExpectedFromADeniedLoginFailsTheCase(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'denied',
+            'https://sp-authorize.example.org/sp',
+            ['uid' => ['student01']],
+            [],
+            nameIdFormat: 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
+        ));
+
+        $this->assertFalse($result->passed());
+        $this->assertStringContainsString(
+            'released none',
+            $result->failureMessage(),
+        );
+    }
+
+
     public function testAChainErrorFailsTheCaseAndIsInTheMessage(): void
     {
         $result = $this->runner()->run(new ReleaseCase(

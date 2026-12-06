@@ -7,6 +7,7 @@ namespace SimpleSAML\Module\ucoreleasetest\ReleaseCase;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
+use SimpleSAML\Module\ucoreleasetest\Saml\NameId;
 
 use function array_map;
 use function implode;
@@ -21,19 +22,37 @@ final readonly class CaseResult
     /**
      * @param \SimpleSAML\Module\ucoreleasetest\Engine\ChainResult|null $chain Null when the chain could not be built
      * @param list<string> $errors Why the chain could not be built or run, one line each
+     * @param \SimpleSAML\Module\ucoreleasetest\Saml\NameId|null $nameId What the SP receives, null when the login
+     *     stops before the response
      */
     public function __construct(
         public ReleaseCase $case,
         public AttributeDiff $diff,
         public ?ChainResult $chain = null,
         public array $errors = [],
+        public ?NameId $nameId = null,
     ) {
     }
 
 
     public function passed(): bool
     {
-        return $this->errors === [] && $this->diff->isEmpty();
+        return $this->errors === [] && $this->diff->isEmpty() && $this->nameIdMatches();
+    }
+
+
+    /**
+     * Whether the NameID the case asserts is the one released. A case that asserts none always matches.
+     */
+    public function nameIdMatches(): bool
+    {
+        if ($this->case->nameIdFormat === null) {
+            return true;
+        }
+
+        return $this->nameId !== null
+            && $this->nameId->format === $this->case->nameIdFormat
+            && ($this->case->nameIdValue === null || $this->nameId->value === $this->case->nameIdValue);
     }
 
 
@@ -48,6 +67,15 @@ final readonly class CaseResult
         }
         foreach ($this->errors as $error) {
             $lines[] = "  error:     $error";
+        }
+        if (!$this->nameIdMatches()) {
+            $lines[] = sprintf(
+                '  nameId:    expected %s, released %s',
+                $this->expectedNameId(),
+                $this->nameId === null
+                    ? 'none'
+                    : sprintf('format %s, value %s', $this->nameId->format, $this->nameId->value),
+            );
         }
         foreach ($this->diff->missing as $name => $values) {
             $lines[] = sprintf('  missing:   %s: %s', $name, self::json($values));
@@ -68,6 +96,13 @@ final readonly class CaseResult
         }
 
         return implode("\n", $lines);
+    }
+
+
+    private function expectedNameId(): string
+    {
+        return sprintf('format %s', $this->case->nameIdFormat)
+            . ($this->case->nameIdValue === null ? '' : sprintf(', value %s', $this->case->nameIdValue));
     }
 
 

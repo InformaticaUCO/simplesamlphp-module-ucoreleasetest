@@ -45,7 +45,8 @@ use const PATHINFO_FILENAME;
 
 /**
  * What a case releases, recorded in a file the admin commits: one per case, with sorted attribute names and values so
- * the same configuration always gives the same bytes.
+ * the same configuration always gives the same bytes. The NameID is recorded by format, and by value when a real login
+ * sends the same one.
  */
 final readonly class GoldenFile
 {
@@ -266,13 +267,21 @@ final readonly class GoldenFile
         $released = $result->chain->attributes ?? [];
         ksort($released);
 
+        $golden = [
+            'file' => $this->sourceOf($result->case),
+            'sp' => $result->case->spEntityId,
+            'case' => $result->case->name,
+            'released' => self::sorted($released),
+        ];
+        if ($result->nameId !== null) {
+            $golden['nameId'] = ['format' => $result->nameId->format];
+            if ($result->nameId->reproducible) {
+                $golden['nameId']['value'] = $result->nameId->value;
+            }
+        }
+
         return json_encode(
-            [
-                'file' => $this->sourceOf($result->case),
-                'sp' => $result->case->spEntityId,
-                'case' => $result->case->name,
-                'released' => self::sorted($released),
-            ],
+            $golden,
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
         ) . "\n";
     }

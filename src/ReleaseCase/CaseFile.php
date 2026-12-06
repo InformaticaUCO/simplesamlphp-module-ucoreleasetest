@@ -52,6 +52,7 @@ use function substr;
  *     absent: [<name>, ...]
  *     mode: exact | subset
  *     ordered: true | false
+ *     nameId: {format: <NameID format>, value: <NameID value, not with the transient format>}
  * ```
  *
  * Each file is validated against `schema/release-cases.schema.json`.
@@ -185,6 +186,9 @@ final class CaseFile
             }
 
             $description = $case['description'] ?? null;
+            $nameId = self::map($case['nameId'] ?? []);
+            $nameIdFormat = $nameId['format'] ?? null;
+            $nameIdValue = $nameId['value'] ?? null;
             $cases[] = new ReleaseCase(
                 $file,
                 $name,
@@ -196,6 +200,8 @@ final class CaseFile
                 ($case['ordered'] ?? false) === true,
                 is_string($description) ? $description : null,
                 $path,
+                is_string($nameIdFormat) ? $nameIdFormat : null,
+                is_string($nameIdValue) ? $nameIdValue : null,
             );
         }
 
