@@ -7,8 +7,10 @@ namespace SimpleSAML\Module\ucoreleasetest\Engine;
 use SimpleSAML\Auth\ProcessingChain;
 use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
+use SimpleSAML\Error\CriticalConfigurationError;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use Throwable;
 
 use function array_diff_key;
 use function array_filter;
@@ -64,18 +66,34 @@ final class ChainEngine
             ));
         }
 
-        $errors = [];
-        $configured = $this->mergedChain($errors, [
+        $nameErrors = [];
+        $configured = $this->mergedChain($nameErrors, [
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
             $spEntityId => $spMetadata['authproc'] ?? [],
         ]);
 
+        $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $entries = [];
+        $skipped = [];
         $filters = [];
+        $errors = [];
         foreach ($configured as [$entry, $filterConfig]) {
+            $reason = $skipList->reasonFor($entry->class);
+            if ($reason !== null) {
+                $skipped[] = new SkippedFilter($entry, $reason);
+                continue;
+            }
             $entries[] = $entry;
-            $filters[] = $this->build($entry->priority, $filterConfig);
+            try {
+                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
+            }
+        }
+
+        if ($errors !== []) {
+            return new ChainResult($attributes, $entries, [], [...$nameErrors, ...$errors], false, $skipped);
         }
 
         $state = [
@@ -86,20 +104,41 @@ final class ChainEngine
             ProcessingChain::FILTERS_INDEX => [],
         ];
         $trace = [];
-        foreach ($filters as $i => $filter) {
-            $before = $state['Attributes'];
+        foreach ($filters as [$entry, $filter]) {
+            $stage = FilterError::PRECONDITION;
+            /** @var array<string, mixed> $received */
+            $received = $state['Attributes'];
             $status = FilterStatus::PreconditionFalse;
-            if ($filter->checkPrecondition($state) === true) {
-                $filter->process($state);
-                $status = FilterStatus::Ran;
+            try {
+                if ($filter->checkPrecondition($state) === true) {
+                    $stage = FilterError::RUN;
+                    $filter->process($state);
+                    $status = FilterStatus::Ran;
+                }
+            } catch (Throwable $e) {
+                $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
+                break;
             }
-            $trace[] = $this->traceEntry($entries[$i], $status, $before, $state['Attributes']);
+            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
         }
 
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries, $trace, $errors);
+        return new ChainResult($released, $entries, $trace, [...$nameErrors, ...$errors], true, $skipped);
+    }
+
+
+    private function moduleConfig(): Configuration
+    {
+        if ($this->moduleConfig !== null) {
+            return $this->moduleConfig;
+        }
+        try {
+            return Configuration::getConfig('module_ucoreleasetest.php');
+        } catch (CriticalConfigurationError) {
+            return Configuration::loadFromArray([]);
+        }
     }
 
 
@@ -146,7 +185,7 @@ final class ChainEngine
     /**
      * Stable sort by priority, in origin order at equal priority, as ProcessingChain does.
      *
-     * @param list<string> $errors Name errors are appended here
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Name errors are appended here
      * @param array<string, mixed> $chains Raw authproc arrays keyed by origin, in origin order
      * @return list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, array<mixed>}>
      */
@@ -158,11 +197,15 @@ final class ChainEngine
         foreach ($chains as $origin => $chain) {
             $originNames = $this->namesFor($names[$origin] ?? null);
             foreach (array_diff_key($originNames, is_array($chain) ? $chain : []) as $priority => $configured) {
-                $errors[] = sprintf(
-                    "The name '%s' is configured for %s at priority %d, but there is no filter there.",
-                    $configured[1],
-                    $origin,
-                    $priority,
+                $errors[] = new FilterError(
+                    new FilterEntry((string) $origin, (int) $priority, ''),
+                    FilterError::NAME,
+                    sprintf(
+                        "The name '%s' is configured for %s at priority %d, but there is no filter there.",
+                        $configured[1],
+                        $origin,
+                        $priority,
+                    ),
                 );
             }
             if (!is_array($chain)) {
@@ -201,7 +244,7 @@ final class ChainEngine
     /**
      * `%name` when SimpleSAMLphp supports it, else the module config, else unnamed.
      *
-     * @param list<string> $errors
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors
      * @param array<mixed> $filterConfig
      * @param array{string|null, string}|null $configured Expected class and name from the module config
      * @return array{string|null, \SimpleSAML\Module\ucoreleasetest\Engine\NameSource}
@@ -219,13 +262,17 @@ final class ChainEngine
             if ($supported && is_string($filterConfig['%name'])) {
                 return [$filterConfig['%name'], NameSource::FilterOption];
             }
-            $errors[] = sprintf(
-                "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
-                . "%s would release it as an attribute.",
-                $origin,
-                $priority,
-                $class,
-                $class,
+            $errors[] = new FilterError(
+                new FilterEntry($origin, $priority, $class),
+                FilterError::NAME,
+                sprintf(
+                    "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
+                    . "%s would release it as an attribute.",
+                    $origin,
+                    $priority,
+                    $class,
+                    $class,
+                ),
             );
 
             return [null, NameSource::None];
@@ -237,13 +284,17 @@ final class ChainEngine
 
         [$expectedClass, $name] = $configured;
         if ($expectedClass !== null && $expectedClass !== $class) {
-            $errors[] = sprintf(
-                "The name '%s' for filter %s at priority %d expects class '%s', but the filter is '%s'.",
-                $name,
-                $origin,
-                $priority,
-                $expectedClass,
-                $class,
+            $errors[] = new FilterError(
+                new FilterEntry($origin, $priority, $class),
+                FilterError::NAME,
+                sprintf(
+                    "The name '%s' for filter %s at priority %d expects class '%s', but the filter is '%s'.",
+                    $name,
+                    $origin,
+                    $priority,
+                    $expectedClass,
+                    $class,
+                ),
             );
         }
 
@@ -268,12 +319,6 @@ final class ChainEngine
         }
 
         return $normalised;
-    }
-
-
-    private function moduleConfig(): Configuration
-    {
-        return $this->moduleConfig ?? Configuration::getOptionalConfig('module_ucoreleasetest.php');
     }
 
 

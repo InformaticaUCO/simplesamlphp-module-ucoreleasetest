@@ -10,11 +10,15 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
+use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterStatus;
 use SimpleSAML\Module\ucoreleasetest\Engine\NameSource;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
+use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 
 final class ChainEngineTest extends TestCase
 {
@@ -29,6 +33,8 @@ final class ChainEngineTest extends TestCase
     private const string SP_THREE = 'https://sp-three.example.org/sp';
 
     private const string SP_FOUR = 'https://sp-four.example.org/sp';
+
+    private const string SP_FIVE = 'https://sp-five.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
 
@@ -56,9 +62,16 @@ final class ChainEngineTest extends TestCase
     }
 
 
-    private function simulate(string $spEntityId): ChainResult
+    /**
+     * @param array<string, mixed> $moduleConfig
+     */
+    private function simulate(string $spEntityId, array $moduleConfig = []): ChainResult
     {
-        $engine = new ChainEngine(Configuration::getInstance(), MetaDataStorageHandler::getMetadataHandler());
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray($moduleConfig),
+        );
 
         return $engine->run($spEntityId, self::USER);
     }
@@ -147,6 +160,76 @@ final class ChainEngineTest extends TestCase
         $this->expectExceptionMessage("The SP 'https://typo.example.org/sp' is not in the saml20-sp-remote metadata.");
 
         $this->simulate('https://typo.example.org/sp');
+    }
+
+
+    public function testEveryLoadErrorIsReportedAgainstItsFilter(): void
+    {
+        $sp = 'https://sp-broken-load.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(2, $result->errors);
+        $this->assertEquals(new FilterEntry($sp, 71, 'core:AttributeConditionalAdd'), $result->errors[0]->filter);
+        $this->assertSame(FilterError::LOAD, $result->errors[0]->stage);
+        $this->assertNotSame('', $result->errors[0]->message);
+        $this->assertEquals(new FilterEntry($sp, 73, 'nomodule:NoSuchFilter'), $result->errors[1]->filter);
+        $this->assertSame(FilterError::LOAD, $result->errors[1]->stage);
+    }
+
+
+    public function testTheChainIsNotRunWhenThereAreLoadErrors(): void
+    {
+        $result = $this->simulate('https://sp-broken-load.example.org/sp');
+
+        $this->assertFalse($result->chainRan);
+        $this->assertSame(self::USER, $result->attributes);
+    }
+
+
+    public function testAChainWithoutErrorsReportsItRan(): void
+    {
+        $result = $this->simulate(self::SP_ONE);
+
+        $this->assertTrue($result->chainRan);
+        $this->assertSame([], $result->errors);
+    }
+
+
+    public function testAPreconditionSyntaxErrorIsReportedAgainstItsFilter(): void
+    {
+        $sp = 'https://sp-parse-error.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(1, $result->errors);
+        $this->assertEquals(new FilterEntry($sp, 72, 'core:AttributeAdd'), $result->errors[0]->filter);
+        $this->assertSame(FilterError::PRECONDITION, $result->errors[0]->stage);
+        $this->assertSame(['yes'], $result->errors[0]->attributes['before']);
+    }
+
+
+    public function testAPreconditionThatThrowsIsReportedAgainstItsFilter(): void
+    {
+        $result = $this->simulate('https://sp-precondition-throws.example.org/sp');
+
+        $this->assertCount(1, $result->errors);
+        $this->assertSame(FilterError::PRECONDITION, $result->errors[0]->stage);
+        $this->assertSame('boom', $result->errors[0]->message);
+    }
+
+
+    public function testAFilterThatThrowsWhileRunningStopsTheRun(): void
+    {
+        $sp = 'https://sp-throws.example.org/sp';
+        $result = $this->simulate($sp);
+
+        $this->assertCount(1, $result->errors);
+        $error = $result->errors[0];
+        $this->assertEquals(new FilterEntry($sp, 72, ThrowingFilter::class), $error->filter);
+        $this->assertSame(FilterError::RUN, $error->stage);
+        $this->assertSame('The filter failed', $error->message);
+        $this->assertSame(['yes'], $error->attributes['before']);
+        $this->assertArrayNotHasKey('after', $result->attributes);
+        $this->assertTrue($result->chainRan);
     }
 
 
@@ -274,6 +357,68 @@ final class ChainEngineTest extends TestCase
     }
 
 
+    public function testAConsentFilterInTheChainIsSkippedAndTheSimulationCompletes(): void
+    {
+        $result = $this->simulate(self::SP_FOUR);
+
+        $this->assertSame(['added'], $result->attributes['marker']);
+        $this->assertEquals(
+            [new SkippedFilter(
+                new FilterEntry(self::SP_FOUR, 85, 'consent:Consent'),
+                'Interactive: it redirects the user, so it cannot run in a simulation.',
+            )],
+            array_values(array_filter(
+                $result->skipped,
+                static fn (SkippedFilter $s): bool => $s->filter->class === 'consent:Consent',
+            )),
+        );
+    }
+
+
+    public function testSkippedFiltersAreNotPartOfTheRunChain(): void
+    {
+        $result = $this->simulate(self::SP_FOUR);
+
+        $this->assertSame(
+            [self::SP_FOUR . '/88'],
+            array_values(array_map(
+                static fn (FilterEntry $f): string => $f->origin . '/' . $f->priority,
+                array_filter($result->filters, static fn (FilterEntry $f): bool => $f->origin === self::SP_FOUR),
+            )),
+        );
+        $this->assertContains(
+            'core:Log',
+            array_map(static fn (SkippedFilter $s): string => $s->filter->class, $result->skipped),
+        );
+    }
+
+
+    public function testTheConfigurationCanAddSkippedClassesWithAReason(): void
+    {
+        $result = $this->simulate(self::SP_FOUR, ['skip.add' => ['core:AttributeAdd' => 'Adds a made-up marker']]);
+
+        $this->assertArrayNotHasKey('marker', $result->attributes);
+        $reasons = array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped);
+        $this->assertContains('Adds a made-up marker', $reasons);
+        $this->assertContains(
+            'Interactive: it redirects the user, so it cannot run in a simulation.',
+            $reasons,
+        );
+    }
+
+
+    public function testTheConfigurationCanReplaceTheDefaultList(): void
+    {
+        $result = $this->simulate(self::SP_FOUR, ['skip' => ['consent:Consent', 'core:Log', 'core:AttributeAdd']]);
+
+        $this->assertSame(
+            [SkipList::CONFIGURED_REASON],
+            array_values(array_unique(array_map(static fn (SkippedFilter $s): string => $s->reason, $result->skipped))),
+        );
+        $this->assertArrayNotHasKey('marker', $result->attributes);
+    }
+
+
     /**
      * @param array<string, array<int, string|array{string, string}>> $names
      */
@@ -290,9 +435,27 @@ final class ChainEngineTest extends TestCase
     }
 
 
+    /**
+     * @return list<string>
+     */
+    private function nameMessages(ChainResult $result): array
+    {
+        return array_values(array_map(
+            static fn (FilterError $e): string => $e->message,
+            array_filter($result->errors, static fn (FilterError $e): bool => $e->stage === FilterError::NAME),
+        ));
+    }
+
+
     private function filterAt(ChainResult $result, string $origin, int $priority): FilterEntry
     {
-        return $this->traceAt($result, $origin, $priority)->filter;
+        foreach ($result->filters as $filter) {
+            if ($filter->origin === $origin && $filter->priority === $priority) {
+                return $filter;
+            }
+        }
+
+        $this->fail("No filter at $origin / $priority");
     }
 
 
@@ -319,7 +482,7 @@ final class ChainEngineTest extends TestCase
         $this->assertSame('Everyone is a member', $idp->label());
         $this->assertSame('Staff marker', $this->filterAt($result, self::SP_TWO, 95)->name);
         $this->assertNull($this->filterAt($result, self::IDP, 60)->name);
-        $this->assertSame([], $result->errors);
+        $this->assertSame([], $this->nameMessages($result));
     }
 
 
@@ -330,7 +493,7 @@ final class ChainEngineTest extends TestCase
         ]);
 
         $this->assertSame('Subject ID', $this->filterAt($result, self::IDP, 65)->name);
-        $this->assertSame([], $result->errors);
+        $this->assertSame([], $this->nameMessages($result));
     }
 
 
@@ -343,7 +506,7 @@ final class ChainEngineTest extends TestCase
         $this->assertSame(
             ["The name 'Subject ID' for filter " . self::IDP . " at priority 65 expects class "
                 . "'core:AttributeAlter', but the filter is 'saml:SubjectID'."],
-            $result->errors,
+            $this->nameMessages($result),
         );
     }
 
@@ -356,7 +519,7 @@ final class ChainEngineTest extends TestCase
 
         $this->assertSame(
             ["The name 'Ghost' is configured for authproc.idp at priority 51, but there is no filter there."],
-            $result->errors,
+            $this->nameMessages($result),
         );
     }
 
@@ -365,26 +528,26 @@ final class ChainEngineTest extends TestCase
     {
         $result = $this->simulateNamed(self::SP_TWO, [self::SP_ONE => [70 => 'Limit']]);
 
-        $this->assertSame([], $result->errors);
+        $this->assertSame([], $this->nameMessages($result));
     }
 
 
     public function testWhenSupportedTheNameComesFromTheFiltersOwnConfig(): void
     {
-        $result = $this->simulateNamed(self::SP_FOUR, [
-            self::SP_FOUR => [61 => 'Ignored config name'],
+        $result = $this->simulateNamed(self::SP_FIVE, [
+            self::SP_FIVE => [61 => 'Ignored config name'],
         ], true);
 
-        $filter = $this->filterAt($result, self::SP_FOUR, 61);
+        $filter = $this->filterAt($result, self::SP_FIVE, 61);
         $this->assertSame('Mark as reviewed', $filter->name);
         $this->assertSame(NameSource::FilterOption, $filter->nameSource);
-        $this->assertSame([], $result->errors);
+        $this->assertSame([], $this->nameMessages($result));
     }
 
 
     public function testWhenSupportedFiltersWithoutNameOptionFallBackToTheModuleConfig(): void
     {
-        $result = $this->simulateNamed(self::SP_FOUR, ['authproc.idp' => [50 => 'From config']], true);
+        $result = $this->simulateNamed(self::SP_FIVE, ['authproc.idp' => [50 => 'From config']], true);
 
         $filter = $this->filterAt($result, 'authproc.idp', 50);
         $this->assertSame('From config', $filter->name);
@@ -394,15 +557,15 @@ final class ChainEngineTest extends TestCase
 
     public function testANameOptionWithoutSimpleSamlPhpSupportIsAnError(): void
     {
-        $result = $this->simulateNamed(self::SP_FOUR, [], false);
+        $result = $this->simulateNamed(self::SP_FIVE, [], false);
 
-        $filter = $this->filterAt($result, self::SP_FOUR, 61);
+        $filter = $this->filterAt($result, self::SP_FIVE, 61);
         $this->assertNull($filter->name);
         $this->assertSame(NameSource::None, $filter->nameSource);
         $this->assertSame(
-            ["The filter " . self::SP_FOUR . " at priority 61 (core:AttributeAdd) has '%name', but this "
+            ["The filter " . self::SP_FIVE . " at priority 61 (core:AttributeAdd) has '%name', but this "
                 . "SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute."],
-            $result->errors,
+            $this->nameMessages($result),
         );
     }
 
@@ -411,12 +574,12 @@ final class ChainEngineTest extends TestCase
     {
         $supported = method_exists(\SimpleSAML\Auth\ProcessingFilter::class, 'getFilterName');
 
-        $result = $this->simulateNamed(self::SP_FOUR, []);
+        $result = $this->simulateNamed(self::SP_FIVE, []);
 
-        $this->assertCount($supported ? 0 : 1, $result->errors);
+        $this->assertCount($supported ? 0 : 1, $this->nameMessages($result));
         $this->assertSame(
             $supported ? 'Mark as reviewed' : null,
-            $this->filterAt($result, self::SP_FOUR, 61)->name,
+            $this->filterAt($result, self::SP_FIVE, 61)->name,
         );
     }
 }

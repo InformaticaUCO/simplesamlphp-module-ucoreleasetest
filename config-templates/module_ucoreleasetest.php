@@ -12,11 +12,14 @@ $config = [
 
     // Filter classes the chain engine does not build or run, because they redirect, end the process
     // or have side effects (logging, statistics, databases, LDAP). Every skipped filter is listed with
-    // the reason. Extend the list for third-party filters; remove a class to run it.
-    'skip' => [
-        'consent:Consent',
-        'core:StatisticsWithAttributes',
-    ],
+    // the reason. The defaults are in the README. The class is matched as written in the authproc
+    // array. An entry is 'class' or 'class' => 'reason'.
+    //
+    // 'skip' replaces the default list; leave it out to keep the defaults.
+    // 'skip' => ['consent:Consent' => 'Redirects to the consent page', 'core:Log'],
+    //
+    // 'skip.add' adds to the list in force (the defaults, or 'skip' when set).
+    // 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
 
     // Human names for filters, by origin and priority. The origin is 'authproc.idp' (config.php), the
     // hosted IdP entity ID or an SP entity ID. A value is the name, or [expected class, name]: the engine
