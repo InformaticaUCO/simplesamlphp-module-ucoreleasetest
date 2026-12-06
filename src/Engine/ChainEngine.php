@@ -65,7 +65,7 @@ final class ChainEngine
         $nameErrors = [];
         [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId, $nameErrors);
 
-        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $nameErrors);
+        return $this->simulate($configured, $attributes, $spEntityId, $idpMetadata, $spMetadata, $nameErrors);
     }
 
 
@@ -88,7 +88,7 @@ final class ChainEngine
         $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
         $entry ??= new FilterEntry('', 0, $class);
 
-        return $this->simulate([[$entry, $filterConfig]], $attributes, $idpMetadata, $spMetadata, []);
+        return $this->simulate([[$entry, $filterConfig]], $attributes, $spEntityId, $idpMetadata, $spMetadata, []);
     }
 
 
@@ -102,6 +102,7 @@ final class ChainEngine
     private function simulate(
         array $configured,
         array $attributes,
+        string $spEntityId,
         array $idpMetadata,
         array $spMetadata,
         array $nameErrors,
@@ -141,6 +142,9 @@ final class ChainEngine
             'Attributes' => $attributes,
             'Source' => $idpMetadata,
             'Destination' => $spMetadata,
+            // As SimpleSAML\IdP sets them: PairwiseID and others read the SP from here
+            'core:IdP' => 'saml2:' . $this->idpEntityId(),
+            'core:SP' => $spEntityId,
             'ReturnCall' => [self::class, 'neverResumed'],
             ProcessingChain::FILTERS_INDEX => [],
         ];
