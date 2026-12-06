@@ -7,6 +7,7 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\Engine;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\ucoreleasetest\Engine\ChainCheck;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
@@ -715,6 +716,222 @@ final class ChainEngineTest extends TestCase
         $this->assertSame(
             $supported ? 'Mark as reviewed' : null,
             $this->filterAt($result, self::SP_FIVE, 61)->name,
+        );
+    }
+
+
+    /**
+     * @param array<string, array<int, string|array{string, string}>> $names
+     */
+    private function check(
+        string $spEntityId,
+        array $names = [],
+        ?bool $supportsName = null,
+        bool $require = false,
+    ): ChainCheck {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => $names]),
+            $supportsName,
+        );
+
+        return $engine->check($spEntityId, $require);
+    }
+
+
+    public function testTheCheckReportsEveryLoadErrorOfAChainWithoutRunningIt(): void
+    {
+        $sp = 'https://sp-broken-load.example.org/sp';
+        $check = $this->check($sp);
+
+        $this->assertSame($sp, $check->spEntityId);
+        $this->assertSame(
+            [[71, FilterError::LOAD], [73, FilterError::LOAD]],
+            array_map(static fn (FilterError $e): array => [$e->filter->priority, $e->stage], $check->errors),
+        );
+    }
+
+
+    public function testTheCheckOfAHealthyChainHasNoErrorsOrWarnings(): void
+    {
+        $check = $this->check(self::SP_TWO, [], true);
+
+        $this->assertSame([], $check->errors);
+        $this->assertSame([], $check->warnings);
+    }
+
+
+    public function testTheCheckReportsAPreconditionThatDoesNotParseEvenIfNothingRunsIt(): void
+    {
+        $sp = 'https://sp-parse-error.example.org/sp';
+        $check = $this->check($sp);
+
+        $this->assertCount(1, $check->errors);
+        $this->assertEquals(new FilterEntry($sp, 72, 'core:AttributeAdd'), $check->errors[0]->filter);
+        $this->assertSame(FilterError::PRECONDITION, $check->errors[0]->stage);
+    }
+
+
+    public function testTheCheckNeverRunsAPrecondition(): void
+    {
+        $check = $this->check('https://sp-precondition-throws.example.org/sp');
+
+        $this->assertSame([], $check->errors);
+    }
+
+
+    public function testTheCheckReportsNameErrors(): void
+    {
+        $unsupported = $this->check(self::SP_FIVE, [], false);
+        $this->assertCount(1, $unsupported->errors);
+        $this->assertSame(FilterError::NAME, $unsupported->errors[0]->stage);
+        $this->assertStringContainsString("has '%name'", $unsupported->errors[0]->message);
+
+        $stale = $this->check(self::SP_TWO, ['authproc.idp' => [51 => 'Ghost']]);
+        $this->assertCount(1, $stale->errors);
+        $this->assertSame(FilterError::NAME, $stale->errors[0]->stage);
+        $this->assertStringContainsString('there is no filter there', $stale->errors[0]->message);
+
+        $wrongClass = $this->check(self::SP_TWO, [self::IDP => [65 => ['core:AttributeAlter', 'Subject ID']]]);
+        $this->assertCount(1, $wrongClass->errors);
+        $this->assertStringContainsString("expects class 'core:AttributeAlter'", $wrongClass->errors[0]->message);
+    }
+
+
+    public function testUnnamedFiltersAreAnErrorOnlyWhenNamesAreRequired(): void
+    {
+        $this->assertSame([], $this->check(self::SP_ONE)->errors);
+
+        $required = $this->check(self::SP_ONE, [], null, true);
+
+        $this->assertSame(
+            [
+                ['authproc.idp', 50],
+                [self::IDP, 60],
+                [self::IDP, 65],
+                [self::SP_ONE, 70],
+                ['authproc.idp', 80],
+                [self::IDP, 80],
+                ['authproc.idp', 90],
+            ],
+            array_map(
+                static fn (FilterError $e): array => [$e->filter->origin, $e->filter->priority],
+                $required->errors,
+            ),
+        );
+        $this->assertSame(FilterError::NAME, $required->errors[0]->stage);
+        $this->assertSame(
+            'The filter core:AttributeAdd (50) at authproc.idp has no name.',
+            $required->errors[0]->message,
+        );
+    }
+
+
+    public function testNamedFiltersPassTheRequiredNamesCheck(): void
+    {
+        $check = $this->check(self::SP_ONE, [
+            'authproc.idp' => [50 => 'A', 80 => 'B', 90 => 'C'],
+            self::IDP => [60 => 'D', 65 => 'E', 80 => 'F'],
+            self::SP_ONE => [70 => 'G'],
+        ], null, true);
+
+        $this->assertSame([], $check->errors);
+    }
+
+
+    public function testTwoFiltersWithTheSameNameInOneChainAreAWarning(): void
+    {
+        $check = $this->check(self::SP_TWO, [
+            'authproc.idp' => [50 => 'Same'],
+            self::SP_TWO => [95 => 'Same'],
+        ]);
+
+        $this->assertSame([], $check->errors);
+        $this->assertSame(
+            ["The name 'Same' is used by 2 filters: authproc.idp at priority 50, "
+                . self::SP_TWO . ' at priority 95.'],
+            $check->warnings,
+        );
+    }
+
+
+    public function testTheSameNameInDifferentChainsIsNotAWarning(): void
+    {
+        $check = $this->check(self::SP_ONE, [
+            'authproc.idp' => [50 => 'Same'],
+            self::SP_TWO => [95 => 'Same'],
+        ]);
+
+        $this->assertSame([], $check->warnings);
+    }
+
+
+    public function testTheCheckOfAnSpMissingFromTheMetadataIsAnError(): void
+    {
+        $this->expectException(UnknownEntityException::class);
+
+        $this->check('https://typo.example.org/sp');
+    }
+
+
+    public function testCheckAllCoversEverySpInTheMetadata(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+            true,
+        );
+
+        $checks = $engine->checkAll();
+
+        $this->assertContains(
+            'https://sp-broken-load.example.org/sp',
+            array_map(static fn (ChainCheck $c): string => $c->spEntityId, $checks),
+        );
+        $this->assertCount(
+            count(MetaDataStorageHandler::getMetadataHandler()->getList('saml20-sp-remote')),
+            $checks,
+        );
+    }
+
+
+    public function testNamesForKnownOriginsAreNotReportedAsUnknown(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['names' => [
+                'authproc.idp' => [50 => 'A'],
+                self::IDP => [60 => 'B'],
+                self::SP_ONE => [70 => 'C'],
+                'https://typo.example.org/sp' => [70 => 'D'],
+            ]]),
+            true,
+        );
+
+        $this->assertSame(
+            ['https://typo.example.org/sp'],
+            array_map(static fn (FilterError $e): string => $e->filter->origin, $engine->checkNameOrigins()),
+        );
+    }
+
+
+    public function testTheCheckParsesThePreconditionOfASkipListedFilter(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray(['skip.add' => ['core:AttributeAdd']]),
+            true,
+        );
+
+        $check = $engine->check('https://sp-parse-error.example.org/sp');
+
+        $this->assertSame(
+            [[72, FilterError::PRECONDITION]],
+            array_map(static fn (FilterError $e): array => [$e->filter->priority, $e->stage], $check->errors),
         );
     }
 }

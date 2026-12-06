@@ -46,4 +46,15 @@ final readonly class TraceEntry
 
         return false;
     }
+
+
+    /**
+     * Whether this filter added, changed or removed a value of the attribute.
+     */
+    public function touched(string $attribute): bool
+    {
+        return ($this->added[$attribute] ?? []) !== []
+            || ($this->changed[$attribute] ?? []) !== []
+            || ($this->removed[$attribute] ?? []) !== [];
+    }
 }
