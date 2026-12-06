@@ -70,9 +70,9 @@ if ($mode === 'nameid-html') {
         foreach ($dl->getElementsByTagName('*') as $element) {
             array_push($classes, ...explode(' ', $element->getAttribute('class')));
         }
-        // A transient NameID no filter set is random, and the page no longer marks it
+        // A transient NameID is always random, and the page no longer marks it
         $transient = $format === 'urn:oasis:names:tc:SAML:2.0:nameid-format:transient';
-        $random = in_array('urt-example', $classes, true) || ($transient && !in_array('urt-by', $classes, true));
+        $random = $transient || in_array('urt-example', $classes, true);
         $value = $dl->getElementsByTagName('code')->item(0)->textContent ?? '';
         echo $format, "\t", $random ? '*' : $value, "\n";
         break;
