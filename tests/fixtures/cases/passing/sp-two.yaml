@@ -1,0 +1,13 @@
+cases:
+  staff gets the staff-only attribute:
+    sp: https://sp-two.example.org/sp
+    attributes:
+      uid: [staff01]
+      eduPersonAffiliation: [staff]
+    expected:
+      uid: [staff01]
+      eduPersonAffiliation: [staff, member]
+      schacHomeOrganization: [example.org]
+      urn:oasis:names:tc:SAML:attribute:subject-id: [staff01@example.org]
+      chainOrder: [config, idp, sp]
+      staffOnly: ['yes']
