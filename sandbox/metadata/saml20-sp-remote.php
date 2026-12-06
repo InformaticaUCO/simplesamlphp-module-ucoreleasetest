@@ -23,7 +23,12 @@ $metadata['https://campus.example.org/sp'] = [
 $metadata['https://library.example.org/sp'] = [
     'name' => ['en' => 'Library', 'es' => 'Biblioteca'],
     'AssertionConsumerService' => $acs('library.example.org'),
-    'attributes' => ['eduPersonScopedAffiliation', 'urn:oasis:names:tc:SAML:attribute:pairwise-id'],
+    'attributes' => [
+        'eduPersonScopedAffiliation',
+        'eduPersonTargetedID',
+        'urn:oasis:names:tc:SAML:attribute:pairwise-id',
+        'urn:oasis:names:tc:SAML:attribute:subject-id',
+    ],
     'authproc' => [
         55 => [
             'class' => 'saml:PairwiseID',
