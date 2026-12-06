@@ -1,6 +1,6 @@
 {% import "@ucoreleasetest/includes/macros.twig" as macros %}
 {%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans, 'pasted': 'Pasted filter'|trans} -%}
-{%- set quietCount = result.trace|filter(step => step.quiet)|length -%}
+{%- set quietCount = result.single ? 0 : result.trace|filter(step => step.quiet)|length -%}
 
 {%- macro rows(step) -%}
 {%- import "@ucoreleasetest/includes/macros.twig" as macros -%}

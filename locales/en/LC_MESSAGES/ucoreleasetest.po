@@ -46,12 +46,6 @@ msgstr "Access check"
 msgid "Access denied"
 msgstr "Access denied"
 
-msgid "access denied, the login stops here."
-msgstr "access denied, the login stops here."
-
-msgid "Added"
-msgstr "Added"
-
 msgid "All"
 msgstr "All"
 
@@ -84,9 +78,6 @@ msgstr "by"
 
 msgid "Changed"
 msgstr "Changed"
-
-msgid "Configuration"
-msgstr "Configuration"
 
 msgid "Configuration (config.php)"
 msgstr "Configuration (config.php)"
@@ -247,17 +238,11 @@ msgstr "Simulate"
 msgid "Simulator"
 msgstr "Simulator"
 
-msgid "Skipped"
-msgstr "Skipped"
-
 msgid "Skipped when simulating"
 msgstr "Skipped when simulating"
 
 msgid "SP"
 msgstr "SP"
-
-msgid "Submit to get more empty rows."
-msgstr "Submit to get more empty rows."
 
 msgid "Test"
 msgstr "Test"

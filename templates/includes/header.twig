@@ -7,7 +7,7 @@
 {%- set current = sps|filter(option => option.selected)|first %}
         <header class="urt-head">
             <h1 class="urt-title">{{ pagetitle }}</h1>
-            <details class="urt-sp">
+            <details class="urt-sp"{% if spq != '' %} open{% endif %}>
                 <summary class="urt-sp-current"><span class="urt-sp-label">{{ 'SP'|trans }}</span>
                     <span class="urt-sp-text">
                         {%- if current is empty -%}

@@ -81,9 +81,7 @@
     }
 
     function applyRules() {
-        var cards = all('.urt-card').filter(function (card) {
-            return !card.hasAttribute('data-urt-off');
-        });
+        var cards = all('.urt-card');
         var origin = pressed('data-urt-origin');
         var flag = pressed('data-urt-flag');
         var search = one('#urt-q');
@@ -122,13 +120,32 @@
             }
         });
 
-        all('[data-urt-bind="rules-total"]').forEach(function (el) {
-            el.textContent = cards.length;
-        });
         all('[data-urt-bind="rules-shown"]').forEach(function (el) {
             el.textContent = shown + '/' + cards.length;
         });
         show(one('#urt-rules-empty'), shown === 0);
+    }
+
+    /* Keeps the toolbar's hidden state in step with the chips, so Enter in the search box submits them. */
+    function syncHidden(chip, name, value) {
+        var form = chip.closest('form');
+        var input = form && one('input[type="hidden"][name="' + name + '"]', form);
+        if (!form) {
+            return;
+        }
+        if (value === '') {
+            if (input) {
+                input.parentNode.removeChild(input);
+            }
+            return;
+        }
+        if (!input) {
+            input = doc.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            form.insertBefore(input, form.firstChild);
+        }
+        input.value = value;
     }
 
     function pressChip(chip, group, toggle) {
@@ -137,6 +154,7 @@
             other.setAttribute('aria-pressed', 'false');
         });
         chip.setAttribute('aria-pressed', toggle && was ? 'false' : 'true');
+        syncHidden(chip, group.replace('data-urt-', ''), toggle && was ? '' : chip.getAttribute(group));
         applyRules();
     }
 
@@ -200,55 +218,77 @@
         }
     }
 
-    /* Accepts JSON or the flat YAML shape "name: [a, b]", "name: a" or "name:" followed by "- a" lines. */
+    /*
+     * JSON of string lists, or flat YAML of plain words: "name: [a, b]", "name: a" or "name:" followed by "- a" lines.
+     * Anything else returns null, so the form posts it to the server parser.
+     */
     function parseAttributes(text) {
         var out = {};
+        var bare = [];
         var current = null;
+        var ok = true;
         var parsed;
 
-        function clean(value) {
-            return value.trim().replace(/^(["'])(.*)\1$/, '$2');
+        /* No quotes, comments, flow or YAML indicators, nor values YAML would type as bool, null or number. */
+        function word(value) {
+            value = value.trim();
+            if (!/^[^\s\-?:,\[\]{}#&*!|>'"%@`]/.test(value)
+                || /["'{}\[\],]|: | #|:$/.test(value)
+                || /^(true|false|null|yes|no|on|off|y|n|~)$/i.test(value)
+                || /^[-+.]?\d/.test(value)) {
+                ok = false;
+            }
+            return value;
         }
 
         try {
             parsed = JSON.parse(text);
         } catch (e) {
-            parsed = null;
             text.split('\n').forEach(function (line) {
                 var item = line.match(/^\s*-\s+(.*)$/);
-                var pair = line.match(/^(\S.*?):(?:\s+(.*))?$/);
-                if (line.trim() === '' || /^\s*#/.test(line)) {
+                var pair = line.match(/^([^\s:]+):(?:\s+(.*))?$/);
+                var value;
+                if (!ok || line.trim() === '') {
                     return;
                 }
                 if (item && current !== null) {
-                    out[current].push(clean(item[1]));
-                } else if (pair) {
-                    current = clean(pair[1]);
-                    var value = (pair[2] || '').trim();
+                    out[current].push(word(item[1]));
+                } else if (pair && !Object.prototype.hasOwnProperty.call(out, word(pair[1]))) {
+                    current = pair[1];
+                    value = (pair[2] || '').trim();
                     if (value === '') {
+                        bare.push(current);
                         out[current] = [];
                     } else if (/^\[.*\]$/.test(value)) {
-                        out[current] = value.slice(1, -1).split(',').map(clean).filter(Boolean);
+                        value = value.slice(1, -1).trim();
+                        out[current] = value === '' ? [] : value.split(',').map(word);
                     } else {
-                        out[current] = [clean(value)];
+                        out[current] = [word(value)];
                     }
                 } else {
-                    throw new Error('shape');
+                    ok = false;
                 }
             });
-            if (Object.keys(out).length === 0) {
-                throw new Error('shape');
+            if (bare.some(function (name) {
+                return out[name].length === 0;
+            })) {
+                ok = false;
             }
-            return out;
+            return ok && Object.keys(out).length > 0 ? out : null;
         }
 
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('shape');
+            return null;
         }
         Object.keys(parsed).forEach(function (name) {
-            out[name] = (Array.isArray(parsed[name]) ? parsed[name] : [parsed[name]]).map(String);
+            if (!Array.isArray(parsed[name]) || parsed[name].some(function (value) {
+                return typeof value !== 'string';
+            })) {
+                ok = false;
+            }
+            out[name] = parsed[name];
         });
-        return out;
+        return ok ? out : null;
     }
 
     function useFixture(chip) {
@@ -260,21 +300,21 @@
         stale(chip);
     }
 
+    /* False when the text is left to the server's fill=paste. */
     function pasteFill(button) {
         var form = button.closest('form');
-        var box = one('[data-urt-paste]', form);
-        var error = one('[data-urt-paste-error]', form);
-        try {
-            fillRows(one('[data-urt-rows]', form), parseAttributes(box.value));
-            show(error, false);
-            all('[data-urt-fixture]', form).forEach(function (chip) {
-                chip.setAttribute('aria-pressed', 'false');
-            });
-            button.closest('details').removeAttribute('open');
-            stale(button);
-        } catch (e) {
-            show(error, true);
+        var attributes = parseAttributes(one('[data-urt-paste]', form).value);
+        if (attributes === null) {
+            return false;
         }
+        fillRows(one('[data-urt-rows]', form), attributes);
+        show(one('[data-urt-paste-error]', form), false);
+        all('[data-urt-fixture]', form).forEach(function (chip) {
+            chip.setAttribute('aria-pressed', 'false');
+        });
+        button.closest('details').removeAttribute('open');
+        stale(button);
+        return true;
     }
 
     /* ---- Trace ---- */
@@ -351,10 +391,6 @@
         if ((el = target.closest('.urt-app [role="tab"]'))) {
             event.preventDefault();
             activateTab(el, false);
-        } else if ((el = target.closest('[data-urt-open-sp]'))) {
-            event.preventDefault();
-            one('.urt-sp').setAttribute('open', 'open');
-            one('.urt-sp-search').focus();
         } else if ((el = target.closest('[data-urt-origin]'))) {
             event.preventDefault();
             pressChip(el, 'data-urt-origin', false);
@@ -377,8 +413,9 @@
             event.preventDefault();
             useFixture(el);
         } else if ((el = target.closest('[data-urt-paste-fill]'))) {
-            event.preventDefault();
-            pasteFill(el);
+            if (pasteFill(el)) {
+                event.preventDefault();
+            }
         } else if ((el = target.closest('[data-urt-diff-filter]'))) {
             diffFilter(el);
         } else if ((el = target.closest('[data-urt-show-skipped]'))) {
@@ -456,9 +493,6 @@
             });
             renumber(list);
             all('[data-urt-values]', list).forEach(fit);
-        });
-        all('select[data-urt-value]', root).forEach(function (select) {
-            select.value = select.getAttribute('data-urt-value');
         });
         applyRules();
         all('.urt-result', root).forEach(function (result) {

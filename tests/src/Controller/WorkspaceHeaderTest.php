@@ -141,6 +141,8 @@ final class WorkspaceHeaderTest extends TestCase
         $this->assertMatchesRegularExpression('#<form[^>]* method="get"[^>]*>[^<]*<input[^>]* name="spq"#', $html);
         $this->assertStringContainsString(urlencode(self::SP_ONE), $html);
         $this->assertStringNotContainsString('?sp=' . urlencode(self::SP_TWO), $html);
+        $this->assertStringContainsString('<details class="urt-sp" open>', $html);
+        $this->assertStringContainsString('<details class="urt-sp">', $this->render($page, []));
     }
 
 

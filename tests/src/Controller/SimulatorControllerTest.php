@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SimpleSAML\Test\Module\ucoreleasetest\Controller;
 
 use Locale;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\BadRequest;
@@ -849,6 +850,17 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testTheFillButtonSubmitsThePasteToTheServerWhenTheScriptLeavesIt(): void
+    {
+        $html = $this->html($this->get(['sp' => self::SP_THREE]));
+
+        $this->assertMatchesRegularExpression(
+            '#<button type="submit" name="fill" value="paste"[^>]*data-urt-paste-fill="1"#',
+            $html,
+        );
+    }
+
+
     public function testTheInputColumnIsInSpanish(): void
     {
         $this->useLanguage('es');
@@ -1073,6 +1085,30 @@ final class SimulatorControllerTest extends TestCase
         ]));
 
         $this->assertMatchesRegularExpression('#urt-verdict--off.*?Filter not run#s', $html);
+    }
+
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function quietFilterTests(): array
+    {
+        return [
+            'no changes' => [self::SP_THREE, '55@' . self::SP_THREE],
+            'precondition false' => [self::SP_THREE, '87@' . self::SP_THREE],
+            'skipped' => ['https://sp-four.example.org/sp', '85@https://sp-four.example.org/sp'],
+        ];
+    }
+
+
+    #[DataProvider('quietFilterTests')]
+    public function testTheOnlyStepOfAFilterTestIsAlwaysShown(string $sp, string $filter): void
+    {
+        $html = $this->html($this->submitFilter($sp, [['mail', 'a@other.org']], ['filter' => $filter]));
+
+        $this->assertStringContainsString('data-urt-quiet="1"', $html);
+        $this->assertStringNotContainsString('urt-trace-bar', $html);
+        $this->assertStringContainsString('<ol class="urt-trace urt-trace--all">', $html);
     }
 
 
