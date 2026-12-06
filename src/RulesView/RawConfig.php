@@ -40,18 +40,31 @@ final class RawConfig
 
 
     /**
-     * The configuration with the value of every secret key, at any depth, replaced by MASK.
+     * The configuration with every string under a secret key, at any depth, replaced by MASK.
+     *
+     * The shape is kept: secret-looking keys are often attribute names whose renderers need the array.
      *
      * @param array<mixed> $config
      * @return array<mixed>
      */
     public static function mask(array $config): array
     {
+        return self::maskBelow($config, false);
+    }
+
+
+    /**
+     * @param array<mixed> $config
+     * @return array<mixed>
+     */
+    private static function maskBelow(array $config, bool $secret): array
+    {
         foreach ($config as $key => $value) {
-            if (is_string($key) && self::isSecret($key)) {
+            $inSecret = $secret || (is_string($key) && self::isSecret($key));
+            if (is_array($value)) {
+                $config[$key] = self::maskBelow($value, $inSecret);
+            } elseif ($inSecret && is_string($value)) {
                 $config[$key] = self::MASK;
-            } elseif (is_array($value)) {
-                $config[$key] = self::mask($value);
             }
         }
 

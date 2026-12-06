@@ -84,10 +84,19 @@ final class RawConfigTest extends TestCase
         $this->assertSame(
             [
                 'class' => 'core:AttributeAdd',
-                $key => RawConfig::MASK,
+                $key => [RawConfig::MASK],
                 'nested' => ['uid' => ['x'], $key => RawConfig::MASK],
             ],
             RawConfig::mask($config),
+        );
+    }
+
+
+    public function testMaskKeepsTheShapeAndNonStringValuesUnderSecretKeys(): void
+    {
+        $this->assertSame(
+            ['sshPublicKey' => [0, 1, 'warn' => true, 'x' => [RawConfig::MASK], 'n' => null]],
+            RawConfig::mask(['sshPublicKey' => [0, 1, 'warn' => true, 'x' => ['s3cr3t'], 'n' => null]]),
         );
     }
 

@@ -6,6 +6,7 @@ namespace SimpleSAML\Test\Module\ucoreleasetest\RulesView;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use SimpleSAML\Module\ucoreleasetest\RulesView\RawConfig;
 use SimpleSAML\Module\ucoreleasetest\RulesView\Renderers;
 use SimpleSAML\Module\ucoreleasetest\RulesView\Sentence;
 
@@ -14,6 +15,7 @@ use function array_map;
 use function array_unique;
 use function array_values;
 use function file_get_contents;
+use function implode;
 use function preg_match_all;
 use function stripcslashes;
 
@@ -71,6 +73,44 @@ final class RenderersTest extends TestCase
 
         $this->assertNotNull($sentences);
         $this->assertSame('Add "x" to a, keeping its existing values.', $sentences[0]->plain());
+    }
+
+
+    /**
+     * @return array<string, array{string, array<mixed>, string}>
+     */
+    public static function secretLookingAttributes(): array
+    {
+        return [
+            'cardinality' => ['Cardinality', ['mail' => [1, 1], 'sshPublicKey' => [0, 1]], 'sshPublicKey'],
+            'limit' => ['AttributeLimit', ['uid', 'mail', 'sshPublicKey' => ['ssh-ed25519 AAAA']], 'uid'],
+            'conditional add' => ['AttributeConditionalAdd', [
+                'conditions' => ['attrValueIsAny' => ['publicKeyType' => ['rsa']]],
+                'attributes' => ['eduPersonEntitlement' => ['x']],
+            ], 'publicKeyType'],
+        ];
+    }
+
+
+    /**
+     * @param array<mixed> $config
+     */
+    #[DataProvider('secretLookingAttributes')]
+    public function testMaskedConfigKeepsTheSentenceOfSecretLookingAttributes(
+        string $class,
+        array $config,
+        string $expected,
+    ): void {
+        $sentences = Renderers::render('core:' . $class, RawConfig::mask(['class' => 'core:' . $class, ...$config]));
+        $this->assertNotNull($sentences);
+
+        $text = implode("\n", array_map(static fn (Sentence $sentence): string => $sentence->plain(), $sentences));
+        $this->assertStringContainsString($expected, $text);
+        $this->assertStringNotContainsString('ssh-ed25519', $text);
+        $this->assertStringNotContainsString('rsa', $text);
+        if ($class !== 'Cardinality') {
+            $this->assertStringContainsString('"' . RawConfig::MASK . '"', $text);
+        }
     }
 
 
