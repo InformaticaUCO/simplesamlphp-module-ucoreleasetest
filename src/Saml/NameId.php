@@ -75,11 +75,21 @@ final readonly class NameId
                 $requested,
                 $origin,
                 $result->nameIdProducer($requested),
-                $requested !== self::TRANSIENT,
+                self::reproducible($result, $requested),
             );
         }
 
         return new self(self::TRANSIENT, (new Random())->generateID(), $requested, $origin, null, false);
+    }
+
+
+    /**
+     * Whether a real login sends the same value as the chain left for the format: not transient, and not set
+     * by a step that is not reproducible.
+     */
+    public static function reproducible(ChainResult $result, string $format): bool
+    {
+        return $format !== self::TRANSIENT && $result->nameIdStep($format)?->unreproducible === null;
     }
 
 

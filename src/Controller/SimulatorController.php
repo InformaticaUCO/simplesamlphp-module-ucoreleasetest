@@ -795,7 +795,6 @@ final class SimulatorController
     {
         foreach ($result->nameIds as $format => $value) {
             $by = $result->nameIdProducer($format);
-            $reproducible = $by === null || !$this->isTransient($format);
 
             return [
                 'format' => $format,
@@ -803,17 +802,11 @@ final class SimulatorController
                 'requested' => $format,
                 'origin' => null,
                 'by' => $by === null ? null : $this->filterRef($by),
-                'example' => !$reproducible,
+                'example' => !NameId::reproducible($result, $format),
             ];
         }
 
         return null;
-    }
-
-
-    private function isTransient(string $format): bool
-    {
-        return $format === NameId::TRANSIENT;
     }
 
 

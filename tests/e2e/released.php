@@ -69,7 +69,7 @@ if ($mode === 'nameid-html') {
         foreach ($div->getElementsByTagName('span') as $span) {
             $example = $example || in_array('urt-example', explode(' ', $span->getAttribute('class')), true);
         }
-        $value = $div->getElementsByTagName('code')->item(0)?->textContent ?? '';
+        $value = $div->getElementsByTagName('code')->item(0)->textContent ?? '';
         echo $div->getAttribute('data-urt-nameid'), "\t", $example ? '*' : $value, "\n";
         break;
     }

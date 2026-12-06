@@ -47,12 +47,21 @@ final readonly class ChainResult
      */
     public function nameIdProducer(string $format): ?FilterEntry
     {
+        return $this->nameIdStep($format)?->filter;
+    }
+
+
+    /**
+     * The trace entry of the filter that last set or changed the NameID of the format, or null when none did.
+     */
+    public function nameIdStep(string $format): ?TraceEntry
+    {
         if (!array_key_exists($format, $this->nameIds)) {
             return null;
         }
         foreach (array_reverse($this->trace) as $entry) {
             if (array_key_exists($format, $entry->nameIds)) {
-                return $entry->filter;
+                return $entry;
             }
         }
 

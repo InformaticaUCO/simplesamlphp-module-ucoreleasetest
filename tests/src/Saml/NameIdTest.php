@@ -115,6 +115,26 @@ final class NameIdTest extends TestCase
     }
 
 
+    public function testAValueANonReproducibleStepProducedIsNotReproducible(): void
+    {
+        $entry = new FilterEntry(self::SP, 72, 'saml:PersistentNameID');
+        $result = new ChainResult(
+            [],
+            [$entry],
+            [new TraceEntry($entry, FilterStatus::Ran, [], unreproducible: 'Random.', nameIds: [self::PERSISTENT => 'abc'])],
+            nameIds: [self::PERSISTENT => 'abc'],
+        );
+
+        $nameId = $this->decide([], ['NameIDFormat' => self::PERSISTENT], $result);
+
+        $this->assertSame('abc', $nameId->value);
+        $this->assertFalse($nameId->reproducible);
+        $this->assertFalse(NameId::reproducible($result, self::PERSISTENT));
+        $this->assertTrue(NameId::reproducible($this->producing(self::PERSISTENT, 'abc'), self::PERSISTENT));
+        $this->assertFalse(NameId::reproducible($this->producing(self::TRANSIENT, '_abc'), self::TRANSIENT));
+    }
+
+
     public function testTheLastFilterThatSetTheFormatIsTheProducer(): void
     {
         $first = new FilterEntry(self::SP, 60, 'saml:AttributeNameID');

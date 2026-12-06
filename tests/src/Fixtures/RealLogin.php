@@ -149,9 +149,11 @@ final class RealLogin
     {
         /** @var array<string, mixed> $attributes */
         $attributes = $state['Attributes'];
+        /** @var array<mixed> $sp */
+        $sp = $state['SPMetadata'];
 
         // SimpleSAMLphp's own NameID selection, a private method of the SAML 2 IdP, on the state the chain left
-        $spMetadata = Configuration::loadFromArray($state['SPMetadata']);
+        $spMetadata = Configuration::loadFromArray($sp);
         $selection = new ReflectionMethod(SAML2::class, 'generateNameId');
         /** @var \SAML2\XML\saml\NameID $nameId */
         $nameId = $selection->invoke(null, IdP::getByState($state)->getConfig(), $spMetadata, $state);

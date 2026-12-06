@@ -688,6 +688,42 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testANameIdFromANonReproducibleStepIsMarkedAsAnExample(): void
+    {
+        $controller = $this->controller(['nonreproducible.add' => ['saml:PersistentNameID']]);
+        $html = $this->html($controller->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'sp' => self::SP_IDENTIFIERS,
+            'attributes' => [['name' => 'uid', 'values' => 'student01']],
+        ])));
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '.*?<code class="urt-val">[0-9a-f]{40}</code><span class="urt-example"#s',
+            $html,
+        );
+    }
+
+
+    public function testTestAFilterMarksANameIdFromANonReproducibleFilterAsAnExample(): void
+    {
+        $controller = $this->controller(['nonreproducible.add' => ['saml:AttributeNameID']]);
+        $html = $this->html($controller->filter(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'sp' => self::SP_ONE,
+            'attributes' => [['name' => 'uid', 'values' => 'student01']],
+            'config' => '{"class": "saml:AttributeNameID", "identifyingAttribute": "uid", "Format": "'
+                . self::PERSISTENT . '"}',
+        ])));
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="urt-nameid" data-urt-nameid="' . preg_quote(self::PERSISTENT, '#') . '">'
+            . '.*?<code class="urt-val">student01</code><span class="urt-example"#s',
+            $html,
+        );
+    }
+
+
     public function testADeniedLoginShowsNoNameId(): void
     {
         $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
