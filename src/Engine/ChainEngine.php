@@ -107,6 +107,7 @@ final class ChainEngine
         array $nameErrors,
     ): ChainResult {
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
+        $nonReproducible = NonReproducible::fromConfiguration($this->moduleConfig());
         $entries = [];
         $skipped = [];
         $filters = [];
@@ -172,7 +173,14 @@ final class ChainEngine
                 $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
                 break;
             }
-            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes'], $limits[$entry->id()] ?? null);
+            $trace[] = $this->traceEntry(
+                $entry,
+                $status,
+                $received,
+                $state['Attributes'],
+                $limits[$entry->id()] ?? null,
+                $status === FilterStatus::Ran ? $nonReproducible->reasonFor($entry->class) : null,
+            );
         }
 
         /** @var array<string, mixed> $released A denied login sends the SP nothing */
@@ -458,6 +466,7 @@ final class ChainEngine
         array $before,
         array $after,
         ?LimitSource $limit,
+        ?string $unreproducible = null,
     ): TraceEntry {
         $added = [];
         $changed = [];
@@ -479,7 +488,7 @@ final class ChainEngine
             }
         }
 
-        return new TraceEntry($filter, $status, $after, $added, $changed, $removed, limit: $limit);
+        return new TraceEntry($filter, $status, $after, $added, $changed, $removed, limit: $limit, unreproducible: $unreproducible);
     }
 
 

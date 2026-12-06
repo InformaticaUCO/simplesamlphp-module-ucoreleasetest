@@ -77,7 +77,7 @@ final readonly class SkipList
      * @param array<mixed> $entries
      * @return array<string, string>
      */
-    private static function reasons(array $entries): array
+    public static function reasons(array $entries): array
     {
         $reasons = [];
         foreach ($entries as $key => $value) {

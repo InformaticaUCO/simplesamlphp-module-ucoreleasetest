@@ -19,6 +19,7 @@ use SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 
 final class ChainEngineTest extends TestCase
@@ -40,6 +41,51 @@ final class ChainEngineTest extends TestCase
     private const string SP_CLASS_REF = 'https://sp-class-ref.example.org/sp';
 
     private const string SUBJECT_ID = 'urn:oasis:names:tc:SAML:attribute:subject-id';
+
+    private const string SP_RANDOM = 'https://sp-random.example.org/sp';
+
+    private const string RANDOM_REASON = 'A random value per login.';
+
+
+    /** @return array<string, mixed> */
+    private static function randomConfig(): array
+    {
+        return ['nonreproducible.add' => [RandomLoginToken::class => self::RANDOM_REASON]];
+    }
+
+
+    public function testAStepWithANonReproducibleOutputIsMarkedWithItsReason(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM, self::randomConfig());
+
+        $this->assertSame(self::RANDOM_REASON, $this->traceAt($result, self::SP_RANDOM, 70)->unreproducible);
+        $this->assertNull($this->traceAt($result, self::SP_RANDOM, 71)->unreproducible);
+        $this->assertNull($this->traceAt($result, 'authproc.idp', 50)->unreproducible);
+    }
+
+
+    public function testTheTransientNameIdFilterIsMarkedWithoutConfiguration(): void
+    {
+        $result = $this->simulate(self::SP_RANDOM);
+
+        $this->assertSame('A random NameID per login.', $this->traceAt($result, self::SP_RANDOM, 72)->unreproducible);
+        $this->assertNull($this->traceAt($result, self::SP_RANDOM, 70)->unreproducible);
+    }
+
+
+    public function testTheSentDiffMarksAnAttributeFromANonReproducibleStepAsAnExample(): void
+    {
+        $diff = $this->simulate(self::SP_RANDOM, self::randomConfig())->sentDiff(self::USER);
+
+        $byName = [];
+        foreach ($diff->attributes as $row) {
+            $byName[$row->name] = $row;
+        }
+        $this->assertSame(self::RANDOM_REASON, $byName['loginToken']->example);
+        $this->assertNull($byName['fixed']->example);
+        $this->assertNull($byName['uid']->example);
+    }
+
 
     private const array USER = [
         'uid' => ['student01'],

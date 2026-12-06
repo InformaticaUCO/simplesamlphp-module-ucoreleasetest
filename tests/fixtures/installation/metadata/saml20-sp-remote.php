@@ -198,3 +198,13 @@ $metadata['https://sp-identifiers.example.org/sp'] = [
         73 => ['class' => 'saml:PersistentNameID2TargetedID', 'attribute' => 'persistentTargetedID'],
     ],
 ];
+
+// A filter whose value differs on every login
+$metadata['https://sp-random.example.org/sp'] = [
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-random.example.org/sp/acs']],
+    'authproc' => [
+        70 => ['class' => \SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken::class],
+        71 => ['class' => 'core:AttributeAdd', 'fixed' => ['same-every-login']],
+        72 => ['class' => 'saml:TransientNameID'],
+    ],
+];

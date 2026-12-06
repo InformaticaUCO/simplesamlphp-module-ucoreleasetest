@@ -11,6 +11,7 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RealLogin;
 
 use function array_keys;
@@ -101,7 +102,9 @@ final class RealLoginDifferentialTest extends TestCase
         $simulated = (new ChainEngine(
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray([]),
+            Configuration::loadFromArray([
+                'nonreproducible.add' => [RandomLoginToken::class => 'A random value per login.'],
+            ]),
         ))->run($spEntityId, $attributes);
 
         $outcome = match (true) {
@@ -129,8 +132,19 @@ final class RealLoginDifferentialTest extends TestCase
         $actual = $simulated->attributes;
         ksort($expected);
         ksort($actual);
+        $examples = [];
+        foreach ($simulated->sentDiff($attributes)->attributes as $row) {
+            if ($row->example !== null) {
+                $examples[$row->name] = true;
+            }
+        }
         $differences = [];
         foreach (array_keys($expected + $actual) as $name) {
+            if (isset($examples[$name])) {
+                // Not comparable: the value is random, but both logins must release the attribute
+                $this->assertSame(isset($expected[$name]), isset($actual[$name]), "$name is released by only one");
+                continue;
+            }
             $want = isset($expected[$name]) ? array_values((array) $expected[$name]) : null;
             $got = isset($actual[$name]) ? array_values((array) $actual[$name]) : null;
             if ($want != $got) {

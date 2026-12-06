@@ -18,6 +18,7 @@ use SimpleSAML\Module\ucoreleasetest\Controller\SimulatorController;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseFile;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseRunner;
+use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\RandomLoginToken;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\ThrowingFilter;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
@@ -1446,6 +1447,56 @@ final class SimulatorControllerTest extends TestCase
     private function get(array $query = [], array $moduleConfig = [], ?Utils\Auth $auth = null): Response
     {
         return $this->controller($moduleConfig, $auth)->index(Request::create('/', 'GET', $query));
+    }
+
+
+    public function testTheTraceAndTheSentDiffMarkWhatARealLoginWouldNotRepeat(): void
+    {
+        $html = $this->html($this->simulateRandom());
+
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-step[^"]*"[^>]*data-urt-unreproducible="1"[^>]*><span class="urt-prio">70</span>'
+            . '(?:(?!<li class="urt-step).)*urt-badge--warn" title="A random value per login\.">Not reproducible#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '#data-urt-unreproducible="1"[^>]*><span class="urt-prio">71</span>#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-diff urt-diff--add" data-attribute="loginToken">(?:(?!</li>).)*'
+            . '<span class="urt-example" title="A random value per login\.">Example</span>#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '#data-attribute="fixed">(?:(?!</li>).)*urt-example#s',
+            $html,
+        );
+    }
+
+
+    public function testTheNonReproducibleMarkIsInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->simulateRandom());
+
+        $this->assertStringContainsString('No reproducible', $html);
+        $this->assertMatchesRegularExpression('#class="urt-example"[^>]*>Ejemplo<#', $html);
+    }
+
+
+    private function simulateRandom(): Response
+    {
+        $controller = $this->controller(
+            ['nonreproducible.add' => [RandomLoginToken::class => 'A random value per login.']],
+        );
+
+        return $controller->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'sp' => 'https://sp-random.example.org/sp',
+            'attributes' => [['name' => 'uid', 'values' => 'student01']],
+        ]));
     }
 
 
