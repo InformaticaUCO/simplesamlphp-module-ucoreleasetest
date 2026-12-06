@@ -205,9 +205,6 @@ msgstr "Ningún filtro coincide con la búsqueda."
 msgid "No rule matched for:"
 msgstr "Ninguna regla ha coincidido en:"
 
-msgid "None: configuration and IdP filters only"
-msgstr "Ninguno: solo los filtros de la configuración y del IdP"
-
 msgid "Not run"
 msgstr "No ejecutado"
 
@@ -222,9 +219,6 @@ msgstr "Solo si %target% aún no tiene valores."
 
 msgid "Origin"
 msgstr "Origen"
-
-msgid "Pick a service provider"
-msgstr "Elige un proveedor de servicio"
 
 msgid "Pick a service provider."
 msgstr "Elige un proveedor de servicio."
@@ -280,12 +274,6 @@ msgstr "Ejecuta este código PHP sobre los atributos:"
 msgid "Search filters"
 msgstr "Buscar filtros"
 
-msgid "Search service providers"
-msgstr "Buscar proveedores de servicio"
-
-msgid "Service provider"
-msgstr "Proveedor de servicio"
-
 msgid "Set %attribute% to %values%, replacing its existing values."
 msgstr "Establece %attribute% a %values%, sustituyendo sus valores actuales."
 
@@ -295,14 +283,8 @@ msgstr "Asigna a %target% la parte tras la @ del primer valor de %source%, si la
 msgid "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
 msgstr "Asigna a eduPersonTargetedID un identificador opaco derivado de %attribute%, distinto para cada pareja de IdP y SP."
 
-msgid "Show chain"
-msgstr "Mostrar la cadena"
-
 msgid "Simulate"
 msgstr "Simular"
-
-msgid "Simulate what this SP receives"
-msgstr "Simular lo que recibe este SP"
 
 msgid "Skipped"
 msgstr "Omitido"
@@ -429,17 +411,8 @@ msgstr "Elige un filtro"
 msgid "Pick a filter or paste one."
 msgstr "Elige un filtro o pega uno."
 
-msgid "Show its filters"
-msgstr "Mostrar sus filtros"
-
-msgid "Simulate the whole chain of a service provider"
-msgstr "Simular la cadena completa de un proveedor de servicio"
-
 msgid "Test a filter"
 msgstr "Probar un filtro"
-
-msgid "Test a single filter"
-msgstr "Probar un solo filtro"
 
 msgid "Test the filter"
 msgstr "Probar el filtro"
@@ -487,3 +460,21 @@ msgstr "Los atributos pegados deben asociar cada nombre de atributo a una lista 
 
 msgid "That fixture does not exist."
 msgstr "Ese usuario no existe."
+
+msgid "No SP"
+msgstr "Sin SP"
+
+msgid "Rules"
+msgstr "Reglas"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search SP"
+msgstr "Buscar SP"
+
+msgid "Sections"
+msgstr "Secciones"
+
+msgid "Simulator"
+msgstr "Simulador"

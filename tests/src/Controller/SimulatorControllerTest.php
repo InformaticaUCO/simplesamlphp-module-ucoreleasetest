@@ -23,6 +23,9 @@ use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function preg_quote;
+use function urlencode;
+
 final class SimulatorControllerTest extends TestCase
 {
     private const string INSTALLATION = __DIR__ . '/../../fixtures/installation';
@@ -250,7 +253,7 @@ final class SimulatorControllerTest extends TestCase
             [['uid', 'staff01'], ['eduPersonAffiliation', "staff\nmember"], ['a"b', 'x<y']],
         ));
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
+        $this->assertStringContainsString('<input type="hidden" name="sp" value="' . self::SP_TWO . '">', $html);
         $this->assertStringContainsString('value="eduPersonAffiliation"', $html);
         $this->assertMatchesRegularExpression('#<textarea[^>]*>staff\nmember</textarea>#', $html);
         $this->assertStringContainsString('value="a&quot;b"', $html);
@@ -299,8 +302,15 @@ final class SimulatorControllerTest extends TestCase
     {
         $html = $this->html($this->get(['sp' => self::SP_TWO]));
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
-        $this->assertStringContainsString('<option value="' . self::SP_ONE . '">Library portal', $html);
+        $this->assertMatchesRegularExpression(
+            '#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '" aria-current="true"#',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_ONE), '#') . '"[^>]*>'
+            . '<span class="urt-sp-name">Library portal#',
+            $html,
+        );
         $this->assertStringNotContainsString('Released attributes', $html);
     }
 

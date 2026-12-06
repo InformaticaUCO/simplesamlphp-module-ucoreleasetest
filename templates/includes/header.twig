@@ -1,0 +1,41 @@
+{%- set routes = {
+    'rules': 'ucoreleasetest/rules',
+    'simulate': 'ucoreleasetest/simulate',
+    'filter': 'ucoreleasetest/simulate/filter',
+} %}
+{%- set spParams = sp is null ? {} : {'sp': sp} %}
+{%- set current = sps|filter(option => option.selected)|first %}
+        <header class="urt-head">
+            <h1 class="urt-title">{{ pagetitle }}</h1>
+            <details class="urt-sp">
+                <summary class="urt-sp-current"><span class="urt-sp-label">{{ 'SP'|trans }}</span>
+                    <span class="urt-sp-text">
+                        {%- if current is empty -%}
+                        <span class="urt-sp-name">{{ 'No SP'|trans }}</span>
+                        {%- else -%}
+                        <span class="urt-sp-name">{{ current.name ?? current.entityId }}</span>
+                        {%- if current.name is not null -%}<span class="urt-sp-entity">{{ current.entityId }}</span>{%- endif -%}
+                        {%- endif -%}
+                    </span></summary>
+                <div class="urt-sp-panel">
+                    <form method="get" action="{{ moduleURL(routes[workspace_tab]) }}" role="search">
+                        <input class="urt-input urt-sp-search" type="search" id="urt-spq" name="spq" value="{{ spq }}" aria-label="{{ 'Search SP'|trans }}" placeholder="{{ 'Search SP'|trans }}">
+                        {%- if sp is not null %}
+                        <input type="hidden" name="sp" value="{{ sp }}">
+                        {%- endif %}
+                    </form>
+                    <ul class="urt-sp-list">
+                        <li><a class="urt-sp-opt" href="{{ moduleURL(routes[workspace_tab]) }}"{% if sp is null %} aria-current="true"{% endif %}><span class="urt-sp-name">{{ 'No SP'|trans }}</span></a></li>
+                        {%- for option in sps %}
+                        <li><a class="urt-sp-opt" href="{{ moduleURL(routes[workspace_tab], {'sp': option.entityId}) }}"{% if option.selected %} aria-current="true"{% endif %}><span class="urt-sp-name">{{ option.name ?? option.entityId }}</span>{% if option.name is not null %}<span class="urt-sp-entity">{{ option.entityId }}</span>{% endif %}</a></li>
+                        {%- endfor %}
+                    </ul>
+                </div>
+            </details>
+        </header>
+
+        <nav class="urt-tabs" aria-label="{{ 'Sections'|trans }}">
+            <a class="urt-tab" href="{{ moduleURL(routes.rules, spParams) }}"{% if workspace_tab == 'rules' %} aria-current="page"{% endif %}>{{ 'Rules'|trans }}</a>
+            <a class="urt-tab" href="{{ moduleURL(routes.simulate, spParams) }}"{% if workspace_tab == 'simulate' %} aria-current="page"{% endif %}>{{ 'Simulator'|trans }}</a>
+            <a class="urt-tab" href="{{ moduleURL(routes.filter, spParams) }}"{% if workspace_tab == 'filter' %} aria-current="page"{% endif %}>{{ 'Test a filter'|trans }}</a>
+        </nav>

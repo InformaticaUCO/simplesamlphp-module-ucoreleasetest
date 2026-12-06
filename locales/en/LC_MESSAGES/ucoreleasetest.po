@@ -205,9 +205,6 @@ msgstr "No filter matches the search."
 msgid "No rule matched for:"
 msgstr "No rule matched for:"
 
-msgid "None: configuration and IdP filters only"
-msgstr "None: configuration and IdP filters only"
-
 msgid "Not run"
 msgstr "Not run"
 
@@ -222,9 +219,6 @@ msgstr "Only when %target% has no values yet."
 
 msgid "Origin"
 msgstr "Origin"
-
-msgid "Pick a service provider"
-msgstr "Pick a service provider"
 
 msgid "Pick a service provider."
 msgstr "Pick a service provider."
@@ -280,12 +274,6 @@ msgstr "Run this PHP code on the attributes:"
 msgid "Search filters"
 msgstr "Search filters"
 
-msgid "Search service providers"
-msgstr "Search service providers"
-
-msgid "Service provider"
-msgstr "Service provider"
-
 msgid "Set %attribute% to %values%, replacing its existing values."
 msgstr "Set %attribute% to %values%, replacing its existing values."
 
@@ -295,14 +283,8 @@ msgstr "Set %target% to the part after the @ of the first value of %source%, whe
 msgid "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
 msgstr "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
 
-msgid "Show chain"
-msgstr "Show chain"
-
 msgid "Simulate"
 msgstr "Simulate"
-
-msgid "Simulate what this SP receives"
-msgstr "Simulate what this SP receives"
 
 msgid "Skipped"
 msgstr "Skipped"
@@ -429,17 +411,8 @@ msgstr "Pick a filter"
 msgid "Pick a filter or paste one."
 msgstr "Pick a filter or paste one."
 
-msgid "Show its filters"
-msgstr "Show its filters"
-
-msgid "Simulate the whole chain of a service provider"
-msgstr "Simulate the whole chain of a service provider"
-
 msgid "Test a filter"
 msgstr "Test a filter"
-
-msgid "Test a single filter"
-msgstr "Test a single filter"
 
 msgid "Test the filter"
 msgstr "Test the filter"
@@ -487,3 +460,21 @@ msgstr "Pasted attributes must map each attribute name to a list of values."
 
 msgid "That fixture does not exist."
 msgstr "That fixture does not exist."
+
+msgid "No SP"
+msgstr "No SP"
+
+msgid "Rules"
+msgstr "Rules"
+
+msgid "Search"
+msgstr "Search"
+
+msgid "Search SP"
+msgstr "Search SP"
+
+msgid "Sections"
+msgstr "Sections"
+
+msgid "Simulator"
+msgstr "Simulator"

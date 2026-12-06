@@ -20,6 +20,9 @@ use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function preg_quote;
+use function urlencode;
+
 require_once __DIR__ . '/../../../hooks/hook_adminmenu.php';
 
 final class RulesControllerTest extends TestCase
@@ -87,8 +90,8 @@ final class RulesControllerTest extends TestCase
         $this->assertStringContainsString('core:AttributeAdd (95)', $html);
         $this->assertStringContainsString('staffOnly', $html);
         $this->assertStringContainsString('%precondition', $html);
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp">', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '" aria-current="true"#', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -167,7 +170,7 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page();
 
-        $this->assertMatchesRegularExpression('#<form method="get"[^>]*>.*<select name="sp"#s', $html);
+        $this->assertMatchesRegularExpression('#<form[^>]* method="get"[^>]*>[^<]*<input[^>]* name="spq"#', $html);
         $this->assertStringContainsString('<button type="submit"', $html);
         $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\ssrc=)|\son[a-z]+\s*=/i', $html);
     }
@@ -290,8 +293,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'sp-two']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
-        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -299,9 +302,9 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'BIBLIOTECA']);
 
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
         $this->assertStringContainsString('Library portal', $html);
-        $this->assertStringNotContainsString('<option value="' . self::SP_TWO . '"', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
     }
 
 
@@ -309,8 +312,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['spq' => 'intranet']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
-        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -318,8 +321,8 @@ final class RulesControllerTest extends TestCase
     {
         $html = $this->page(['sp' => self::SP_TWO, 'spq' => 'biblioteca']);
 
-        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
-        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode(self::SP_TWO), '#') . '" aria-current="true"#', $html);
+        $this->assertMatchesRegularExpression('#<a class="urt-sp-opt" href="[^"]*sp=' . preg_quote(urlencode('https://sp-one.example.org/sp'), '#') . '"#', $html);
     }
 
 
@@ -482,12 +485,15 @@ final class RulesControllerTest extends TestCase
 
     public function testEveryTemplateMessageIsInTheCatalogue(): void
     {
-        $source = (string) file_get_contents(__DIR__ . '/../../../templates/rules.twig');
-        preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
-        $used = array_map(stripslashes(...), $matches[1]);
+        $used = [];
+        foreach (glob(__DIR__ . '/../../../templates/{,includes/}*.twig', GLOB_BRACE) ?: [] as $template) {
+            preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", (string) file_get_contents($template), $matches);
+            $used = [...$used, ...array_map(stripslashes(...), $matches[1])];
+        }
 
         $this->assertNotSame([], $used);
         $this->assertSame([], array_values(array_diff($used, array_keys($this->catalogue('es')))));
+        $this->assertSame([], array_values(array_diff($used, array_keys($this->catalogue('en')))));
     }
 
 
