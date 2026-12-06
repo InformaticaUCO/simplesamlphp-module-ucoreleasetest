@@ -30,6 +30,8 @@ final class SimulatorControllerTest extends TestCase
 
     private const string SP_THREE = 'https://sp-three.example.org/sp';
 
+    private const string SP_AUTHORIZE = 'https://sp-authorize.example.org/sp';
+
     private const array STUDENT = [
         ['uid', 'student01'],
         ['mail', 'student01@example.org'],
@@ -266,6 +268,65 @@ final class SimulatorControllerTest extends TestCase
         $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']], $auth)->index($request);
 
         $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
+    public function testADeniedUserSeesTheAuthorizeRulesAndTheAttributeNoRuleMatched(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#Access check.*?authorize:Authorize \(70\).*?Denied.*?'
+            . 'No rule matched for.*?<code>eduPersonAffiliation</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#A user is allowed when a value matches one of these regular expressions'
+            . '.*?<code>eduPersonAffiliation</code>.*?<code>/\^staff\$/</code>.*?<code>/\^faculty\$/</code>#s',
+            $html,
+        );
+        $this->assertStringContainsString('Access denied: the login stops here and the SP receives nothing.', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+        $this->assertMatchesRegularExpression('#<td>70</td>(?:(?!</tr>).)*Denied#s', $html);
+        $this->assertStringNotContainsString('<td>75</td>', $html);
+    }
+
+
+    public function testAnAllowedUserSeesTheResultAndTheReleasedAttributes(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, [...self::STUDENT, ['eduPersonAffiliation', 'staff']]));
+
+        $this->assertMatchesRegularExpression('#Access check.*?authorize:Authorize \(70\).*?Allowed#s', $html);
+        $this->assertStringNotContainsString('Access denied', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="afterAuthorize".*?<code>yes</code>#s', $html);
+    }
+
+
+    public function testInDenyModeTheRuleThatMatchedIsNamed(): void
+    {
+        $html = $this->html($this->simulate(
+            'https://sp-authorize-deny.example.org/sp',
+            [['uid', 'alum01'], ['eduPersonAffiliation', 'alum']],
+        ));
+
+        $this->assertMatchesRegularExpression(
+            '#A user is denied when a value is exactly one of these.*?<code>alum</code>'
+            . '.*?<code>banned</code>\s*\(only for these SPs: <code>https://sp-authorize-deny\.example\.org/sp</code>\)#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#Denied.*?The rule matched for.*?<code>eduPersonAffiliation</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testAnSpWithoutAuthorizeHasNoAccessCheck(): void
+    {
+        $this->assertStringNotContainsString(
+            'Access check',
+            $this->html($this->simulate(self::SP_THREE, self::STUDENT)),
+        );
     }
 
 

@@ -34,7 +34,8 @@
   },
   "require-dev": {
     "informaticauco/simplesamlphp-sandbox": "^1.0",
-    "simplesamlphp/simplesamlphp-test-framework": "^1.11"
+    "simplesamlphp/simplesamlphp-test-framework": "^1.11",
+    "simplesamlphp/simplesamlphp-module-authorize": "^1.8"
   },
   "config": {
     "allow-plugins": {

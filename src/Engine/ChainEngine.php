@@ -9,6 +9,7 @@ use SimpleSAML\Auth\ProcessingFilter;
 use SimpleSAML\Configuration;
 use SimpleSAML\Error\MetadataNotFound;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
+use SimpleSAML\Module\authorize\Auth\Process\Authorize;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use Throwable;
 
@@ -18,6 +19,7 @@ use function array_key_exists;
 use function array_key_first;
 use function array_keys;
 use function array_map;
+use function array_replace;
 use function array_slice;
 use function array_values;
 use function count;
@@ -81,7 +83,14 @@ final class ChainEngine
             }
             $entries[] = $entry;
             try {
-                $filters[] = [$entry, $this->build($entry->priority, $filterConfig)];
+                $filter = $this->build($entry->priority, $filterConfig);
+                if ($filter::class === Authorize::class) {
+                    $filter = $this->build(
+                        $entry->priority,
+                        array_replace($filterConfig, ['class' => SimulatedAuthorize::class]),
+                    );
+                }
+                $filters[] = [$entry, $filter];
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, FilterError::LOAD, $e->getMessage());
             }
@@ -99,6 +108,7 @@ final class ChainEngine
             ProcessingChain::FILTERS_INDEX => [],
         ];
         $trace = [];
+        $denial = null;
         foreach ($filters as [$entry, $filter]) {
             $stage = FilterError::PRECONDITION;
             /** @var array<string, mixed> $received */
@@ -114,6 +124,10 @@ final class ChainEngine
                     $filter->process($state);
                     $status = FilterStatus::Ran;
                 }
+            } catch (AccessDenied $e) {
+                $denial = $e;
+                $trace[] = new TraceEntry($entry, FilterStatus::Denied, $received);
+                break;
             } catch (Throwable $e) {
                 $errors[] = new FilterError($entry, $stage, $e->getMessage(), $received);
                 $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
@@ -125,7 +139,53 @@ final class ChainEngine
         /** @var array<string, mixed> $released */
         $released = $state['Attributes'];
 
-        return new ChainResult($released, $entries, $trace, [...$nameErrors, ...$errors], true, $skipped);
+        return new ChainResult(
+            $released,
+            $entries,
+            $trace,
+            [...$nameErrors, ...$errors],
+            true,
+            $skipped,
+            $this->authorizations($filters, $trace, $denial),
+        );
+    }
+
+
+    /**
+     * @param list<array{\SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry, \SimpleSAML\Auth\ProcessingFilter|string}> $filters
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\TraceEntry> $trace
+     * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck>
+     */
+    private function authorizations(array $filters, array $trace, ?AccessDenied $denial): array
+    {
+        $checks = [];
+        foreach ($filters as [$entry, $filter]) {
+            if (!$filter instanceof SimulatedAuthorize) {
+                continue;
+            }
+            $status = null;
+            foreach ($trace as $traced) {
+                if ($traced->filter === $entry) {
+                    $status = $traced->status;
+                }
+            }
+            $checks[] = new AuthorizeCheck(
+                $entry,
+                $filter->rules(),
+                $filter->denies(),
+                $filter->usesRegex(),
+                $filter->spEntityIds(),
+                match ($status) {
+                    FilterStatus::Ran => AuthorizeOutcome::Allowed,
+                    FilterStatus::Denied => AuthorizeOutcome::Denied,
+                    FilterStatus::PreconditionFalse => AuthorizeOutcome::PreconditionFalse,
+                    default => AuthorizeOutcome::NotRun,
+                },
+                $status === FilterStatus::Denied ? $denial->failedAttributes ?? [] : [],
+            );
+        }
+
+        return $checks;
     }
 
 

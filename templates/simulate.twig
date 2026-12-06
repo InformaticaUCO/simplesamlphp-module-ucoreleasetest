@@ -73,9 +73,63 @@
             </ul>
         </div>
         {% else %}
+            {% if result.authorizations is not empty %}
+            <h3>{{ 'Access check'|trans }} (<code>authorize:Authorize</code>)</h3>
+            {%- for check in result.authorizations %}
+            <div class="ucoreleasetest-authorize">
+                <p><strong>{{ check.label }}</strong> &ndash;
+                    {% if check.originKind == 'config' -%}
+                        {{ 'Configuration (config.php)'|trans }}
+                    {%- elseif check.originKind == 'idp' -%}
+                        {{ 'Hosted IdP'|trans }} <code>{{ check.origin }}</code>
+                    {%- else -%}
+                        {{ 'SP'|trans }} <code>{{ check.origin }}</code>
+                    {%- endif %}</p>
+                <p>
+                    {%- if check.deny and check.regex -%}
+                        {{ 'A user is denied when a value matches one of these regular expressions:'|trans }}
+                    {%- elseif check.deny -%}
+                        {{ 'A user is denied when a value is exactly one of these:'|trans }}
+                    {%- elseif check.regex -%}
+                        {{ 'A user is allowed when a value matches one of these regular expressions:'|trans }}
+                    {%- else -%}
+                        {{ 'A user is allowed when a value is exactly one of these:'|trans }}
+                    {%- endif -%}
+                </p>
+                <ul>
+                    {%- for attribute, patterns in check.rules %}
+                    <li><code>{{ attribute }}</code>: {% for pattern in patterns %}<code>{{ pattern }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+                        {%- if check.spEntityIds[attribute] is defined %}
+                        ({{ 'only for these SPs:'|trans }} {% for entityId in check.spEntityIds[attribute] %}<code>{{ entityId }}</code>{% if not loop.last %}, {% endif %}{% endfor %})
+                        {%- endif %}</li>
+                    {%- endfor %}
+                </ul>
+                <p>
+                    {%- if check.outcome == 'allowed' -%}
+                        <strong>{{ 'Allowed'|trans }}</strong>
+                    {%- elseif check.outcome == 'denied' -%}
+                        <strong>{{ 'Denied'|trans }}</strong>
+                        {%- if check.failedAttributes is not empty %}:
+                        {{ check.deny ? 'The rule matched for:'|trans : 'No rule matched for:'|trans }}
+                        {% for attribute in check.failedAttributes %}<code>{{ attribute }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+                        {%- endif %}
+                    {%- elseif check.outcome == 'precondition' -%}
+                        <strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}
+                    {%- else -%}
+                        <strong>{{ 'Not run'|trans }}</strong>: {{ 'the chain stopped before this filter.'|trans }}
+                    {%- endif -%}
+                </p>
+            </div>
+            {%- endfor %}
+            {% endif %}
+
             {% if result.failed %}
             <div class="message-box error">
                 {{ 'The chain stopped at a failing filter: the login would fail and the SP would receive nothing.'|trans }}
+            </div>
+            {% elseif result.denied %}
+            <div class="message-box error">
+                {{ 'Access denied: the login stops here and the SP receives nothing.'|trans }}
             </div>
             {% else %}
             <h3>{{ 'Released attributes'|trans }}</h3>
@@ -145,6 +199,8 @@
                             <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
                             <p>{{ 'Attributes received'|trans }}</p>
                             {{ _self.attributeList(filter.failure.received ?? []) }}
+                            {%- elseif filter.status == 'denied' %}
+                            <p><strong>{{ 'Denied'|trans }}</strong>: {{ 'access denied, the login stops here.'|trans }}</p>
                             {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
                             <p>{{ 'No changes'|trans }}</p>
                             {%- else %}

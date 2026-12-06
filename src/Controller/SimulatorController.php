@@ -12,6 +12,8 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\AccessGuard;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeOutcome;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
@@ -226,6 +228,7 @@ final class SimulatorController
                     FilterStatus::PreconditionFalse => 'precondition',
                     FilterStatus::Skipped => 'skipped',
                     FilterStatus::Failed => 'failed',
+                    FilterStatus::Denied => 'denied',
                 },
                 'reason' => $entry->reason,
                 'failure' => $failure,
@@ -247,6 +250,26 @@ final class SimulatorController
         return [
             'chainRan' => $result->chainRan,
             'failed' => $failed,
+            'denied' => $result->denied(),
+            'authorizations' => array_map(
+                fn (AuthorizeCheck $check): array => [
+                    'label' => $check->filter->label(),
+                    'origin' => $check->filter->origin,
+                    'originKind' => $this->originKind($check->filter, $sp),
+                    'deny' => $check->deny,
+                    'regex' => $check->regex,
+                    'rules' => $check->rules,
+                    'spEntityIds' => $check->spEntityIds,
+                    'outcome' => match ($check->outcome) {
+                        AuthorizeOutcome::Allowed => 'allowed',
+                        AuthorizeOutcome::Denied => 'denied',
+                        AuthorizeOutcome::PreconditionFalse => 'precondition',
+                        AuthorizeOutcome::NotRun => 'notRun',
+                    },
+                    'failedAttributes' => $check->failedAttributes,
+                ],
+                $result->authorizations,
+            ),
             'loadErrors' => $errors['load'],
             'nameErrors' => $errors['name'],
             'released' => $released,

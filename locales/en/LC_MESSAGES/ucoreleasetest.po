@@ -40,6 +40,27 @@ msgstr "%value% if %source% has a value matching any of %matches%"
 msgid "%value% if %source% has any of the values %matches%"
 msgstr "%value% if %source% has any of the values %matches%"
 
+msgid "A user is allowed when a value is exactly one of these:"
+msgstr "A user is allowed when a value is exactly one of these:"
+
+msgid "A user is allowed when a value matches one of these regular expressions:"
+msgstr "A user is allowed when a value matches one of these regular expressions:"
+
+msgid "A user is denied when a value is exactly one of these:"
+msgstr "A user is denied when a value is exactly one of these:"
+
+msgid "A user is denied when a value matches one of these regular expressions:"
+msgstr "A user is denied when a value matches one of these regular expressions:"
+
+msgid "Access check"
+msgstr "Access check"
+
+msgid "access denied, the login stops here."
+msgstr "access denied, the login stops here."
+
+msgid "Access denied: the login stops here and the SP receives nothing."
+msgstr "Access denied: the login stops here and the SP receives nothing."
+
 msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
 msgstr "Add %values% to %attribute%, keeping its existing values without repeating any."
 
@@ -54,6 +75,9 @@ msgstr "All of the attributes %attributes% exist"
 
 msgid "All of:"
 msgstr "All of:"
+
+msgid "Allowed"
+msgstr "Allowed"
 
 msgid "Always:"
 msgstr "Always:"
@@ -111,6 +135,9 @@ msgstr "Copy the values of %source% to %destinations%, replacing any it has."
 
 msgid "Copy the values of %source% to %destinations%, replacing any they have."
 msgstr "Copy the values of %source% to %destinations%, replacing any they have."
+
+msgid "Denied"
+msgstr "Denied"
 
 msgid "Duplicate name"
 msgstr "Duplicate name"
@@ -172,11 +199,20 @@ msgstr "No changes"
 msgid "No filter matches the search."
 msgstr "No filter matches the search."
 
+msgid "No rule matched for:"
+msgstr "No rule matched for:"
+
 msgid "None: configuration and IdP filters only"
 msgstr "None: configuration and IdP filters only"
 
+msgid "Not run"
+msgstr "Not run"
+
 msgid "Not simulated"
 msgstr "Not simulated"
+
+msgid "only for these SPs:"
+msgstr "only for these SPs:"
 
 msgid "Only when %target% has no values yet."
 msgstr "Only when %target% has no values yet."
@@ -286,6 +322,9 @@ msgstr "The chain has no filters."
 msgid "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
 msgstr "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
 
+msgid "the chain stopped before this filter."
+msgstr "the chain stopped before this filter."
+
 msgid "the filter did not run."
 msgstr "the filter did not run."
 
@@ -321,6 +360,9 @@ msgstr "The result goes to %target%, replacing its values."
 
 msgid "The result is merged into %target%."
 msgstr "The result is merged into %target%."
+
+msgid "The rule matched for:"
+msgstr "The rule matched for:"
 
 msgid "The SP receives no attributes."
 msgstr "The SP receives no attributes."
