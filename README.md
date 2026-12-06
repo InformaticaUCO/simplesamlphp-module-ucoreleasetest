@@ -4,7 +4,7 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine and release cases for PHPUnit and a CLI, with no pages yet.
+The module is under construction: it has the chain engine, release cases for PHPUnit and a CLI, and the rules view.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
@@ -276,6 +276,22 @@ release-cases:
     - vendor/bin/ucoreleasetest --config=config --metadata=metadata --cases=tests/release-cases
 ```
 
+## Rules view
+
+An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the
+chain in run order: priority, name (class plus priority when unnamed), class, origin and raw configuration of each
+filter. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose key
+contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
+
+It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
+
+`describe()` is the engine operation behind it: the chain without building or running it.
+
+```php
+$description = $engine->describe('https://sp.example.org/sp'); // null: config and IdP filters only
+$description->filters; // FilterEntry and raw configuration of each filter, in run order
+```
+
 ## Requirements
 
 - PHP `^8.3`
@@ -317,9 +333,10 @@ To run a SimpleSAMLphp with the module enabled
 composer install
 vendor/bin/sandbox up
 vendor/bin/sandbox smoke
+tests/e2e/sandbox.sh   # the rules view lists the filters of sandbox/config
 ```
 
-`sandbox/` holds the module's configuration for it.
+`sandbox/` holds the module's configuration for it and two named filters for the e2e script.
 
 ## License
 

@@ -1,0 +1,111 @@
+{% set pagetitle = 'Authproc rules'|trans %}
+{% set frontpage_section = 'ucoreleasetest' %}
+{% extends "base.twig" %}
+
+{% macro sentence(line) %}
+    <li>{{ line.message|trans(line.params) }}
+    {%- if line.code is not null %}
+        <pre>{{ line.code }}</pre>
+    {%- endif %}
+    {%- if line.children is not empty %}
+        <ul>
+            {%- for child in line.children %}
+            {{ _self.sentence(child) }}
+            {%- endfor %}
+        </ul>
+    {%- endif -%}
+    </li>
+{% endmacro %}
+
+{% block content %}
+    {%- include "@admin/includes/menu.twig" %}
+
+    <h2>{{ pagetitle }}</h2>
+
+    <form method="get" class="pure-form">
+        <label for="ucoreleasetest-spq">{{ 'Search service providers'|trans }}</label>
+        <input type="search" name="spq" id="ucoreleasetest-spq" value="{{ spq }}">
+        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
+        <select name="sp" id="ucoreleasetest-sp">
+            <option value=""{% if sp is null %} selected{% endif %}>{{ 'None: configuration and IdP filters only'|trans }}</option>
+            {%- for option in sps %}
+            <option value="{{ option.entityId }}"{% if option.entityId == sp %} selected{% endif %}>{{ option.label }}</option>
+            {%- endfor %}
+        </select>
+        <label for="ucoreleasetest-q">{{ 'Search filters'|trans }}</label>
+        <input type="search" name="q" id="ucoreleasetest-q" value="{{ q }}">
+        <button type="submit" class="pure-button pure-button-primary">{{ 'Show chain'|trans }}</button>
+    </form>
+
+    {% if nameErrors is not empty %}
+    <div class="message-box warning">
+        <strong>{{ 'Name errors'|trans }}</strong>
+        <ul>
+            {%- for error in nameErrors %}
+            <li>{{ error }}</li>
+            {%- endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if filters is empty and q != '' %}
+        <p>{{ 'No filter matches the search.'|trans }}</p>
+    {% elseif filters is empty %}
+        <p>{{ 'The chain has no filters.'|trans }}</p>
+    {% else %}
+    <table class="pure-table pure-table-bordered">
+        <thead>
+            <tr>
+                <th>{{ 'Priority'|trans }}</th>
+                <th>{{ 'Filter'|trans }}</th>
+                <th>{{ 'Origin'|trans }}</th>
+                <th>{{ 'Configuration'|trans }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {%- for filter in filters %}
+            <tr>
+                <td>{{ filter.priority }}</td>
+                <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code>
+                    {%- if filter.unnamed %}<br><em>{{ 'Unnamed filter'|trans }}</em>{% endif %}
+                    {%- if filter.duplicate %}<br><strong>{{ 'Duplicate name'|trans }}</strong>{% endif %}
+                </td>
+                <td>
+                    {%- if filter.originKind == 'config' -%}
+                        {{ 'Configuration (config.php)'|trans }}
+                    {%- elseif filter.originKind == 'idp' -%}
+                        {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
+                    {%- else -%}
+                        {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
+                    {%- endif -%}
+                </td>
+                <td>
+                    {%- if filter.loadError is not null %}
+                    <p><strong>{{ 'Failed to load'|trans }}</strong>: {{ filter.loadError }}</p>
+                    {%- endif %}
+                    {%- if filter.skipReason is not null %}
+                    <p><strong>{{ 'Not simulated'|trans }}</strong>: {{ filter.skipReason }}</p>
+                    {%- endif %}
+                    {%- if filter.precondition is not null %}
+                    <p><strong>{{ 'Precondition:'|trans }}</strong> <code>{{ filter.precondition }}</code></p>
+                    {%- endif %}
+                    {%- if filter.sentences is not null %}
+                    <ul>
+                        {%- for line in filter.sentences %}
+                        {{ _self.sentence(line) }}
+                        {%- endfor %}
+                    </ul>
+                    <details>
+                        <summary>{{ 'Raw configuration'|trans }}</summary>
+                        <pre>{{ filter.config }}</pre>
+                    </details>
+                    {%- else %}
+                    <pre>{{ filter.config }}</pre>
+                    {%- endif %}
+                </td>
+            </tr>
+            {%- endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+{% endblock %}

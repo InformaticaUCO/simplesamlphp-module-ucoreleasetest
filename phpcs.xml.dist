@@ -5,6 +5,7 @@
     <arg value="sp"/>
 
     <file>config-templates</file>
+    <file>hooks</file>
     <file>sandbox</file>
     <file>src</file>
     <file>tests</file>

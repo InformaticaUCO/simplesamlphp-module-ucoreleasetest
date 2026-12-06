@@ -1,0 +1,272 @@
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Project-Id-Version: ucoreleasetest\n"
+"X-Domain: ucoreleasetest\n"
+
+msgid "%attribute%"
+msgstr "%attribute%"
+
+msgid "%attribute% has a value matching any of %values%"
+msgstr "%attribute% has a value matching any of %values%"
+
+msgid "%attribute% has all of the values %values%"
+msgstr "%attribute% has all of the values %values%"
+
+msgid "%attribute% is one of %values%"
+msgstr "%attribute% is one of %values%"
+
+msgid "%attribute%, only the values %values%"
+msgstr "%attribute%, only the values %values%"
+
+msgid "%attribute%, only the values %values% (ignoring case)"
+msgstr "%attribute%, only the values %values% (ignoring case)"
+
+msgid "%attribute%, only the values matching %values%"
+msgstr "%attribute%, only the values matching %values%"
+
+msgid "%source% is kept."
+msgstr "%source% is kept."
+
+msgid "%source% is removed."
+msgstr "%source% is removed."
+
+msgid "%value% if %source% has a value matching any of %matches%"
+msgstr "%value% if %source% has a value matching any of %matches%"
+
+msgid "%value% if %source% has any of the values %matches%"
+msgstr "%value% if %source% has any of the values %matches%"
+
+msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
+msgstr "Add %values% to %attribute%, keeping its existing values without repeating any."
+
+msgid "Add %values% to %attribute%, keeping its existing values."
+msgstr "Add %values% to %attribute%, keeping its existing values."
+
+msgid "All of the attributes %attributes% exist"
+msgstr "All of the attributes %attributes% exist"
+
+msgid "All of:"
+msgstr "All of:"
+
+msgid "Always:"
+msgstr "Always:"
+
+msgid "An attribute whose name matches any of %attributes% exists"
+msgstr "An attribute whose name matches any of %attributes% exists"
+
+msgid "Any of the attributes %attributes% exists"
+msgstr "Any of the attributes %attributes% exists"
+
+msgid "Assertions from %entities% are left as they are."
+msgstr "Assertions from %entities% are left as they are."
+
+msgid "At least one of:"
+msgstr "At least one of:"
+
+msgid "Attributes whose name matches %pattern%"
+msgstr "Attributes whose name matches %pattern%"
+
+msgid "Attributes whose name matches %pattern%, only the values %values%"
+msgstr "Attributes whose name matches %pattern%, only the values %values%"
+
+msgid "Attributes whose name matches %pattern%, only the values %values% (ignoring case)"
+msgstr "Attributes whose name matches %pattern%, only the values %values% (ignoring case)"
+
+msgid "Attributes whose name matches %pattern%, only the values matching %values%"
+msgstr "Attributes whose name matches %pattern%, only the values matching %values%"
+
+msgid "Authproc rules"
+msgstr "Authproc rules"
+
+msgid "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
+msgstr "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
+
+msgid "Configuration"
+msgstr "Configuration"
+
+msgid "Configuration (config.php)"
+msgstr "Configuration (config.php)"
+
+msgid "Copy %source% to %destinations%, keeping %source% too."
+msgstr "Copy %source% to %destinations%, keeping %source% too."
+
+msgid "Copy the values of %source% to %destinations%, replacing any it has."
+msgstr "Copy the values of %source% to %destinations%, replacing any it has."
+
+msgid "Copy the values of %source% to %destinations%, replacing any they have."
+msgstr "Copy the values of %source% to %destinations%, replacing any they have."
+
+msgid "Duplicate name"
+msgstr "Duplicate name"
+
+msgid "every value of %attribute% matches one of %values%"
+msgstr "every value of %attribute% matches one of %values%"
+
+msgid "Failed to load"
+msgstr "Failed to load"
+
+msgid "Filter"
+msgstr "Filter"
+
+msgid "For each of %attributes%, an attribute whose name matches it exists"
+msgstr "For each of %attributes%, an attribute whose name matches it exists"
+
+msgid "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+msgstr "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
+
+msgid "Hosted IdP"
+msgstr "Hosted IdP"
+
+msgid "If all of these hold:"
+msgstr "If all of these hold:"
+
+msgid "If any of these holds:"
+msgstr "If any of these holds:"
+
+msgid "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
+msgstr "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
+
+msgid "Join the values of %attributes% into a single value, separated by %separator%."
+msgstr "Join the values of %attributes% into a single value, separated by %separator%."
+
+msgid "Keep only the attributes the SP or IdP metadata allows; remove nothing if it lists none."
+msgstr "Keep only the attributes the SP or IdP metadata allows; remove nothing if it lists none."
+
+msgid "Keep only the attributes the SP or IdP metadata allows; when it lists none, remove every attribute except:"
+msgstr "Keep only the attributes the SP or IdP metadata allows; when it lists none, remove every attribute except:"
+
+msgid "Keep only the first value of %attributes% wherever there are several."
+msgstr "Keep only the first value of %attributes% wherever there are several."
+
+msgid "Map the values of %source% to %target%:"
+msgstr "Map the values of %source% to %target%:"
+
+msgid "Name errors"
+msgstr "Name errors"
+
+msgid "No filter matches the search."
+msgstr "No filter matches the search."
+
+msgid "None: configuration and IdP filters only"
+msgstr "None: configuration and IdP filters only"
+
+msgid "Not simulated"
+msgstr "Not simulated"
+
+msgid "Only when %target% has no values yet."
+msgstr "Only when %target% has no values yet."
+
+msgid "Origin"
+msgstr "Origin"
+
+msgid "Precondition:"
+msgstr "Precondition:"
+
+msgid "Priority"
+msgstr "Priority"
+
+msgid "Raw configuration"
+msgstr "Raw configuration"
+
+msgid "Remove every attribute except:"
+msgstr "Remove every attribute except:"
+
+msgid "Remove the values of %subject% that match %pattern%."
+msgstr "Remove the values of %subject% that match %pattern%."
+
+msgid "Rename %source% to %destinations%."
+msgstr "Rename %source% to %destinations%."
+
+msgid "Rename attributes as the map file %file% says."
+msgstr "Rename attributes as the map file %file% says."
+
+msgid "Replace each value of %subject% that matches %pattern% with %replacement%."
+msgstr "Replace each value of %subject% that matches %pattern% with %replacement%."
+
+msgid "Replace each value of %subject% that matches %pattern% with the matched text."
+msgstr "Replace each value of %subject% that matches %pattern% with the matched text."
+
+msgid "Run this PHP code on the attributes:"
+msgstr "Run this PHP code on the attributes:"
+
+msgid "Search filters"
+msgstr "Search filters"
+
+msgid "Search service providers"
+msgstr "Search service providers"
+
+msgid "Service provider"
+msgstr "Service provider"
+
+msgid "Set %attribute% to %values%, replacing its existing values."
+msgstr "Set %attribute% to %values%, replacing its existing values."
+
+msgid "Set %target% to the part after the @ of the first value of %source%, when it has one and %target% has no values yet."
+msgstr "Set %target% to the part after the @ of the first value of %source%, when it has one and %target% has no values yet."
+
+msgid "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
+msgstr "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
+
+msgid "Show chain"
+msgstr "Show chain"
+
+msgid "SP"
+msgstr "SP"
+
+msgid "Stop the login with an error when any of %attributes% has more than one value."
+msgstr "Stop the login with an error when any of %attributes% has more than one value."
+
+msgid "The chain has no filters."
+msgstr "The chain has no filters."
+
+msgid "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
+msgstr "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
+
+msgid "The number of values of %attribute% must be at least %min%; otherwise a warning is logged."
+msgstr "The number of values of %attribute% must be at least %min%; otherwise a warning is logged."
+
+msgid "The number of values of %attribute% must be at least %min%; otherwise the login is stopped with an error."
+msgstr "The number of values of %attribute% must be at least %min%; otherwise the login is stopped with an error."
+
+msgid "The number of values of %attribute% must be at most %max%; otherwise a warning is logged."
+msgstr "The number of values of %attribute% must be at most %max%; otherwise a warning is logged."
+
+msgid "The number of values of %attribute% must be at most %max%; otherwise the login is stopped with an error."
+msgstr "The number of values of %attribute% must be at most %max%; otherwise the login is stopped with an error."
+
+msgid "The number of values of %attribute% must be between %min% and %max%; otherwise a warning is logged."
+msgstr "The number of values of %attribute% must be between %min% and %max%; otherwise a warning is logged."
+
+msgid "The number of values of %attribute% must be between %min% and %max%; otherwise the login is stopped with an error."
+msgstr "The number of values of %attribute% must be between %min% and %max%; otherwise the login is stopped with an error."
+
+msgid "The number of values of %attribute% must be exactly %min%; otherwise a warning is logged."
+msgstr "The number of values of %attribute% must be exactly %min%; otherwise a warning is logged."
+
+msgid "The number of values of %attribute% must be exactly %min%; otherwise the login is stopped with an error."
+msgstr "The number of values of %attribute% must be exactly %min%; otherwise the login is stopped with an error."
+
+msgid "The result goes to %target%, replacing its values."
+msgstr "The result goes to %target%, replacing its values."
+
+msgid "The result is merged into %target%."
+msgstr "The result is merged into %target%."
+
+msgid "The values are added to those %target% already has."
+msgstr "The values are added to those %target% already has."
+
+msgid "The values replace those %target% already has."
+msgstr "The values replace those %target% already has."
+
+msgid "Then:"
+msgstr "Then:"
+
+msgid "Unnamed filter"
+msgstr "Unnamed filter"
+
+msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
+msgstr "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
