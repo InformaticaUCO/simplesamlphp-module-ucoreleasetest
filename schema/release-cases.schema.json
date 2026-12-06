@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/InformaticaUCO/simplesamlphp-module-ucoreleasetest/schema/release-cases.schema.json",
+  "title": "Release cases",
+  "description": "A file of release cases: this SP, with these user attributes, receives these attributes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cases"],
+  "properties": {
+    "users": {
+      "description": "Shared user fixtures, by key. A case refers to one with `user`.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/attributes" }
+    },
+    "cases": {
+      "description": "The cases, by name.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": ["string", "number", "boolean"]
+    },
+    "attributes": {
+      "description": "Attribute name to a list of values.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/value" }
+      }
+    },
+    "case": {
+      "description": "Exactly one of `user` and `attributes` is required.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sp"],
+      "properties": {
+        "description": {
+          "description": "What the case checks. Shown when it fails.",
+          "type": "string"
+        },
+        "sp": {
+          "description": "The SP's entity ID.",
+          "type": "string",
+          "minLength": 1
+        },
+        "user": {
+          "description": "Key of a shared user fixture in `users`. Use this or `attributes`.",
+          "type": "string"
+        },
+        "attributes": {
+          "description": "The user's attributes. Use this or `user`.",
+          "$ref": "#/$defs/attributes"
+        },
+        "expected": {
+          "description": "The attributes the SP receives.",
+          "$ref": "#/$defs/attributes"
+        },
+        "absent": {
+          "description": "Attributes the SP must not receive.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mode": {
+          "description": "`exact` (default): the SP receives these attributes and no others. `subset`: only the listed attributes are checked.",
+          "enum": ["exact", "subset"]
+        },
+        "ordered": {
+          "description": "Compare the order of each attribute's values. Default false.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

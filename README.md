@@ -79,9 +79,45 @@ cases:
       mail: [student01@example.org]
 ```
 
-The comparison is exact: the case fails when an expected attribute is missing, when the SP receives an attribute the
-case does not list, or when an attribute has other values (in the same order). A filter that fails to load or run, or
-a filter name error, fails the case too.
+### Case keys
+
+```yaml
+users:                      # shared user fixtures, by key
+  student:
+    uid: [student01]
+    mail: [student01@example.org]
+
+cases:
+  student does not get the id:
+    description: Students must not receive eduPersonTargetedID   # shown when the case fails
+    sp: https://sp.example.org/sp
+    user: student           # a key of `users`; or `attributes:` with the values inline
+    expected:
+      uid: [student01]
+    absent: [eduPersonTargetedID]
+    mode: subset
+    ordered: false
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `sp` | yes | The SP's entity ID |
+| `user` | one of `user` and `attributes` | Key of a fixture in the file's `users` |
+| `attributes` | one of `user` and `attributes` | The user's attributes, attribute name to a list of values |
+| `expected` | no | The attributes the SP receives, in the same shape. Default: none |
+| `absent` | no | Attributes the SP must not receive. The case fails if any is released, in either mode |
+| `mode` | no | `exact` (default): the SP receives the `expected` attributes and no others. `subset`: only the `expected` and `absent` attributes are checked |
+| `ordered` | no | `true`: the values of an attribute must come in the listed order. Default `false`: order is ignored |
+| `description` | no | What the case checks. Shown first in the failure output |
+
+`users` is per file: a case refers to the fixtures of its own file.
+
+Case files are validated against [`schema/release-cases.schema.json`](schema/release-cases.schema.json), which also
+works in editors. An unknown key, a wrong type, a wrong `mode` or an unknown `user` fails with the file, the case and
+the path of the error (`typo.yaml: case 'student' at /cases/student: ...`), so a typo is never a silent pass.
+
+A failing case lists what is missing, extra or different. A filter that fails to load or run, or a filter name error,
+fails the case too.
 
 Use only made-up users in case files: they are committed to the repository.
 
