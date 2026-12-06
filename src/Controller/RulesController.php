@@ -9,6 +9,7 @@ use SimpleSAML\Error\NotFound;
 use SimpleSAML\Locale\Translate;
 use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\admin\Controller\Menu;
+use SimpleSAML\Module\ucoreleasetest\AccessGuard;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
@@ -33,6 +34,8 @@ final class RulesController
 
     private Configuration $moduleConfig;
 
+    private AccessGuard $guard;
+
 
     /**
      * @param array<string, mixed>|null $moduleConfig An array, not a Configuration: SimpleSAMLphp autowires
@@ -50,11 +53,17 @@ final class RulesController
         $this->moduleConfig = $moduleConfig === null
             ? ModuleConfig::load()
             : Configuration::loadFromArray($moduleConfig);
+        $this->guard = new AccessGuard($this->moduleConfig);
     }
 
 
     public function index(Request $request): Response
     {
+        $denied = $this->guard->check($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+
         // Before the login, so a disabled page does not reveal it exists
         if (
             !$this->moduleConfig->getOptionalBoolean('enabled', true)
