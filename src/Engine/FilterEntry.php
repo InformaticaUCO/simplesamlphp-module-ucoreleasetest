@@ -32,4 +32,13 @@ final readonly class FilterEntry
     {
         return $this->name ?? sprintf('%s (%d)', $this->class, $this->priority);
     }
+
+
+    /**
+     * What links a filter's card, its trace step and its test: the priority alone is not unique across origins.
+     */
+    public function id(): string
+    {
+        return $this->priority . '@' . $this->origin;
+    }
 }

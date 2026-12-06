@@ -11,20 +11,22 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\AccessGuard;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
-use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
+use SimpleSAML\Module\ucoreleasetest\RulesView\ConfigTokens;
 use SimpleSAML\Module\ucoreleasetest\RulesView\RawConfig;
-use SimpleSAML\Module\ucoreleasetest\RulesView\Renderers;
 use SimpleSAML\Module\ucoreleasetest\SpPicker;
 use SimpleSAML\Utils;
 use SimpleSAML\XHTML\Template;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-use function array_map;
+use function array_key_exists;
+use function in_array;
 use function is_string;
+use function sha1;
 use function stripos;
+use function substr;
 use function trim;
 
 /**
@@ -32,6 +34,9 @@ use function trim;
  */
 final class RulesController
 {
+    private const array ORIGINS = ['config', 'idp', 'sp'];
+
+
     private Configuration $config;
 
     private Utils\Auth $authUtils;
@@ -52,6 +57,7 @@ final class RulesController
         ?Utils\Auth $authUtils = null,
         ?Menu $menu = null,
         ?array $moduleConfig = null,
+        private readonly ?bool $supportsFilterName = null,
     ) {
         $this->config = $config ?? Configuration::getInstance();
         $this->authUtils = $authUtils ?? new Utils\Auth();
@@ -82,58 +88,74 @@ final class RulesController
         $sp = $request->query->all()['sp'] ?? '';
         $sp = is_string($sp) && $sp !== '' ? $sp : null;
 
-        $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
+        $engine = new ChainEngine(
+            $this->config,
+            MetaDataStorageHandler::getMetadataHandler(),
+            $this->moduleConfig,
+            $this->supportsFilterName,
+        );
         try {
             $description = $engine->describe($sp);
         } catch (UnknownEntityException $e) {
             throw new NotFound($e->getMessage());
         }
 
-        $nameCounts = [];
-        foreach ($description->filters as $described) {
-            if ($described->filter->name !== null) {
-                $nameCounts[$described->filter->name] = ($nameCounts[$described->filter->name] ?? 0) + 1;
-            }
-        }
-
         $term = $this->term($request, 'q');
+        $origin = $this->term($request, 'origin');
+        $origin = in_array($origin, self::ORIGINS, true) ? $origin : '';
+        $warn = $this->term($request, 'flag') === 'warn';
+
         $filters = [];
+        $counts = ['' => 0, 'config' => 0, 'idp' => 0, 'sp' => 0, 'warn' => 0];
+        $shown = 0;
         foreach ($description->filters as $described) {
             $entry = $described->filter;
-            // Masked once, so a renderer cannot put a secret into a sentence
+            // Masked once, so a card cannot show a secret
             $config = RawConfig::mask($described->config);
-            $precondition = $config['%precondition'] ?? null;
-            $filter = [
+            $originKind = match ($entry->origin) {
+                'authproc.idp' => 'config',
+                $description->idpEntityId => 'idp',
+                default => 'sp',
+            };
+            $unsupportedName = $entry->name === null && array_key_exists('%name', $config);
+            $warning = $described->loadError !== null || $unsupportedName;
+            $id = $entry->id();
+            $text = $entry->label() . "\n" . $entry->class . "\n" . RawConfig::render($config);
+            // Hidden, not left out, so the chip counts stay whole and a script can show them again
+            $hidden = ($origin !== '' && $origin !== $originKind)
+                || ($warn && !$warning)
+                || ($term !== '' && stripos($text, $term) === false);
+            $filters[] = [
+                'id' => $id,
+                'anchor' => 'urt-f' . substr(sha1($id), 0, 10),
                 'priority' => $entry->priority,
-                'label' => $entry->label(),
+                'name' => $entry->name,
                 'class' => $entry->class,
                 'origin' => $entry->origin,
-                'originKind' => match ($entry->origin) {
-                    'authproc.idp' => 'config',
-                    $description->idpEntityId => 'idp',
-                    default => 'sp',
-                },
-                'sentences' => Renderers::render($entry->class, $config),
-                'unnamed' => $entry->name === null,
-                'duplicate' => $entry->name !== null && $nameCounts[$entry->name] > 1,
+                'originKind' => $originKind,
+                'unsupportedName' => $unsupportedName,
+                'warning' => $warning,
+                'hidden' => $hidden,
                 'loadError' => $described->loadError,
                 'skipReason' => $described->skipReason,
-                'precondition' => is_string($precondition) ? $precondition : null,
-                'config' => RawConfig::render($config),
+                'tokens' => ConfigTokens::rows($config, $entry->name !== null),
             ];
-            if ($term !== '' && !$this->matches($filter, $term)) {
-                continue;
-            }
-            $filters[] = $filter;
+            ++$counts[''];
+            ++$counts[$originKind];
+            $counts['warn'] += $warning ? 1 : 0;
+            $shown += $hidden ? 0 : 1;
         }
 
         $t = new Template($this->config, 'ucoreleasetest:rules.twig');
         // For the admin menu include
         $t->addTemplatesFromModule('admin');
         $t->data['filters'] = $filters;
-        $t->data['nameErrors'] = array_map(static fn (FilterError $e): string => $e->message, $description->errors);
         $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
         $t->data['sp'] = $sp;
+        $t->data['shown'] = $shown;
+        $t->data['counts'] = $counts;
+        $t->data['origin'] = $origin;
+        $t->data['warn'] = $warn;
         $t->data['q'] = $term;
         $t->data['spq'] = SpPicker::term($request);
 
@@ -150,15 +172,5 @@ final class RulesController
         $value = $request->query->all()[$key] ?? '';
 
         return is_string($value) ? trim($value) : '';
-    }
-
-
-    /**
-     * @param array{label: string, class: string, config: string} $filter
-     */
-    private function matches(array $filter, string $term): bool
-    {
-        // The masked text, so a secret cannot be found by searching for it
-        return stripos($filter['label'] . "\n" . $filter['class'] . "\n" . $filter['config'], $term) !== false;
     }
 }

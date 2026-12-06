@@ -312,7 +312,7 @@ final class SimulatorController
 
     private static function filterKey(FilterEntry $filter): string
     {
-        return $filter->priority . '@' . $filter->origin;
+        return $filter->id();
     }
 
 

@@ -1,0 +1,17 @@
+{% macro kv(rows) -%}
+<dl class="urt-kv">
+{%- for row in rows -%}
+<div class="urt-kv-row"><dt>{% if row.attr %}<b class="urt-attr">{{ row.key }}</b>{% else %}{{ row.key }}{% endif %}</dt>
+{%- if row.rows is not empty -%}
+<dd><details class="urt-fold"><summary>{{ '%count% keys'|trans({'%count%': row.rows|length}) }}</summary>{{ _self.kv(row.rows) }}</details></dd>
+{%- else -%}
+<dd><span class="urt-vals">
+{%- for token in row.values -%}
+{% if token.attr %}<b class="urt-attr">{{ token.text }}</b>{% else %}<code class="urt-val">{{ token.text }}</code>{% endif %}{% if not loop.last %} {% endif %}
+{%- endfor -%}
+</span></dd>
+{%- endif -%}
+</div>
+{%- endfor -%}
+</dl>
+{%- endmacro %}

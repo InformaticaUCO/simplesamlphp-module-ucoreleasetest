@@ -57,9 +57,12 @@ Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` a
 ## Rules view
 
 An admin page, under *Authproc rules* in SimpleSAMLphp's admin menu (`module.php/ucoreleasetest/rules`), lists the
-chain in run order: priority, name (class plus priority when unnamed), class, origin and raw configuration of each
-filter. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose key
-contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
+chain in run order as one card per filter: origin (config.php, IdP or SP) as a coloured lane, priority, `%name` (the
+class when unnamed) and the configuration as typed tokens, the same for core and custom filters. Three badges only:
+*Does not load*, *%name unsupported* and *Skipped when simulating* (the reason on hover). Chips filter by origin and
+by warnings, and the search box by text; both work as plain GET links without JavaScript. Each card links to the
+filter test. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose
+key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
 
 It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
 
