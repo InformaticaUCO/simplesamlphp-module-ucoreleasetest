@@ -771,7 +771,6 @@ final class ChainEngineTest extends TestCase
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::loadFromArray([]),
-            true,
         );
 
         $checks = $engine->checkAll();
@@ -793,7 +792,6 @@ final class ChainEngineTest extends TestCase
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
             Configuration::loadFromArray(['skip.add' => ['core:AttributeAdd']]),
-            true,
         );
 
         $check = $engine->check('https://sp-parse-error.example.org/sp');
