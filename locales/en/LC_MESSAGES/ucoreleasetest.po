@@ -1,0 +1,44 @@
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Project-Id-Version: ucoreleasetest\n"
+"X-Domain: ucoreleasetest\n"
+
+msgid "Authproc rules"
+msgstr "Authproc rules"
+
+msgid "Configuration"
+msgstr "Configuration"
+
+msgid "Configuration (config.php)"
+msgstr "Configuration (config.php)"
+
+msgid "Filter"
+msgstr "Filter"
+
+msgid "Hosted IdP"
+msgstr "Hosted IdP"
+
+msgid "None: configuration and IdP filters only"
+msgstr "None: configuration and IdP filters only"
+
+msgid "Origin"
+msgstr "Origin"
+
+msgid "Priority"
+msgstr "Priority"
+
+msgid "Service provider"
+msgstr "Service provider"
+
+msgid "Show chain"
+msgstr "Show chain"
+
+msgid "SP"
+msgstr "SP"
+
+msgid "The chain has no filters."
+msgstr "The chain has no filters."

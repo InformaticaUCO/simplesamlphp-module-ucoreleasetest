@@ -1,0 +1,53 @@
+{% set pagetitle = 'Authproc rules'|trans %}
+{% set frontpage_section = 'ucoreleasetest' %}
+{% extends "base.twig" %}
+
+{% block content %}
+    {%- include "@admin/includes/menu.twig" %}
+
+    <h2>{{ pagetitle }}</h2>
+
+    <form method="get" class="pure-form">
+        <label for="ucoreleasetest-sp">{{ 'Service provider'|trans }}</label>
+        <select name="sp" id="ucoreleasetest-sp">
+            <option value=""{% if sp is null %} selected{% endif %}>{{ 'None: configuration and IdP filters only'|trans }}</option>
+            {%- for entityId in sps %}
+            <option value="{{ entityId }}"{% if entityId == sp %} selected{% endif %}>{{ entityId }}</option>
+            {%- endfor %}
+        </select>
+        <button type="submit" class="pure-button pure-button-primary">{{ 'Show chain'|trans }}</button>
+    </form>
+
+    {% if filters is empty %}
+        <p>{{ 'The chain has no filters.'|trans }}</p>
+    {% else %}
+    <table class="pure-table pure-table-bordered">
+        <thead>
+            <tr>
+                <th>{{ 'Priority'|trans }}</th>
+                <th>{{ 'Filter'|trans }}</th>
+                <th>{{ 'Origin'|trans }}</th>
+                <th>{{ 'Configuration'|trans }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {%- for filter in filters %}
+            <tr>
+                <td>{{ filter.priority }}</td>
+                <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
+                <td>
+                    {%- if filter.originKind == 'config' -%}
+                        {{ 'Configuration (config.php)'|trans }}
+                    {%- elseif filter.originKind == 'idp' -%}
+                        {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
+                    {%- else -%}
+                        {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
+                    {%- endif -%}
+                </td>
+                <td><pre>{{ filter.config }}</pre></td>
+            </tr>
+            {%- endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+{% endblock %}

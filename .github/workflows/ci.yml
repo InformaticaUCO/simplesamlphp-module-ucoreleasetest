@@ -95,6 +95,9 @@ jobs:
       - name: SAML login with the module enabled
         run: vendor/bin/sandbox smoke
 
+      - name: Rules view lists the sandbox filters
+        run: tests/e2e/sandbox.sh
+
       - name: Sandbox logs
         if: failure()
         run: vendor/bin/sandbox logs

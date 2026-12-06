@@ -12,6 +12,9 @@ $config = [
 
     'store.type' => 'phpsession',
 
+    'module.enable' => ['admin' => true, 'core' => true, 'saml' => true, 'ucoreleasetest' => true],
+    'language.available' => ['en', 'es'],
+
     'metadata.sources' => [
         ['type' => 'flatfile', 'directory' => __DIR__ . '/../metadata'],
     ],
