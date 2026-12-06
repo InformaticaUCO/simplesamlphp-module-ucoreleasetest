@@ -21,9 +21,16 @@ final class Renderers
         self::CORE . 'AttributeAlter' => Renderer\AttributeAlterRenderer::class,
         self::CORE . 'AttributeConditionalAdd' => Renderer\AttributeConditionalAddRenderer::class,
         self::CORE . 'AttributeCopy' => Renderer\AttributeCopyRenderer::class,
+        self::CORE . 'AttributeLimit' => Renderer\AttributeLimitRenderer::class,
         self::CORE . 'AttributeMap' => Renderer\AttributeMapRenderer::class,
         self::CORE . 'AttributeValueMap' => Renderer\AttributeValueMapRenderer::class,
+        self::CORE . 'Cardinality' => Renderer\CardinalityRenderer::class,
+        self::CORE . 'CardinalitySingle' => Renderer\CardinalitySingleRenderer::class,
+        self::CORE . 'GenerateGroups' => Renderer\GenerateGroupsRenderer::class,
+        self::CORE . 'PHP' => Renderer\PHPRenderer::class,
         self::CORE . 'ScopeAttribute' => Renderer\ScopeAttributeRenderer::class,
+        self::CORE . 'ScopeFromAttribute' => Renderer\ScopeFromAttributeRenderer::class,
+        self::CORE . 'TargetedID' => Renderer\TargetedIDRenderer::class,
     ];
 
 

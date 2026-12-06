@@ -34,6 +34,13 @@ final class RenderersTest extends TestCase
                 'AttributeMap',
                 'AttributeValueMap',
                 'ScopeAttribute',
+                'AttributeLimit',
+                'Cardinality',
+                'CardinalitySingle',
+                'GenerateGroups',
+                'PHP',
+                'ScopeFromAttribute',
+                'TargetedID',
             ] as $name
         ) {
             $classes['core:' . $name] = ['core:' . $name];
@@ -53,8 +60,8 @@ final class RenderersTest extends TestCase
 
     public function testOtherFiltersHaveNone(): void
     {
-        $this->assertFalse(Renderers::supports('core:AttributeLimit'));
-        $this->assertNull(Renderers::render('core:AttributeLimit', ['attributes' => ['uid']]));
+        $this->assertFalse(Renderers::supports('core:AttributeDump'));
+        $this->assertNull(Renderers::render('core:AttributeDump', ['attributes' => ['uid']]));
     }
 
 
@@ -115,6 +122,38 @@ final class RenderersTest extends TestCase
             'value map regex' => ['AttributeValueMap', ['%regex', '%replace', '%keep', ...$valueMap]],
             'scope' => ['ScopeAttribute', $scope],
             'scope only if empty' => ['ScopeAttribute', [...$scope, 'onlyIfEmpty' => true]],
+            'limit' => ['AttributeLimit', [
+                'a',
+                'b' => ['x'],
+                'c' => ['regex' => true, '/x/'],
+                'd' => ['ignoreCase' => true, 'x'],
+                '/e/' => ['nameIsRegex' => true],
+            ]],
+            'limit none' => ['AttributeLimit', []],
+            'limit default' => ['AttributeLimit', ['default' => true, 'a']],
+            'cardinality' => ['Cardinality', [
+                'a' => [1, 2],
+                'b' => [2, 2],
+                'c' => [1],
+                'd' => ['max' => 1],
+                'e' => ['min' => 1, 'warn' => true],
+                'f' => ['max' => 1, 'warn' => true],
+                'g' => [1, 2, 'warn' => true],
+                'h' => [2, 2, 'warn' => true],
+                '%ignoreEntities' => ['x'],
+            ]],
+            'cardinality single' => ['CardinalitySingle', [
+                'singleValued' => ['a'],
+                'firstValue' => ['b'],
+                'flatten' => ['c'],
+                'ignoreEntities' => ['x'],
+            ]],
+            'groups' => ['GenerateGroups', ['a']],
+            'groups default' => ['GenerateGroups', []],
+            'scope from attribute' => ['ScopeFromAttribute', ['sourceAttribute' => 'a', 'targetAttribute' => 'b']],
+            'targeted id' => ['TargetedID', ['identifyingAttribute' => 'a']],
+            'targeted id name id' => ['TargetedID', ['identifyingAttribute' => 'a', 'nameId' => true]],
+            'php' => ['PHP', ['code' => 'x']],
         ];
     }
 

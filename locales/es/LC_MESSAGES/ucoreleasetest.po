@@ -7,6 +7,9 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
+msgid "%attribute%"
+msgstr "%attribute%"
+
 msgid "%attribute% has a value matching any of %values%"
 msgstr "%attribute% tiene un valor que coincide con alguno de %values%"
 
@@ -15,6 +18,15 @@ msgstr "%attribute% tiene todos los valores %values%"
 
 msgid "%attribute% is one of %values%"
 msgstr "%attribute% es uno de %values%"
+
+msgid "%attribute%, only the values %values%"
+msgstr "%attribute%, solo los valores %values%"
+
+msgid "%attribute%, only the values %values% (ignoring case)"
+msgstr "%attribute%, solo los valores %values% (sin distinguir mayúsculas)"
+
+msgid "%attribute%, only the values matching %values%"
+msgstr "%attribute%, solo los valores que coinciden con %values%"
 
 msgid "%source% is kept."
 msgstr "Se conserva %source%."
@@ -49,11 +61,29 @@ msgstr "Existe un atributo cuyo nombre coincide con alguno de %attributes%"
 msgid "Any of the attributes %attributes% exists"
 msgstr "Existe alguno de los atributos %attributes%"
 
+msgid "Assertions from %entities% are left as they are."
+msgstr "Las aserciones de %entities% se dejan como están."
+
 msgid "At least one of:"
 msgstr "Al menos una de estas:"
 
+msgid "Attributes whose name matches %pattern%"
+msgstr "Atributos cuyo nombre coincide con %pattern%"
+
+msgid "Attributes whose name matches %pattern%, only the values %values%"
+msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores %values%"
+
+msgid "Attributes whose name matches %pattern%, only the values %values% (ignoring case)"
+msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores %values% (sin distinguir mayúsculas)"
+
+msgid "Attributes whose name matches %pattern%, only the values matching %values%"
+msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores que coinciden con %values%"
+
 msgid "Authproc rules"
 msgstr "Reglas de authproc"
+
+msgid "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
+msgstr "Crea grupos a partir de los valores de %attributes% y los guarda en groups: cada valor da un grupo llamado ATTRIBUTE-VALUE."
 
 msgid "Configuration"
 msgstr "Configuración"
@@ -100,6 +130,18 @@ msgstr "Si se cumple alguna de estas condiciones:"
 msgid "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
 msgstr "En cada valor de %subject%, sustituye la parte que coincide con %pattern% por %replacement%."
 
+msgid "Join the values of %attributes% into a single value, separated by %separator%."
+msgstr "Une los valores de %attributes% en un único valor, separados por %separator%."
+
+msgid "Keep only the attributes the SP or IdP metadata allows; remove nothing if it lists none."
+msgstr "Conserva solo los atributos que permite el metadato del SP o del IdP; si no lista ninguno, no elimina nada."
+
+msgid "Keep only the attributes the SP or IdP metadata allows; when it lists none, remove every attribute except:"
+msgstr "Conserva solo los atributos que permite el metadato del SP o del IdP; si no lista ninguno, elimina todos los atributos salvo:"
+
+msgid "Keep only the first value of %attributes% wherever there are several."
+msgstr "Conserva solo el primer valor de %attributes% donde haya varios."
+
 msgid "Map the values of %source% to %target%:"
 msgstr "Asigna valores a %target% según los de %source%:"
 
@@ -130,6 +172,9 @@ msgstr "Prioridad"
 msgid "Raw configuration"
 msgstr "Configuración sin procesar"
 
+msgid "Remove every attribute except:"
+msgstr "Elimina todos los atributos salvo:"
+
 msgid "Remove the values of %subject% that match %pattern%."
 msgstr "Elimina los valores de %subject% que coinciden con %pattern%."
 
@@ -145,6 +190,9 @@ msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por %replac
 msgid "Replace each value of %subject% that matches %pattern% with the matched text."
 msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por el texto coincidente."
 
+msgid "Run this PHP code on the attributes:"
+msgstr "Ejecuta este código PHP sobre los atributos:"
+
 msgid "Search filters"
 msgstr "Buscar filtros"
 
@@ -157,14 +205,50 @@ msgstr "Proveedor de servicio"
 msgid "Set %attribute% to %values%, replacing its existing values."
 msgstr "Establece %attribute% a %values%, sustituyendo sus valores actuales."
 
+msgid "Set %target% to the part after the @ of the first value of %source%, when it has one and %target% has no values yet."
+msgstr "Asigna a %target% la parte tras la @ del primer valor de %source%, si la tiene y %target% aún no tiene valores."
+
+msgid "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
+msgstr "Asigna a eduPersonTargetedID un identificador opaco derivado de %attribute%, distinto para cada pareja de IdP y SP."
+
 msgid "Show chain"
 msgstr "Mostrar la cadena"
 
 msgid "SP"
 msgstr "SP"
 
+msgid "Stop the login with an error when any of %attributes% has more than one value."
+msgstr "Detiene el acceso con un error cuando alguno de %attributes% tiene más de un valor."
+
 msgid "The chain has no filters."
 msgstr "La cadena no tiene filtros."
+
+msgid "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
+msgstr "El identificador es un NameID persistente de SAML 2.0 en lugar de una cadena simple."
+
+msgid "The number of values of %attribute% must be at least %min%; otherwise a warning is logged."
+msgstr "El número de valores de %attribute% debe ser al menos %min%; en caso contrario se registra un aviso."
+
+msgid "The number of values of %attribute% must be at least %min%; otherwise the login is stopped with an error."
+msgstr "El número de valores de %attribute% debe ser al menos %min%; en caso contrario se detiene el acceso con un error."
+
+msgid "The number of values of %attribute% must be at most %max%; otherwise a warning is logged."
+msgstr "El número de valores de %attribute% debe ser como máximo %max%; en caso contrario se registra un aviso."
+
+msgid "The number of values of %attribute% must be at most %max%; otherwise the login is stopped with an error."
+msgstr "El número de valores de %attribute% debe ser como máximo %max%; en caso contrario se detiene el acceso con un error."
+
+msgid "The number of values of %attribute% must be between %min% and %max%; otherwise a warning is logged."
+msgstr "El número de valores de %attribute% debe estar entre %min% y %max%; en caso contrario se registra un aviso."
+
+msgid "The number of values of %attribute% must be between %min% and %max%; otherwise the login is stopped with an error."
+msgstr "El número de valores de %attribute% debe estar entre %min% y %max%; en caso contrario se detiene el acceso con un error."
+
+msgid "The number of values of %attribute% must be exactly %min%; otherwise a warning is logged."
+msgstr "El número de valores de %attribute% debe ser exactamente %min%; en caso contrario se registra un aviso."
+
+msgid "The number of values of %attribute% must be exactly %min%; otherwise the login is stopped with an error."
+msgstr "El número de valores de %attribute% debe ser exactamente %min%; en caso contrario se detiene el acceso con un error."
 
 msgid "The result goes to %target%, replacing its values."
 msgstr "El resultado va a %target%, sustituyendo sus valores."
@@ -183,3 +267,6 @@ msgstr "Entonces:"
 
 msgid "Unnamed filter"
 msgstr "Filtro sin nombre"
+
+msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
+msgstr "Si eduPersonPrincipalName tiene dominio (la parte tras la @), añade también el grupo realm-SCOPE y, para cada valor, un grupo llamado ATTRIBUTE-SCOPE-VALUE."

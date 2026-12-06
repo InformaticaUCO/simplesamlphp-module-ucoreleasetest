@@ -17,11 +17,13 @@ final readonly class Sentence
     /**
      * @param array<string, string> $params Placeholder (with its percent signs) => value, never translated
      * @param list<\SimpleSAML\Module\ucoreleasetest\RulesView\Sentence> $children
+     * @param string|null $code A block of source code shown under the line, never translated
      */
     public function __construct(
         public string $message,
         public array $params = [],
         public array $children = [],
+        public ?string $code = null,
     ) {
     }
 
