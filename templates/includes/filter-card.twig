@@ -1,0 +1,33 @@
+{% import "@ucoreleasetest/includes/config-tokens.twig" as tokens %}
+{%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans} %}
+<li class="urt-card urt-o-{{ filter.originKind }}{% if filter.loadError is not null %} urt-card--err{% endif %}" id="{{ filter.anchor }}"{% if filter.hidden %} hidden="hidden"{% endif %} data-urt-card-origin="{{ filter.originKind }}" data-urt-flags="{% if filter.warning %}warn{% endif %}">
+<span class="urt-prio" title="{{ 'Priority'|trans }}">{{ filter.priority }}</span>
+<div class="urt-card-id"><div class="urt-card-head">
+{%- if filter.name is not null -%}
+<h3 class="urt-card-title">{{ filter.name }}</h3>
+{%- else -%}
+<h3 class="urt-card-title urt-card-title--class">{{ filter.class }}</h3>
+{%- endif -%}
+{%- if filter.loadError is not null -%}
+<span class="urt-badge urt-badge--err">{{ 'Does not load'|trans }}</span>
+{%- endif -%}
+{%- if filter.unsupportedName -%}
+<span class="urt-badge urt-badge--err">{{ '%name unsupported'|trans }}</span>
+{%- endif -%}
+{%- if filter.skipReason is not null -%}
+<span class="urt-badge urt-badge--off" title="{{ filter.skipReason }}">{{ 'Skipped when simulating'|trans }}</span>
+{%- endif -%}
+</div>
+<p class="urt-meta"><span class="urt-origin"{% if filter.originKind != 'config' %} title="{{ filter.origin }}"{% endif %}>{{ originLabels[filter.originKind] }}</span>{% if filter.name is not null %}<span class="urt-cls">{{ filter.class }}</span>{% endif %}</p></div>
+<div class="urt-card-cfg">
+{%- if filter.loadError is not null -%}
+<p class="urt-note urt-note--err"><code>{{ filter.loadError }}</code></p>
+{%- endif -%}
+{%- if filter.tokens is not empty -%}
+{{ tokens.kv(filter.tokens) }}
+{%- endif -%}
+</div>
+{%- if sp is not null %}
+<div class="urt-card-actions"><a class="urt-link" href="{{ moduleURL('ucoreleasetest/simulate/filter', {'sp': sp, 'filter': filter.id}) }}">{{ 'Test'|trans }}</a></div>
+{%- endif %}
+</li>

@@ -356,8 +356,10 @@
             one('.urt-sp').setAttribute('open', 'open');
             one('.urt-sp-search').focus();
         } else if ((el = target.closest('[data-urt-origin]'))) {
+            event.preventDefault();
             pressChip(el, 'data-urt-origin', false);
         } else if ((el = target.closest('[data-urt-flag]'))) {
+            event.preventDefault();
             pressChip(el, 'data-urt-flag', true);
         } else if ((el = target.closest('[data-urt-add-row]'))) {
             one('[data-urt-name]', addRow(one('[data-urt-rows]', el.closest('form')))).focus();

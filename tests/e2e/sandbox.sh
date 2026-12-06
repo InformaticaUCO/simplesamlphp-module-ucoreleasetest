@@ -14,7 +14,8 @@ page=$(fetch -L "$form" --data-urlencode username=admin --data-urlencode passwor
 
 grep -q 'class="urt-tab"' <<< "$page" || fail "no rules view after the admin login"
 grep -q 'ucoreleasetest/simulate/filter' <<< "$page" || fail "the tabs do not link the filter test"
-for expected in 'core:AttributeAdd (41)' 'core:AttributeAlter (42)' 'sandboxMarker'; do
+for expected in 'urt-prio" title="[^"]*">41<' 'urt-prio" title="[^"]*">42<' 'urt-card-title--class">core:AttributeAlter<' \
+    '<dt>sandboxMarker</dt>'; do
     grep -q "$expected" <<< "$page" || fail "the rules view does not list '$expected'"
 done
 

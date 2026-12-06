@@ -7,38 +7,14 @@ msgstr ""
 "Project-Id-Version: ucoreleasetest\n"
 "X-Domain: ucoreleasetest\n"
 
-msgid "%attribute%"
-msgstr "%attribute%"
+msgid "%count% keys"
+msgstr "%count% claves"
 
-msgid "%attribute% has a value matching any of %values%"
-msgstr "%attribute% tiene un valor que coincide con alguno de %values%"
+msgid "%name unsupported"
+msgstr "%name sin soporte"
 
-msgid "%attribute% has all of the values %values%"
-msgstr "%attribute% tiene todos los valores %values%"
-
-msgid "%attribute% is one of %values%"
-msgstr "%attribute% es uno de %values%"
-
-msgid "%attribute%, only the values %values%"
-msgstr "%attribute%, solo los valores %values%"
-
-msgid "%attribute%, only the values %values% (ignoring case)"
-msgstr "%attribute%, solo los valores %values% (sin distinguir mayúsculas)"
-
-msgid "%attribute%, only the values matching %values%"
-msgstr "%attribute%, solo los valores que coinciden con %values%"
-
-msgid "%source% is kept."
-msgstr "Se conserva %source%."
-
-msgid "%source% is removed."
-msgstr "Se elimina %source%."
-
-msgid "%value% if %source% has a value matching any of %matches%"
-msgstr "%value% si %source% tiene un valor que coincide con alguno de %matches%"
-
-msgid "%value% if %source% has any of the values %matches%"
-msgstr "%value% si %source% tiene alguno de los valores %matches%"
+msgid "+ Add attribute"
+msgstr "+ Añadir atributo"
 
 msgid "A user is allowed when a value is exactly one of these:"
 msgstr "Se permite el acceso cuando un valor es exactamente uno de estos:"
@@ -61,62 +37,44 @@ msgstr "acceso denegado, el inicio de sesión se detiene aquí."
 msgid "Access denied: the login stops here and the SP receives nothing."
 msgstr "Acceso denegado: el inicio de sesión se detiene aquí y el SP no recibe nada."
 
-msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
-msgstr "Añade %values% a %attribute%, conservando sus valores actuales sin repetir ninguno."
-
-msgid "Add %values% to %attribute%, keeping its existing values."
-msgstr "Añade %values% a %attribute%, conservando sus valores actuales."
-
 msgid "Added"
 msgstr "Añadidos"
 
-msgid "All of the attributes %attributes% exist"
-msgstr "Existen todos los atributos %attributes%"
-
-msgid "All of:"
-msgstr "Todas estas:"
+msgid "All"
+msgstr "Todos"
 
 msgid "Allowed"
 msgstr "Permitido"
 
-msgid "Always:"
-msgstr "Siempre:"
-
-msgid "An attribute whose name matches any of %attributes% exists"
-msgstr "Existe un atributo cuyo nombre coincide con alguno de %attributes%"
-
-msgid "Any of the attributes %attributes% exists"
-msgstr "Existe alguno de los atributos %attributes%"
-
-msgid "Assertions from %entities% are left as they are."
-msgstr "Las aserciones de %entities% se dejan como están."
-
-msgid "At least one of:"
-msgstr "Al menos una de estas:"
+msgid "As the IdP would encode it for this SP. It is not signed or sent."
+msgstr "Tal como la codificaría el IdP para este SP. No se firma ni se envía."
 
 msgid "Attribute"
 msgstr "Atributo"
 
+msgid "attribute"
+msgstr "atributo"
+
+msgid "Attributes"
+msgstr "Atributos"
+
+msgid "Attributes after"
+msgstr "Atributos después"
+
+msgid "Attributes as JSON or YAML"
+msgstr "Atributos en JSON o YAML"
+
+msgid "Attributes before"
+msgstr "Atributos antes"
+
 msgid "Attributes received"
 msgstr "Atributos recibidos"
-
-msgid "Attributes whose name matches %pattern%"
-msgstr "Atributos cuyo nombre coincide con %pattern%"
-
-msgid "Attributes whose name matches %pattern%, only the values %values%"
-msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores %values%"
-
-msgid "Attributes whose name matches %pattern%, only the values %values% (ignoring case)"
-msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores %values% (sin distinguir mayúsculas)"
-
-msgid "Attributes whose name matches %pattern%, only the values matching %values%"
-msgstr "Atributos cuyo nombre coincide con %pattern%, solo los valores que coinciden con %values%"
 
 msgid "Authproc rules"
 msgstr "Reglas de authproc"
 
-msgid "Build groups from the values of %attributes% and store them in groups: each value gives a group named ATTRIBUTE-VALUE."
-msgstr "Crea grupos a partir de los valores de %attributes% y los guarda en groups: cada valor da un grupo llamado ATTRIBUTE-VALUE."
+msgid "Before the SP filters"
+msgstr "Antes de los filtros del SP"
 
 msgid "Changed"
 msgstr "Cambiados"
@@ -127,41 +85,32 @@ msgstr "Configuración"
 msgid "Configuration (config.php)"
 msgstr "Configuración (config.php)"
 
-msgid "Copy %source% to %destinations%, keeping %source% too."
-msgstr "Copia %source% a %destinations%, conservando también %source%."
-
-msgid "Copy the values of %source% to %destinations%, replacing any it has."
-msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya tenga."
-
-msgid "Copy the values of %source% to %destinations%, replacing any they have."
-msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya tengan."
-
 msgid "Denied"
 msgstr "Denegado"
 
-msgid "Duplicate name"
-msgstr "Nombre duplicado"
-
-msgid "every value of %attribute% matches one of %values%"
-msgstr "todos los valores de %attribute% coinciden con alguno de %values%"
+msgid "Does not load"
+msgstr "No carga"
 
 msgid "Download as release case"
 msgstr "Descargar como caso de liberación"
 
+msgid "Encoding"
+msgstr "Codificación"
+
+msgid "Example user"
+msgstr "Usuario de ejemplo"
+
 msgid "Failed"
 msgstr "Ha fallado"
 
-msgid "Failed to load"
-msgstr "Error al cargar"
+msgid "Fill"
+msgstr "Rellenar"
 
 msgid "Filter"
 msgstr "Filtro"
 
-msgid "For each of %attributes%, an attribute whose name matches it exists"
-msgstr "Para cada uno de %attributes%, existe un atributo cuyo nombre coincide"
-
-msgid "For each value of %source%, add \"value@scope\" to %target%, taking the scope from each value of %scope% (the part after the @, if it has one)."
-msgstr "Para cada valor de %source%, añade \"valor@ámbito\" a %target%, tomando el ámbito de cada valor de %scope% (la parte posterior a la @, si la tiene)."
+msgid "Filter of the chain"
+msgstr "Filtro de la cadena"
 
 msgid "From the entered attributes"
 msgstr "De los atributos introducidos"
@@ -169,32 +118,23 @@ msgstr "De los atributos introducidos"
 msgid "Hosted IdP"
 msgstr "IdP alojado"
 
-msgid "If all of these hold:"
-msgstr "Si se cumplen todas estas condiciones:"
+msgid "IdP"
+msgstr "IdP"
 
-msgid "If any of these holds:"
-msgstr "Si se cumple alguna de estas condiciones:"
+msgid "Input"
+msgstr "Entrada"
 
-msgid "In each value of %subject%, replace the part that matches %pattern% with %replacement%."
-msgstr "En cada valor de %subject%, sustituye la parte que coincide con %pattern% por %replacement%."
-
-msgid "Join the values of %attributes% into a single value, separated by %separator%."
-msgstr "Une los valores de %attributes% en un único valor, separados por %separator%."
-
-msgid "Keep only the attributes the SP or IdP metadata allows; remove nothing if it lists none."
-msgstr "Conserva solo los atributos que permite el metadato del SP o del IdP; si no lista ninguno, no elimina nada."
-
-msgid "Keep only the attributes the SP or IdP metadata allows; when it lists none, remove every attribute except:"
-msgstr "Conserva solo los atributos que permite el metadato del SP o del IdP; si no lista ninguno, elimina todos los atributos salvo:"
-
-msgid "Keep only the first value of %attributes% wherever there are several."
-msgstr "Conserva solo el primer valor de %attributes% donde haya varios."
-
-msgid "Map the values of %source% to %target%:"
-msgstr "Asigna valores a %target% según los de %source%:"
+msgid "Name"
+msgstr "Nombre"
 
 msgid "Name errors"
 msgstr "Errores de nombre"
+
+msgid "Name format"
+msgstr "Formato de nombre"
+
+msgid "No attributes."
+msgstr "Sin atributos."
 
 msgid "No changes"
 msgstr "Sin cambios"
@@ -202,23 +142,44 @@ msgstr "Sin cambios"
 msgid "No filter matches the search."
 msgstr "Ningún filtro coincide con la búsqueda."
 
+msgid "No filter outside the SP's own runs: these are the entered attributes."
+msgstr "No se ejecuta ningún filtro ajeno al SP: son los atributos introducidos."
+
 msgid "No rule matched for:"
 msgstr "Ninguna regla ha coincidido en:"
+
+msgid "No simulation yet."
+msgstr "Sin simulación todavía."
+
+msgid "No SP"
+msgstr "Sin SP"
 
 msgid "Not run"
 msgstr "No ejecutado"
 
-msgid "Not simulated"
-msgstr "No simulado"
-
 msgid "only for these SPs:"
 msgstr "solo para estos SP:"
 
-msgid "Only when %target% has no values yet."
-msgstr "Solo si %target% aún no tiene valores."
+msgid "Or a filter pasted as JSON or YAML, which takes precedence"
+msgstr "O un filtro pegado como JSON o YAML, que tiene prioridad"
 
 msgid "Origin"
 msgstr "Origen"
+
+msgid "Paste JSON / YAML"
+msgstr "Pegar JSON / YAML"
+
+msgid "Pasted attributes must map each attribute name to a list of values."
+msgstr "Los atributos pegados deben asociar cada nombre de atributo a una lista de valores."
+
+msgid "Pasted filter"
+msgstr "Filtro pegado"
+
+msgid "Pick a filter"
+msgstr "Elige un filtro"
+
+msgid "Pick a filter or paste one."
+msgstr "Elige un filtro o pega uno."
 
 msgid "Pick a service provider."
 msgstr "Elige un proveedor de servicio."
@@ -226,17 +187,11 @@ msgstr "Elige un proveedor de servicio."
 msgid "Precondition false"
 msgstr "Precondición falsa"
 
-msgid "Precondition:"
-msgstr "Precondición:"
-
 msgid "Priority"
 msgstr "Prioridad"
 
 msgid "Produced by %filter%"
 msgstr "Producido por %filter%"
-
-msgid "Raw configuration"
-msgstr "Configuración sin procesar"
 
 msgid "Release simulator"
 msgstr "Simulador de atributos"
@@ -244,59 +199,68 @@ msgstr "Simulador de atributos"
 msgid "Released attributes"
 msgstr "Atributos liberados"
 
-msgid "Remove every attribute except:"
-msgstr "Elimina todos los atributos salvo:"
+msgid "Remove"
+msgstr "Quitar"
 
-msgid "Remove the values of %subject% that match %pattern%."
-msgstr "Elimina los valores de %subject% que coinciden con %pattern%."
+msgid "Remove attribute"
+msgstr "Quitar atributo"
 
 msgid "Removed"
 msgstr "Eliminados"
 
-msgid "Rename %source% to %destinations%."
-msgstr "Renombra %source% a %destinations%."
-
-msgid "Rename attributes as the map file %file% says."
-msgstr "Renombra los atributos según el fichero de mapeo %file%."
-
-msgid "Replace each value of %subject% that matches %pattern% with %replacement%."
-msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por %replacement%."
-
-msgid "Replace each value of %subject% that matches %pattern% with the matched text."
-msgstr "Sustituye cada valor de %subject% que coincide con %pattern% por el texto coincidente."
-
 msgid "Result"
 msgstr "Resultado"
 
-msgid "Run this PHP code on the attributes:"
-msgstr "Ejecuta este código PHP sobre los atributos:"
+msgid "Rules"
+msgstr "Reglas"
+
+msgid "SAML attribute statement"
+msgstr "Declaración de atributos SAML"
+
+msgid "Search"
+msgstr "Buscar"
 
 msgid "Search filters"
 msgstr "Buscar filtros"
 
-msgid "Set %attribute% to %values%, replacing its existing values."
-msgstr "Establece %attribute% a %values%, sustituyendo sus valores actuales."
+msgid "Search SP"
+msgstr "Buscar SP"
 
-msgid "Set %target% to the part after the @ of the first value of %source%, when it has one and %target% has no values yet."
-msgstr "Asigna a %target% la parte tras la @ del primer valor de %source%, si la tiene y %target% aún no tiene valores."
-
-msgid "Set eduPersonTargetedID to an opaque identifier derived from %attribute%, different for each IdP and SP pair."
-msgstr "Asigna a eduPersonTargetedID un identificador opaco derivado de %attribute%, distinto para cada pareja de IdP y SP."
+msgid "Sections"
+msgstr "Secciones"
 
 msgid "Simulate"
 msgstr "Simular"
 
+msgid "Simulator"
+msgstr "Simulador"
+
 msgid "Skipped"
 msgstr "Omitido"
+
+msgid "Skipped when simulating"
+msgstr "Se omite al simular"
 
 msgid "SP"
 msgstr "SP"
 
-msgid "Stop the login with an error when any of %attributes% has more than one value."
-msgstr "Detiene el acceso con un error cuando alguno de %attributes% tiene más de un valor."
-
 msgid "Submit to get more empty rows."
 msgstr "Envía el formulario para tener más filas vacías."
+
+msgid "Test"
+msgstr "Probar"
+
+msgid "Test a filter"
+msgstr "Probar un filtro"
+
+msgid "Test the filter"
+msgstr "Probar el filtro"
+
+msgid "That fixture does not exist."
+msgstr "Ese usuario no existe."
+
+msgid "The attributes after %filter%, the last filter that is not the SP's own."
+msgstr "Los atributos tras %filter%, el último filtro que no es del SP."
 
 msgid "The chain could not be built: these filters failed to load."
 msgstr "No se ha podido construir la cadena: estos filtros no se han podido cargar."
@@ -313,38 +277,14 @@ msgstr "la cadena se detuvo antes de este filtro."
 msgid "the filter did not run."
 msgstr "el filtro no se ha ejecutado."
 
-msgid "The identifier is a SAML 2.0 persistent NameID instead of a plain string."
-msgstr "El identificador es un NameID persistente de SAML 2.0 en lugar de una cadena simple."
+msgid "The pasted filter is not valid JSON or YAML."
+msgstr "El filtro pegado no es JSON ni YAML válido."
 
-msgid "The number of values of %attribute% must be at least %min%; otherwise a warning is logged."
-msgstr "El número de valores de %attribute% debe ser al menos %min%; en caso contrario se registra un aviso."
+msgid "The pasted filter needs a class."
+msgstr "El filtro pegado necesita una clase."
 
-msgid "The number of values of %attribute% must be at least %min%; otherwise the login is stopped with an error."
-msgstr "El número de valores de %attribute% debe ser al menos %min%; en caso contrario se detiene el acceso con un error."
-
-msgid "The number of values of %attribute% must be at most %max%; otherwise a warning is logged."
-msgstr "El número de valores de %attribute% debe ser como máximo %max%; en caso contrario se registra un aviso."
-
-msgid "The number of values of %attribute% must be at most %max%; otherwise the login is stopped with an error."
-msgstr "El número de valores de %attribute% debe ser como máximo %max%; en caso contrario se detiene el acceso con un error."
-
-msgid "The number of values of %attribute% must be between %min% and %max%; otherwise a warning is logged."
-msgstr "El número de valores de %attribute% debe estar entre %min% y %max%; en caso contrario se registra un aviso."
-
-msgid "The number of values of %attribute% must be between %min% and %max%; otherwise the login is stopped with an error."
-msgstr "El número de valores de %attribute% debe estar entre %min% y %max%; en caso contrario se detiene el acceso con un error."
-
-msgid "The number of values of %attribute% must be exactly %min%; otherwise a warning is logged."
-msgstr "El número de valores de %attribute% debe ser exactamente %min%; en caso contrario se registra un aviso."
-
-msgid "The number of values of %attribute% must be exactly %min%; otherwise the login is stopped with an error."
-msgstr "El número de valores de %attribute% debe ser exactamente %min%; en caso contrario se detiene el acceso con un error."
-
-msgid "The result goes to %target%, replacing its values."
-msgstr "El resultado va a %target%, sustituyendo sus valores."
-
-msgid "The result is merged into %target%."
-msgstr "El resultado se combina con los valores de %target%."
+msgid "The pasted text is not valid JSON or YAML."
+msgstr "El texto pegado no es JSON ni YAML válido."
 
 msgid "The rule matched for:"
 msgstr "La regla ha coincidido en:"
@@ -352,23 +292,17 @@ msgstr "La regla ha coincidido en:"
 msgid "The SP receives no attributes."
 msgstr "El SP no recibe ningún atributo."
 
-msgid "The values are added to those %target% already has."
-msgstr "Los valores se añaden a los que %target% ya tenga."
-
-msgid "The values replace those %target% already has."
-msgstr "Los valores sustituyen a los que %target% ya tenga."
-
-msgid "Then:"
-msgstr "Entonces:"
+msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
+msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."
 
 msgid "Trace"
 msgstr "Traza"
 
-msgid "Unnamed filter"
-msgstr "Filtro sin nombre"
-
 msgid "Use made-up attributes only: never enter a real person's data. Nothing you enter is stored."
 msgstr "Usa solo atributos inventados: nunca introduzcas datos de una persona real. No se guarda nada de lo que introduces."
+
+msgid "value"
+msgstr "valor"
 
 msgid "Values"
 msgstr "Valores"
@@ -376,129 +310,5 @@ msgstr "Valores"
 msgid "Values, one per line"
 msgstr "Valores, uno por línea"
 
-msgid "When eduPersonPrincipalName has a scope (the part after the @), also add the group realm-SCOPE and, for each value, a group named ATTRIBUTE-SCOPE-VALUE."
-msgstr "Si eduPersonPrincipalName tiene dominio (la parte tras la @), añade también el grupo realm-SCOPE y, para cada valor, un grupo llamado ATTRIBUTE-SCOPE-VALUE."
-
-msgid "Attributes after"
-msgstr "Atributos después"
-
-msgid "Attributes before"
-msgstr "Atributos antes"
-
-msgid "Filter of the chain"
-msgstr "Filtro de la cadena"
-msgid "Before the SP filters"
-msgstr "Antes de los filtros del SP"
-
-msgid "No filter outside the SP's own runs: these are the entered attributes."
-msgstr "No se ejecuta ningún filtro ajeno al SP: son los atributos introducidos."
-
-msgid "The attributes after %filter%, the last filter that is not the SP's own."
-msgstr "Los atributos tras %filter%, el último filtro que no es del SP."
-
-msgid "No attributes."
-msgstr "Sin atributos."
-
-msgid "Or a filter pasted as JSON or YAML, which takes precedence"
-msgstr "O un filtro pegado como JSON o YAML, que tiene prioridad"
-
-msgid "Pasted filter"
-msgstr "Filtro pegado"
-
-msgid "Pick a filter"
-msgstr "Elige un filtro"
-
-msgid "Pick a filter or paste one."
-msgstr "Elige un filtro o pega uno."
-
-msgid "Test a filter"
-msgstr "Probar un filtro"
-
-msgid "Test the filter"
-msgstr "Probar el filtro"
-
-msgid "The pasted filter is not valid JSON or YAML."
-msgstr "El filtro pegado no es JSON ni YAML válido."
-
-msgid "The pasted filter needs a class."
-msgstr "El filtro pegado necesita una clase."
-msgid "SAML attribute statement"
-msgstr "Declaración de atributos SAML"
-
-msgid "As the IdP would encode it for this SP. It is not signed or sent."
-msgstr "Tal como la codificaría el IdP para este SP. No se firma ni se envía."
-
-msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
-msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."
-
-msgid "Name format"
-msgstr "Formato de nombre"
-
-msgid "Name"
-msgstr "Nombre"
-
-msgid "Encoding"
-msgstr "Codificación"
-
-msgid "The pasted text is not valid JSON or YAML."
-msgstr "El texto pegado no es JSON ni YAML válido."
-
-msgid "Pasted attributes must map each attribute name to a list of values."
-msgstr "Los atributos pegados deben asociar cada nombre de atributo a una lista de valores."
-
-msgid "That fixture does not exist."
-msgstr "Ese usuario no existe."
-
-msgid "No SP"
-msgstr "Sin SP"
-
-msgid "Rules"
-msgstr "Reglas"
-
-msgid "Search"
-msgstr "Buscar"
-
-msgid "Search SP"
-msgstr "Buscar SP"
-
-msgid "Sections"
-msgstr "Secciones"
-
-msgid "Simulator"
-msgstr "Simulador"
-
-msgid "Input"
-msgstr "Entrada"
-
-msgid "Example user"
-msgstr "Usuario de ejemplo"
-
-msgid "Attributes"
-msgstr "Atributos"
-
-msgid "+ Add attribute"
-msgstr "+ Añadir atributo"
-
-msgid "Paste JSON / YAML"
-msgstr "Pegar JSON / YAML"
-
-msgid "Attributes as JSON or YAML"
-msgstr "Atributos en JSON o YAML"
-
-msgid "Fill"
-msgstr "Rellenar"
-
-msgid "No simulation yet."
-msgstr "Sin simulación todavía."
-
-msgid "attribute"
-msgstr "atributo"
-
-msgid "value"
-msgstr "valor"
-
-msgid "Remove attribute"
-msgstr "Quitar atributo"
-
-msgid "Remove"
-msgstr "Quitar"
+msgid "With warnings"
+msgstr "Con avisos"
