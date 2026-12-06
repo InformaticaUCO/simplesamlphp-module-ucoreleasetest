@@ -19,21 +19,13 @@ $result->filters;    // origin, priority and class of each filter, in run order
 
 ## Filter names
 
-Every filter of the result has a name and the source of that name (`$filter->name`, `$filter->nameSource`).
-There are three sources, tried in this order:
+A filter has a name only from `%name` in its own configuration, when the installed SimpleSAMLphp supports it
+(`$filter->name`). Support is detected with `method_exists(ProcessingFilter::class, 'getFilterName')`, not by
+version, so a patched SimpleSAMLphp works. Any other filter is unnamed and `$filter->label()` gives its class plus
+priority. A `names` key left in `module_ucoreleasetest.php` is ignored.
 
-1. `%name` in the filter's own configuration, when the installed SimpleSAMLphp supports it. Support is detected with
-   `method_exists(ProcessingFilter::class, 'getFilterName')`, not by version, so a patched SimpleSAMLphp works.
-2. The `names` map of `module_ucoreleasetest.php`, by origin and priority. A value is a name, or
-   `[expected class, name]` to detect that the filter at that priority changed and the name went stale.
-3. None: the filter is unnamed and `$filter->label()` gives its class plus priority.
-
-Name mistakes are errors in `$result->errors`, not exceptions:
-
-- `%name` on a filter when SimpleSAMLphp does not support it. Filters such as `core:AttributeAdd` treat unknown keys
-  as attributes, so the name would be released to the SP.
-- A configured name with no filter at that origin and priority.
-- A configured class that does not match the filter's.
+`%name` on a filter when SimpleSAMLphp does not support it is an error in `$result->errors`, not an exception:
+filters such as `core:AttributeAdd` treat unknown keys as attributes, so the name would be released to the SP.
 
 Two filters at the same priority in one PHP array replace each other before the module sees them, so the engine
 cannot detect it.
@@ -54,7 +46,7 @@ Skipped filters stay in `$result->trace` at their position, with status `Skipped
 is in the trace as `Failed`, with the attributes it received, and is the last entry.
 
 Classes are matched by the class SimpleSAMLphp loads, so `'core:AttributeAdd'` and
-`\SimpleSAML\Module\core\Auth\Process\AttributeAdd::class` are the same filter, here and in the `names` map. In
+`\SimpleSAML\Module\core\Auth\Process\AttributeAdd::class` are the same filter. In
 `module_ucoreleasetest.php`, `skip.add` adds classes to the list and `skip` replaces it. An entry is `'class'` or
 `'class' => 'reason'`:
 
@@ -249,9 +241,7 @@ as `ERROR` and makes the run fail (exit code `1`):
 
 - a filter that fails to load;
 - a `%precondition` that does not parse: it is checked, never run;
-- a `%name` the installed SimpleSAMLphp does not support, or a configured name that points to no filter or to a filter
-  of another class, or names configured for an origin that is not `authproc.idp`, the hosted IdP or an SP in the
-  metadata;
+- a `%name` the installed SimpleSAMLphp does not support;
 - with `--require-names`, a filter without a name.
 
 Two filters with the same name in one chain give a `WARN` and do not fail the run.

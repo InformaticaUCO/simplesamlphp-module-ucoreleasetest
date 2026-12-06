@@ -14,7 +14,6 @@ use SimpleSAML\Module\authorize\Auth\Process\Authorize;
 use SimpleSAML\Module\ucoreleasetest\ModuleConfig;
 use Throwable;
 
-use function array_diff_key;
 use function array_filter;
 use function array_key_exists;
 use function array_key_first;
@@ -392,38 +391,6 @@ final class ChainEngine
 
 
     /**
-     * Name errors for origins in the `names` config that are in no chain: not `authproc.idp`, the hosted IdP or an
-     * SP in the metadata. No SP check sees them.
-     *
-     * @return list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError>
-     */
-    public function checkNameOrigins(): array
-    {
-        $known = [
-            'authproc.idp',
-            (string) array_key_first($this->metadata->getList(self::IDP_HOSTED)),
-            ...array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE))),
-        ];
-        $errors = [];
-        foreach (array_keys($this->moduleConfig()->getOptionalArray('names', [])) as $origin) {
-            if (in_array((string) $origin, $known, true)) {
-                continue;
-            }
-            $errors[] = new FilterError(
-                new FilterEntry((string) $origin, 0, ''),
-                FilterError::NAME,
-                sprintf(
-                    "Names are configured for %s, but it is not authproc.idp, the hosted IdP or an SP in the metadata.",
-                    $origin,
-                ),
-            );
-        }
-
-        return $errors;
-    }
-
-
-    /**
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $nameErrors Name errors are appended here
      * @return array{
      *     array<string, mixed>,
@@ -521,23 +488,9 @@ final class ChainEngine
      */
     private function mergedChain(array &$errors, array $chains): array
     {
-        $names = $this->moduleConfig()->getOptionalArray('names', []);
         $supported = $this->supportsFilterName ?? method_exists(ProcessingFilter::class, 'getFilterName');
         $merged = [];
         foreach ($chains as $origin => $chain) {
-            $originNames = $this->namesFor($names[$origin] ?? null);
-            foreach (array_diff_key($originNames, is_array($chain) ? $chain : []) as $priority => $configured) {
-                $errors[] = new FilterError(
-                    new FilterEntry((string) $origin, (int) $priority, ''),
-                    FilterError::NAME,
-                    sprintf(
-                        "The name '%s' is configured for %s at priority %d, but there is no filter there.",
-                        $configured[1],
-                        $origin,
-                        $priority,
-                    ),
-                );
-            }
             if (!is_array($chain)) {
                 continue;
             }
@@ -549,17 +502,9 @@ final class ChainEngine
                     $filterConfig = [];
                 }
                 $class = is_string($filterConfig['class'] ?? null) ? $filterConfig['class'] : '';
-                [$name, $source] = $this->resolveName(
-                    $errors,
-                    (string) $origin,
-                    (int) $priority,
-                    $class,
-                    $filterConfig,
-                    $originNames[$priority] ?? null,
-                    $supported,
-                );
+                $name = $this->resolveName($errors, (string) $origin, (int) $priority, $class, $filterConfig, $supported);
                 $merged[] = [
-                    new FilterEntry((string) $origin, (int) $priority, $class, $name, $source),
+                    new FilterEntry((string) $origin, (int) $priority, $class, $name),
                     $filterConfig,
                 ];
             }
@@ -572,12 +517,10 @@ final class ChainEngine
 
 
     /**
-     * `%name` when SimpleSAMLphp supports it, else the module config, else unnamed.
+     * `%name` when SimpleSAMLphp supports it, else unnamed.
      *
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors
      * @param array<mixed> $filterConfig
-     * @param array{string|null, string}|null $configured Expected class and name from the module config
-     * @return array{string|null, \SimpleSAML\Module\ucoreleasetest\Engine\NameSource}
      */
     private function resolveName(
         array &$errors,
@@ -585,68 +528,28 @@ final class ChainEngine
         int $priority,
         string $class,
         array $filterConfig,
-        ?array $configured,
         bool $supported,
-    ): array {
-        if (array_key_exists('%name', $filterConfig)) {
-            if ($supported && is_string($filterConfig['%name'])) {
-                return [$filterConfig['%name'], NameSource::FilterOption];
-            }
-            $errors[] = new FilterError(
-                new FilterEntry($origin, $priority, $class),
-                FilterError::NAME,
-                sprintf(
-                    "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
-                    . "%s would release it as an attribute.",
-                    $origin,
-                    $priority,
-                    $class,
-                    $class,
-                ),
-            );
+    ): ?string {
+        if (!array_key_exists('%name', $filterConfig)) {
+            return null;
         }
-
-        if ($configured === null) {
-            return [null, NameSource::None];
+        if ($supported && is_string($filterConfig['%name'])) {
+            return $filterConfig['%name'];
         }
+        $errors[] = new FilterError(
+            new FilterEntry($origin, $priority, $class),
+            FilterError::NAME,
+            sprintf(
+                "The filter %s at priority %d (%s) has '%%name', but this SimpleSAMLphp does not support it: "
+                . "%s would release it as an attribute.",
+                $origin,
+                $priority,
+                $class,
+                $class,
+            ),
+        );
 
-        [$expectedClass, $name] = $configured;
-        if ($expectedClass !== null && FilterClass::canonical($expectedClass) !== FilterClass::canonical($class)) {
-            $errors[] = new FilterError(
-                new FilterEntry($origin, $priority, $class),
-                FilterError::NAME,
-                sprintf(
-                    "The name '%s' for filter %s at priority %d expects class '%s', but the filter is '%s'.",
-                    $name,
-                    $origin,
-                    $priority,
-                    $expectedClass,
-                    $class,
-                ),
-            );
-        }
-
-        return [$name, NameSource::Config];
-    }
-
-
-    /**
-     * The module config names of one origin as priority => [expected class or null, name].
-     *
-     * @return array<int|string, array{string|null, string}>
-     */
-    private function namesFor(mixed $originNames): array
-    {
-        $normalised = [];
-        foreach (is_array($originNames) ? $originNames : [] as $priority => $value) {
-            if (is_string($value)) {
-                $normalised[$priority] = [null, $value];
-            } elseif (is_array($value) && is_string($value[0] ?? null) && is_string($value[1] ?? null)) {
-                $normalised[$priority] = [$value[0], $value[1]];
-            }
-        }
-
-        return $normalised;
+        return null;
     }
 
 

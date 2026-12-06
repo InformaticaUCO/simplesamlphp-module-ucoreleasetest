@@ -58,10 +58,7 @@ final class CaseRunner
      */
     public function loadCheck(bool $requireNames = false): LoadCheckResult
     {
-        $errors = array_map(
-            static fn (FilterError $error): string => 'name: ' . $error->message,
-            $this->engine->checkNameOrigins(),
-        );
+        $errors = [];
         $warnings = [];
         foreach ($this->engine->checkAll($requireNames) as $check) {
             foreach ($check->errors as $error) {

@@ -109,7 +109,7 @@ $metadata['https://sp-four.example.org/sp'] = [
     ],
 ];
 
-// Filters referenced with ::class, which the skip list and the names map know as module:Name
+// Filters referenced with ::class, which the skip list knows as module:Name
 $metadata['https://sp-class-ref.example.org/sp'] = [
     'AssertionConsumerService' => 'https://sp-class-ref.example.org/sp/acs',
     'authproc' => [

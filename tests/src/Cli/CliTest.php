@@ -359,8 +359,9 @@ final class CliTest extends TestCase
             $this->markTestSkipped('This SimpleSAMLphp supports %name.');
         }
 
-        [, $stdout] = $this->cli($this->options('passing'));
+        [$code, $stdout] = $this->cli($this->options('passing'));
 
+        $this->assertSame(1, $code);
         $this->assertStringContainsString(
             'ERROR name: The filter https://sp-five.example.org/sp at priority 61',
             $stdout,
@@ -383,6 +384,10 @@ final class CliTest extends TestCase
 
     public function testDuplicateNamesWarnWithoutFailing(): void
     {
+        if (!method_exists(ProcessingFilter::class, 'getFilterName')) {
+            $this->markTestSkipped('This SimpleSAMLphp does not support %name.');
+        }
+
         [$code, $stdout] = $this->cli([
             '--config=' . __DIR__ . '/../../fixtures/duplicate-names/config',
             '--metadata=' . self::CLEAN . '/metadata',

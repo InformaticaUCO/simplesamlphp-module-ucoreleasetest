@@ -11,7 +11,6 @@ use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterEntry;
 use SimpleSAML\Module\ucoreleasetest\Engine\FilterError;
-use SimpleSAML\Module\ucoreleasetest\Engine\NameSource;
 use SimpleSAML\Module\ucoreleasetest\Engine\SkipList;
 use SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException;
 use SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts;
@@ -109,18 +108,10 @@ final class ChainDescribeTest extends TestCase
     }
 
 
-    public function testNamesAndNameErrorsComeFromTheModuleConfig(): void
+    public function testANameOptionTheInstalledSimpleSamlPhpDoesNotSupportIsAnError(): void
     {
-        $description = $this->engine([
-            'names' => [
-                'authproc.idp' => [50 => 'Everyone is a member', 51 => 'Gone'],
-            ],
-        ])->describe(null);
+        $description = $this->engine()->describe('https://sp-five.example.org/sp');
 
-        $this->assertEquals(
-            new FilterEntry('authproc.idp', 50, 'core:AttributeAdd', 'Everyone is a member', NameSource::Config),
-            $description->filters[0]->filter,
-        );
         $this->assertCount(1, $description->errors);
         $this->assertSame(FilterError::NAME, $description->errors[0]->stage);
     }
