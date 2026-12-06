@@ -438,6 +438,18 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testAnAttributeLimitWithoutAListShowsTheSpListItApplies(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-metadata-limit.example.org/sp']);
+
+        $this->assertMatchesRegularExpression(
+            '#<p class="urt-note urt-limit">Allows only the attributes listed in the SP metadata:\s*'
+            . '<b class="urt-attr">uid</b>, <b class="urt-attr">eduPersonAffiliation: student</b></p>#',
+            $html,
+        );
+    }
+
+
     public function testTheAdminMenuEntryGoesBeforeLogOut(): void
     {
         $template = new Template(Configuration::getInstance(), 'admin:status.twig');

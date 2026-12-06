@@ -137,6 +137,7 @@ final class RulesController
                 'loadError' => $described->loadError,
                 'skipReason' => $described->skipReason,
                 'tokens' => ConfigTokens::rows($config, $entry->name !== null),
+                'limit' => $described->limit,
             ];
             ++$counts[''];
             ++$counts[$originKind];

@@ -64,6 +64,9 @@ by warnings, and the search box by text; both work as plain GET links without Ja
 filter test. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose
 key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
 
+A `core:AttributeLimit` whose list comes from the metadata (no list of its own, or `'default' => true`) shows the
+`attributes` of the SP, or of the IdP, that it applies; the simulator's trace shows it on that step too.
+
 It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
 
 `describe()` is the engine operation behind it: the chain without building or running it.

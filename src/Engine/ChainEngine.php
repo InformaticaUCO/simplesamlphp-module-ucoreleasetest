@@ -112,7 +112,9 @@ final class ChainEngine
         $skipped = [];
         $filters = [];
         $errors = [];
+        $limits = [];
         foreach ($configured as [$entry, $filterConfig]) {
+            $limits[$entry->id()] = LimitSource::of($filterConfig, $idpMetadata, $spMetadata);
             $reason = $skipList->reasonFor($entry->class);
             if ($reason !== null) {
                 $skipped[] = new SkippedFilter($entry, $reason);
@@ -174,7 +176,7 @@ final class ChainEngine
                 $trace[] = new TraceEntry($entry, FilterStatus::Failed, $received);
                 break;
             }
-            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes']);
+            $trace[] = $this->traceEntry($entry, $status, $received, $state['Attributes'], $limits[$entry->id()] ?? null);
         }
 
         /** @var array<string, mixed> $released A denied login sends the SP nothing */
@@ -258,8 +260,9 @@ final class ChainEngine
             'authproc.idp' => $this->config->getOptionalArray('authproc.idp', []),
             $idpEntityId => $idpMetadata['authproc'] ?? [],
         ];
+        $spMetadata = $spEntityId === null ? null : $this->spMetadata($spEntityId);
         if ($spEntityId !== null) {
-            $chains[$spEntityId] = $this->spMetadata($spEntityId)['authproc'] ?? [];
+            $chains[$spEntityId] = $spMetadata['authproc'] ?? [];
         }
 
         $errors = [];
@@ -275,7 +278,13 @@ final class ChainEngine
                     $loadError = $e->getMessage();
                 }
             }
-            $filters[] = new DescribedFilter($entry, $filterConfig, $skipReason, $loadError);
+            $filters[] = new DescribedFilter(
+                $entry,
+                $filterConfig,
+                $skipReason,
+                $loadError,
+                LimitSource::of($filterConfig, $idpMetadata, $spMetadata),
+            );
         }
 
         return new ChainDescription($idpEntityId, $filters, $errors);
@@ -447,8 +456,13 @@ final class ChainEngine
      * @param array<string, mixed> $before
      * @param array<string, mixed> $after
      */
-    private function traceEntry(FilterEntry $filter, FilterStatus $status, array $before, array $after): TraceEntry
-    {
+    private function traceEntry(
+        FilterEntry $filter,
+        FilterStatus $status,
+        array $before,
+        array $after,
+        ?LimitSource $limit,
+    ): TraceEntry {
         $added = [];
         $changed = [];
         $removed = [];
@@ -469,7 +483,7 @@ final class ChainEngine
             }
         }
 
-        return new TraceEntry($filter, $status, $after, $added, $changed, $removed);
+        return new TraceEntry($filter, $status, $after, $added, $changed, $removed, limit: $limit);
     }
 
 

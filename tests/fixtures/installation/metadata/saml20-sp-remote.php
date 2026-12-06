@@ -164,3 +164,12 @@ $metadata['https://sp-authorize-deny.example.org/sp'] = [
         ],
     ],
 ];
+
+// The AttributeLimit has no list: it takes the SP's attributes metadata
+$metadata['https://sp-metadata-limit.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-metadata-limit.example.org/sp/acs',
+    'attributes' => ['uid', 'eduPersonAffiliation' => ['student']],
+    'authproc' => [
+        80 => ['class' => 'core:AttributeLimit'],
+    ],
+];

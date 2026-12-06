@@ -19,6 +19,7 @@ final readonly class DescribedFilter
         public array $config,
         public ?string $skipReason = null,
         public ?string $loadError = null,
+        public ?LimitSource $limit = null,
     ) {
     }
 }

@@ -97,6 +97,18 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
+    public function testTheTraceStepOfAnAttributeLimitWithoutAListShowsTheListItApplied(): void
+    {
+        $html = $this->html($this->simulate('https://sp-metadata-limit.example.org/sp', self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#<span class="urt-prio">80</span>.*?<p class="urt-note urt-limit">'
+            . 'Allows only the attributes listed in the SP metadata:\s*<b class="urt-attr">uid</b>#s',
+            $html,
+        );
+    }
+
+
     public function testSentAttributesAreADiffWithTheProducingFilterLinkedToItsTraceStep(): void
     {
         $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT));

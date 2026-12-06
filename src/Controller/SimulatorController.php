@@ -550,6 +550,7 @@ final class SimulatorController
                     FilterStatus::Denied => 'denied',
                 },
                 'reason' => $entry->reason,
+                'limit' => $entry->limit,
                 'failure' => $failure,
                 'added' => $this->displayAttributes($entry->added),
                 'changed' => array_map(
@@ -719,6 +720,7 @@ final class SimulatorController
             'warning' => true,
             'hidden' => false,
             'tokens' => [],
+            'limit' => null,
         ];
     }
 

@@ -1,4 +1,5 @@
 {% import "@ucoreleasetest/includes/config-tokens.twig" as tokens %}
+{% import "@ucoreleasetest/includes/macros.twig" as macros %}
 {%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans, 'pasted': 'Pasted filter'|trans} %}
 {%- set compact = compact|default(false) %}
 {%- set tag = compact ? 'article' : 'li' %}
@@ -30,6 +31,7 @@
 {%- if not compact and filter.tokens is not empty -%}
 {{ tokens.kv(filter.tokens) }}
 {%- endif -%}
+{{ macros.limit(filter.limit ?? null) }}
 </div>
 {%- if not compact and sp is not null %}
 <div class="urt-card-actions"><a class="urt-link" href="{{ moduleURL('ucoreleasetest/simulate/filter', {'sp': sp, 'filter': filter.id}) }}">{{ 'Test'|trans }}</a></div>
