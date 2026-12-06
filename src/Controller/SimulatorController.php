@@ -118,23 +118,9 @@ final class SimulatorController
         $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
         $rows = $this->rows($input['attributes'] ?? []);
 
-        [$fixtures, $fixtureError] = $this->fixtures();
-        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
-        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
-        if ($posted && $fill === null && is_string($input['fixture'] ?? null) && $input['fixture'] !== '') {
-            $fill = 'fixture';
-        }
-        $fillError = null;
-        if ($fill === 'paste') {
-            [$filled, $fillError] = $this->pasted($paste);
-        } elseif ($fill === 'fixture') {
-            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
-            $filled = $fixtures[$key] ?? null;
-            $fillError = $filled === null ? 'fixture' : null;
-        }
-        if ($fill !== null && isset($filled)) {
-            $rows = $this->rowsOf($filled);
-        }
+        $form = $this->fill($input, $posted, $rows);
+        $rows = $form['rows'];
+        $fill = $form['fill'];
 
         $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
         $result = null;
@@ -159,20 +145,77 @@ final class SimulatorController
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
         $t->data['missingSp'] = $posted && $fill === null && $sp === null;
         $t->data['result'] = $result;
-        $t->data['paste'] = $paste;
-        $t->data['fixtures'] = array_map(
-            fn (string $key, array $attributes): array => [
-                'key' => $key,
-                'attributes' => (object) $this->displayAttributes($attributes),
-            ],
-            array_keys($fixtures ?? []),
-            array_values($fixtures ?? []),
-        );
-        $t->data['pickedFixture'] = $fill === 'fixture' && is_string($input['fixture'] ?? null) ? $input['fixture'] : null;
-        $t->data['fixtureError'] = $fixtureError;
-        $t->data['fillError'] = $fillError;
+        $this->addFillData($t, $form);
 
         return $this->withMenu($t);
+    }
+
+
+    /**
+     * What the example-user chips and the pasted attributes do to the rows of the input column.
+     *
+     * @param array<array-key, mixed> $input
+     * @param list<array{name: string, values: string}> $rows
+     * @return array{
+     *     rows: list<array{name: string, values: string}>,
+     *     fill: string|null,
+     *     paste: string,
+     *     fillError: string|null,
+     *     fixtures: list<array{key: string, attributes: object}>,
+     *     picked: string|null,
+     *     fixtureError: string|null
+     * }
+     */
+    private function fill(array $input, bool $posted, array $rows): array
+    {
+        [$fixtures, $fixtureError] = $this->fixtures();
+        $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
+        $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
+        if ($posted && $fill === null && is_string($input['fixture'] ?? null) && $input['fixture'] !== '') {
+            $fill = 'fixture';
+        }
+        $fillError = null;
+        $filled = null;
+        if ($fill === 'paste') {
+            [$filled, $fillError] = $this->pasted($paste);
+        } elseif ($fill === 'fixture') {
+            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
+            $filled = $fixtures[$key] ?? null;
+            $fillError = $filled === null ? 'fixture' : null;
+        }
+        if ($fill !== null && $filled !== null) {
+            $rows = $this->rowsOf($filled);
+        }
+
+        return [
+            'rows' => $rows,
+            'fill' => $fill,
+            'paste' => $paste,
+            'fillError' => $fillError,
+            'fixtures' => array_map(
+                fn (string $key, array $attributes): array => [
+                    'key' => $key,
+                    'attributes' => (object) $this->displayAttributes($attributes),
+                ],
+                array_keys($fixtures ?? []),
+                array_values($fixtures ?? []),
+            ),
+            'picked' => $fill === 'fixture' && is_string($input['fixture'] ?? null) ? $input['fixture'] : null,
+            'fixtureError' => $fixtureError,
+        ];
+    }
+
+
+    /**
+     * @param array<string, mixed> $form
+     */
+    private function addFillData(Template $t, array $form): void
+    {
+        $t->data['paste'] = $form['paste'];
+        $t->data['fixtures'] = $form['fixtures'];
+        $t->data['pickedFixture'] = $form['picked'];
+        $t->data['fixtureError'] = $form['fixtureError'];
+        $t->data['fillError'] = $form['fillError'];
     }
 
 
@@ -258,6 +301,8 @@ final class SimulatorController
         $picked = is_string($input['filter'] ?? null) ? $input['filter'] : '';
         $config = is_string($input['config'] ?? null) ? $input['config'] : '';
         $rows = $this->rows($input['attributes'] ?? []);
+        $form = $this->fill($input, $posted, $rows);
+        $rows = $form['rows'];
         $attributes = $this->attributes($rows);
 
         $engine = new ChainEngine($this->config, MetaDataStorageHandler::getMetadataHandler(), $this->moduleConfig);
@@ -266,7 +311,7 @@ final class SimulatorController
         $error = null;
         try {
             $chain = $sp === null ? [] : $engine->describe($sp)->filters;
-            if ($posted && $sp !== null) {
+            if ($posted && $form['fill'] === null && $sp !== null) {
                 [$entry, $filterConfig, $error] = $this->chosenFilter($chain, $picked, $config);
                 if ($filterConfig !== null) {
                     $result = $this->present(null, $engine->runFilter($sp, $filterConfig, $attributes, $entry), $sp, $attributes);
@@ -293,7 +338,7 @@ final class SimulatorController
         $t->data['picked'] = $picked;
         $t->data['config'] = $config;
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
-        $t->data['before'] = $this->displayAttributes($attributes);
+        $this->addFillData($t, $form);
         $t->data['error'] = $error;
         $t->data['result'] = $result;
 
@@ -556,7 +601,8 @@ final class SimulatorController
 
         return [
             'chainRan' => $result->chainRan,
-            'downloadable' => $completed,
+            'single' => $engine === null,
+            'downloadable' => $completed && $engine !== null,
             'failed' => $failed,
             'denied' => $result->denied(),
             'authorizations' => array_map(

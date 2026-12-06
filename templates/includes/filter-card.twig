@@ -1,5 +1,5 @@
 {% import "@ucoreleasetest/includes/config-tokens.twig" as tokens %}
-{%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans} %}
+{%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans, 'pasted': 'Pasted filter'|trans} %}
 {%- set compact = compact|default(false) %}
 {%- set tag = compact ? 'article' : 'li' %}
 <{{ tag }} class="urt-card urt-o-{{ filter.originKind }}{% if filter.loadError is not null %} urt-card--err{% endif %}"{% if not compact %} id="{{ filter.anchor }}"{% if filter.hidden %} hidden="hidden"{% endif %} data-urt-card-origin="{{ filter.originKind }}" data-urt-flags="{% if filter.warning %}warn{% endif %}"{% endif %}>
@@ -7,7 +7,7 @@
 <div class="urt-card-id"><div class="urt-card-head">
 {%- set title = filter.name ?? filter.class -%}
 {%- set titleClass = filter.name is not null ? 'urt-card-title' : 'urt-card-title urt-card-title--class' -%}
-{%- if compact -%}
+{%- if compact and filter.originKind != 'pasted' -%}
 <h3 class="{{ titleClass }}"><a class="urt-card-link" href="{{ moduleURL('ucoreleasetest/rules', {'sp': sp}) }}#{{ filter.anchor }}">{{ title }}</a></h3>
 {%- else -%}
 <h3 class="{{ titleClass }}">{{ title }}</h3>

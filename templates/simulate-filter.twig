@@ -8,78 +8,54 @@
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
 
-    {% if sp is not null %}
-    <form method="post" class="pure-form pure-form-stacked">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="sp" value="{{ sp }}">
+    <div class="urt-sim">
+        {%- if sp is not null %}
+        <form class="urt-panel" id="urt-filter-form" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="sp" value="{{ sp }}">
+            <h2 class="urt-panel-title">{{ 'Input'|trans }}</h2>
 
-        <label for="ucoreleasetest-filter">{{ 'Filter of the chain'|trans }}</label>
-        <select name="filter" id="ucoreleasetest-filter">
-            <option value="">{{ 'Pick a filter'|trans }}</option>
-            {%- for option in chain %}
-            <option value="{{ option.value }}"{% if option.value == picked %} selected{% endif %}>{{ option.label }}</option>
-            {%- endfor %}
-        </select>
-
-        <label for="ucoreleasetest-config">{{ 'Or a filter pasted as JSON or YAML, which takes precedence'|trans }}</label>
-        <textarea name="config" id="ucoreleasetest-config" rows="6">{{ config }}</textarea>
-
-        {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
-        <p>{{ 'Submit to get more empty rows.'|trans }}</p>
-        <button type="submit" class="pure-button pure-button-primary">{{ 'Test the filter'|trans }}</button>
-    </form>
-    {% endif %}
-
-    {% if error == 'invalid' %}
-    <div class="message-box error">{{ 'The pasted filter is not valid JSON or YAML.'|trans }}</div>
-    {% elseif error == 'noclass' %}
-    <div class="message-box error">{{ 'The pasted filter needs a class.'|trans }}</div>
-    {% elseif error == 'none' %}
-    <div class="message-box error">{{ 'Pick a filter or paste one.'|trans }}</div>
-    {% endif %}
-
-    {% if result is not null %}
-        {% if not result.chainRan %}
-        <div class="message-box error">
-            <strong>{{ 'The chain could not be built: these filters failed to load.'|trans }}</strong>
-            <ul>
-                {%- for error in result.loadErrors %}
-                <li><strong>{{ error.label }}</strong>: {{ error.message }}</li>
-                {%- endfor %}
-            </ul>
-        </div>
-        {% else %}
-            {%- include "@ucoreleasetest/includes/authorize.twig" %}
-
-            {% if result.denied %}
-            <div class="message-box error">
-                {{ 'Access denied: the login stops here and the SP receives nothing.'|trans }}
+            <div class="urt-form-foot">
+                <button type="submit" class="urt-btn urt-btn--primary">{{ 'Test'|trans }}</button>
             </div>
-            {% elseif not result.failed %}
-            <h3>{{ 'Attributes before'|trans }}</h3>
-            {% if before is empty %}
-            <p>{{ 'No attributes.'|trans }}</p>
-            {% else %}
-            <ul>
-                {%- for name, values in before %}
-                <li data-before="{{ name }}"><code>{{ name }}</code>: {% for value in values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
-                {%- endfor %}
-            </ul>
-            {% endif %}
 
-            <h3>{{ 'Attributes after'|trans }}</h3>
-            {% if result.released is empty %}
-            <p>{{ 'No attributes.'|trans }}</p>
-            {% else %}
-            <ul>
-                {%- for attribute in result.released %}
-                <li data-attribute="{{ attribute.name }}"><code>{{ attribute.name }}</code>: {% for value in attribute.values %}<code>{{ value.value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>
-                {%- endfor %}
-            </ul>
-            {% endif %}
-            {% endif %}
+            <div class="urt-field">
+                <label class="urt-field-label" for="urt-filter">{{ 'Filter'|trans }}</label>
+                <select class="urt-select" id="urt-filter" name="filter">
+                    <option value="">{{ 'Pick a filter'|trans }}</option>
+                    {%- for option in chain %}
+                    <option value="{{ option.value }}"{% if option.value == picked %} selected{% endif %}>{{ option.label }}</option>
+                    {%- endfor %}
+                </select>
+            </div>
 
-            {%- include "@ucoreleasetest/includes/trace.twig" %}
-        {% endif %}
-    {% endif %}
+            <details class="urt-fold"{% if config != '' or error in ['invalid', 'noclass'] %} open{% endif %}>
+                <summary>{{ 'Paste a filter (JSON / YAML)'|trans }}</summary>
+                <div class="urt-field">
+                    <textarea class="urt-textarea" id="urt-filter-config" name="config" rows="5" aria-label="{{ 'Filter as JSON or YAML'|trans }}" placeholder="class: core:AttributeAdd&#10;sandboxMarker: [e2e]">{{ config }}</textarea>
+                    {%- if error == 'invalid' %}
+                    <p class="urt-note urt-note--err" role="alert">{{ 'The pasted filter is not valid JSON or YAML.'|trans }}</p>
+                    {%- elseif error == 'noclass' %}
+                    <p class="urt-note urt-note--err" role="alert">{{ 'The pasted filter needs a class.'|trans }}</p>
+                    {%- endif %}
+                </div>
+            </details>
+            {%- if error == 'none' %}
+            <p class="urt-note urt-note--err" role="alert">{{ 'Pick a filter or paste one.'|trans }}</p>
+            {%- endif %}
+
+            {%- include "@ucoreleasetest/includes/input-fields.twig" %}
+        </form>
+        {%- else %}
+        <p class="urt-empty">{{ 'Pick a service provider.'|trans }}</p>
+        {%- endif %}
+
+        <div class="urt-result" id="urt-filter-result" aria-live="polite">
+            {%- if result is null %}
+            <p class="urt-empty">{{ 'No test yet.'|trans }}</p>
+            {%- else %}
+            {%- include "@ucoreleasetest/includes/result.twig" %}
+            {%- endif %}
+        </div>
+    </div>
 {% endblock %}
