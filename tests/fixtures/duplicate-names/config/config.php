@@ -18,8 +18,8 @@ $config = [
 
     // Filters that apply to every SP
     'authproc.idp' => [
-        50 => ['class' => 'core:AttributeAdd', 'eduPersonAffiliation' => ['member']],
-        80 => ['class' => 'core:AttributeAdd', 'chainOrder' => ['config']],
+        50 => ['class' => 'core:AttributeAdd', '%name' => 'Everyone is a member', 'eduPersonAffiliation' => ['member']],
+        80 => ['class' => 'core:AttributeAdd', '%name' => 'Everyone is a member', 'chainOrder' => ['config']],
         90 => ['class' => \SimpleSAML\Test\Module\ucoreleasetest\Fixtures\DisplayNameFromParts::class],
     ],
 ];

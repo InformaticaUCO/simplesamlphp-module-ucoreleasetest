@@ -32,17 +32,4 @@ $config = [
     //
     // 'skip.add' adds to the list in force (the defaults, or 'skip' when set).
     // 'skip.add' => ['mymodule:AskSecondFactor' => 'Redirects to the second factor page'],
-
-    // Human names for filters, by origin and priority. The origin is 'authproc.idp' (config.php), the
-    // hosted IdP entity ID or an SP entity ID. A value is the name, or [expected class, name]: the engine
-    // reports an error when the filter at that priority is of another class. Ignored for filters that
-    // have '%name' when the installed SimpleSAMLphp supports it.
-    //
-    // 'names' => [
-    //     'authproc.idp' => [54 => 'Full name from the HR system'],
-    //     'https://sp.example.org/sp' => [
-    //         60 => ['core:AttributeAlter', 'The SP wants uid as an OID'],
-    //     ],
-    // ],
-    'names' => [],
 ];

@@ -283,21 +283,22 @@ final class CaseRunnerTest extends TestCase
     }
 
 
-    public function testTheNameErrorsFailTheLoadCheck(): void
+    public function testANameOptionTheInstalledSimpleSamlPhpDoesNotSupportFailsTheLoadCheck(): void
     {
-        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
         $runner = new CaseRunner(new ChainEngine(
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray(['names' => ['authproc.idp' => [51 => 'Ghost']]]),
-            true,
+            Configuration::loadFromArray([]),
+            false,
         ));
 
         $check = $runner->loadCheck();
 
         $this->assertFalse($check->passed());
-        $this->assertSame(
-            ["name: The name 'Ghost' is configured for authproc.idp at priority 51, but there is no filter there."],
+        $this->assertContains(
+            "name: The filter https://sp-five.example.org/sp at priority 61 (core:AttributeAdd) has '%name', but "
+                . 'this SimpleSAMLphp does not support it: core:AttributeAdd would release it as an attribute.',
             $check->errors,
         );
     }
@@ -305,11 +306,14 @@ final class CaseRunnerTest extends TestCase
 
     public function testDuplicateNamesAreWarningsThatDoNotFailTheLoadCheck(): void
     {
-        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
+        CaseRunner::forInstallation(
+            self::INSTALLATION . '/../duplicate-names/config',
+            self::CLEAN . '/metadata',
+        );
         $runner = new CaseRunner(new ChainEngine(
             Configuration::getInstance(),
             MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray(['names' => ['authproc.idp' => [50 => 'Same', 80 => 'Same']]]),
+            Configuration::loadFromArray([]),
             true,
         ));
 
@@ -317,7 +321,8 @@ final class CaseRunnerTest extends TestCase
 
         $this->assertTrue($check->passed());
         $this->assertSame(
-            ["The name 'Same' is used by 2 filters: authproc.idp at priority 50, authproc.idp at priority 80."],
+            ["The name 'Everyone is a member' is used by 2 filters: authproc.idp at priority 50, "
+                . 'authproc.idp at priority 80.'],
             $check->warnings,
         );
     }
@@ -414,25 +419,5 @@ final class CaseRunnerTest extends TestCase
 
         $this->assertFalse($result->passed());
         $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
-    }
-
-
-    public function testNamesConfiguredForAnOriginInNoChainFailTheLoadCheck(): void
-    {
-        CaseRunner::forInstallation(self::CLEAN . '/config', self::CLEAN . '/metadata');
-        $runner = new CaseRunner(new ChainEngine(
-            Configuration::getInstance(),
-            MetaDataStorageHandler::getMetadataHandler(),
-            Configuration::loadFromArray(['names' => ['https://removed.example.org/sp' => [70 => 'Gone']]]),
-            true,
-        ));
-
-        $check = $runner->loadCheck();
-
-        $this->assertSame(
-            ['name: Names are configured for https://removed.example.org/sp, but it is not authproc.idp, the hosted IdP'
-                . ' or an SP in the metadata.'],
-            $check->errors,
-        );
     }
 }

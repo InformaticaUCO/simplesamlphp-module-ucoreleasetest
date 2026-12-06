@@ -173,22 +173,12 @@ final class RulesControllerTest extends TestCase
     }
 
 
-    public function testNamedFiltersShowTheirNameAndClass(): void
+    public function testUnnamedFiltersAreFlaggedAndShownAsClassPlusPriority(): void
     {
-        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'Everyone is a member']]]);
+        $html = $this->page();
 
-        $this->assertStringContainsString('Everyone is a member', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
-        $this->assertStringContainsString('core:AttributeAdd (60)', $html);
-    }
-
-
-    public function testUnnamedFiltersAreFlaggedAndNamedOnesAreNot(): void
-    {
-        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'Everyone is a member']]]);
-
-        $this->assertSame(5, substr_count($html, 'Unnamed filter'));
-        $this->assertStringContainsString('Everyone is a member', $html);
+        $this->assertSame(6, substr_count($html, 'Unnamed filter'));
+        $this->assertStringContainsString('core:AttributeAdd (50)', $html);
     }
 
 
@@ -209,14 +199,10 @@ final class RulesControllerTest extends TestCase
 
     public function testNameErrorsAreListed(): void
     {
-        $html = $this->page([], ['names' => ['authproc.idp' => [
-            50 => ['core:AttributeCopy', 'Wrong class'],
-            77 => 'Stale name',
-        ]]]);
+        $html = $this->page(['sp' => 'https://sp-five.example.org/sp']);
 
         $this->assertStringContainsString('Name errors', $html);
-        $this->assertStringContainsString('expects class', $html);
-        $this->assertStringContainsString('at priority 77, but there is no filter there', $html);
+        $this->assertStringContainsString('does not support it', $html);
     }
 
 
@@ -242,31 +228,6 @@ final class RulesControllerTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'Precondition:'));
         $this->assertStringContainsString('in_array(&quot;staff&quot;', $html);
-    }
-
-
-    public function testDuplicateNamesInTheChainAreFlagged(): void
-    {
-        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'Same', 80 => 'Same', 90 => 'Other']]]);
-
-        $this->assertSame(2, substr_count($html, 'Duplicate name'));
-    }
-
-
-    public function testDistinctNamesAreNotFlaggedAsDuplicates(): void
-    {
-        $html = $this->page([], ['names' => ['authproc.idp' => [50 => 'One', 80 => 'Two']]]);
-
-        $this->assertStringNotContainsString('Duplicate name', $html);
-    }
-
-
-    public function testSearchMatchesTheFilterName(): void
-    {
-        $html = $this->page(['q' => 'everyone'], ['names' => ['authproc.idp' => [50 => 'Everyone is a member']]]);
-
-        $this->assertStringContainsString('Everyone is a member', $html);
-        $this->assertStringNotContainsString('core:AttributeAdd (60)', $html);
     }
 
 

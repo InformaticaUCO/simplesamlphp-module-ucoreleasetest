@@ -21,7 +21,6 @@ final readonly class FilterEntry
         public int $priority,
         public string $class,
         public ?string $name = null,
-        public NameSource $nameSource = NameSource::None,
     ) {
     }
 
