@@ -122,3 +122,16 @@ $metadata['https://sp-five.example.org/sp'] = [
         61 => ['class' => 'core:AttributeAdd', '%name' => 'Mark as reviewed', 'reviewed' => ['yes']],
     ],
 ];
+
+// Configuration the rules view must mask or escape
+$metadata['https://sp-secret.example.org/sp'] = [
+    'AssertionConsumerService' => 'https://sp-secret.example.org/sp/acs',
+    'authproc' => [
+        40 => [
+            'class' => 'ldap:AttributeAddFromLDAP',
+            'ldap.hostname' => 'ldap.example.org',
+            'ldap.password' => 'fixture-bind-password',
+        ],
+        41 => ['class' => 'core:AttributeAdd', 'note' => ['<b>not markup</b>']],
+    ],
+];

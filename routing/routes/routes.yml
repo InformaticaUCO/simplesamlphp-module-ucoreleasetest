@@ -1,0 +1,7 @@
+---
+
+ucoreleasetest-rules:
+  path: /rules
+  defaults:
+    _controller: 'SimpleSAML\Module\ucoreleasetest\Controller\RulesController::index'
+  methods: [GET]
