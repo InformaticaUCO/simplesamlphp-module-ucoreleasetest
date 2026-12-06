@@ -262,6 +262,18 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testAClientOutsideTheAllowedRangesGets403BeforeTheLogin(): void
+    {
+        $auth = $this->createMock(Utils\Auth::class);
+        $auth->expects($this->never())->method('requireAdmin');
+        $request = Request::create('/', 'GET', [], [], [], ['REMOTE_ADDR' => '203.0.113.9']);
+
+        $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']], $auth)->index($request);
+
+        $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
     public function testTheModuleMasterSwitchTurnsThePageOff(): void
     {
         $this->expectException(NotFound::class);

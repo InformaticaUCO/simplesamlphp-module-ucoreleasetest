@@ -68,7 +68,7 @@ chain in run order: priority, name (class plus priority when unnamed), class, or
 filter. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose key
 contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
 
-It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404).
+It requires the admin login. `'rules.enabled' => false` in `module_ucoreleasetest.php` turns it off (404). `'allowed.ips'` (IPv4/IPv6 CIDR ranges) restricts every page of the module to those clients; others get a bare 403 before the login. It uses the client IP as Symfony resolves it, so forwarded headers count only from trusted proxies.
 
 `describe()` is the engine operation behind it: the chain without building or running it.
 
