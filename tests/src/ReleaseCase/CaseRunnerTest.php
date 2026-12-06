@@ -116,8 +116,35 @@ final class CaseRunnerTest extends TestCase
         $this->assertSame(
             "inline.yaml > https://sp-one.example.org/sp > everything wrong\n"
             . "  missing:   eduPersonAffiliation: [\"member\"]\n"
+            . '    touched by: core:AttributeAdd (50) at authproc.idp,'
+            . " core:AttributeLimit (70) at https://sp-one.example.org/sp\n"
             . "  extra:     mail: [\"student01@example.org\"]\n"
             . "  different: uid: expected [\"student02\"], released [\"student01\"]",
+            $result->failureMessage(),
+        );
+    }
+
+
+    public function testTheFailureMessageNamesTheFiltersThatTouchedEachDifferingAttribute(): void
+    {
+        $result = $this->runner()->run(new ReleaseCase(
+            'inline.yaml',
+            'affiliation limited away',
+            'https://sp-one.example.org/sp',
+            ['uid' => ['student01']],
+            [
+                'uid' => ['student01'],
+                'eduPersonAffiliation' => ['member'],
+                'urn:oasis:names:tc:SAML:attribute:subject-id' => ['student01@example.org'],
+                'chainOrder' => ['config', 'idp'],
+            ],
+        ));
+
+        $this->assertSame(
+            "inline.yaml > https://sp-one.example.org/sp > affiliation limited away\n"
+            . "  missing:   eduPersonAffiliation: [\"member\"]\n"
+            . '    touched by: core:AttributeAdd (50) at authproc.idp,'
+            . ' core:AttributeLimit (70) at https://sp-one.example.org/sp',
             $result->failureMessage(),
         );
     }
