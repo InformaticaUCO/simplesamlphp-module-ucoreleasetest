@@ -575,12 +575,18 @@
     gap: var(--urt-s1);
 }
 
+.urt-app:not(.urt-js) [data-urt-add-row],
+.urt-app:not(.urt-js) [data-urt-remove-row] {
+    display: none;
+}
+
 .urt-row .urt-textarea {
     resize: none;
     overflow: hidden;
 }
 
 .urt-form-foot {
+    order: 9;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

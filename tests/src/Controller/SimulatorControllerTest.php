@@ -78,7 +78,7 @@ final class SimulatorControllerTest extends TestCase
     {
         $html = $this->html($this->get());
 
-        $this->assertMatchesRegularExpression('#<form method="post"[^>]*>#', $html);
+        $this->assertMatchesRegularExpression('#<form class="urt-panel"[^>]*method="post"[^>]*>#', $html);
         $this->assertStringContainsString('name="csrf" value="' . $this->token()->value() . '"', $html);
         $this->assertStringContainsString('Use made-up attributes only', $html);
     }
@@ -629,8 +629,8 @@ final class SimulatorControllerTest extends TestCase
     {
         $html = $this->html($this->get([], ['cases.path' => self::USERS]));
 
-        $this->assertMatchesRegularExpression('#<option value="[^"]*">users\.yaml: student</option>#', $html);
-        $this->assertStringContainsString('users.yaml: staff', $html);
+        $this->assertMatchesRegularExpression('#name="fixture" value="users\.yaml: student"#', $html);
+        $this->assertMatchesRegularExpression('#name="fixture" value="users\.yaml: staff"#', $html);
     }
 
 
@@ -638,7 +638,79 @@ final class SimulatorControllerTest extends TestCase
     {
         $html = $this->html($this->get());
 
-        $this->assertStringNotContainsString('name="fixture"', $html);
+        $this->assertStringNotContainsString('data-urt-fixture', $html);
+    }
+
+
+    public function testTheInputColumnSitsBesideTheResultWithOnePrimaryButton(): void
+    {
+        $html = $this->html($this->get());
+
+        $this->assertMatchesRegularExpression('#<div class="urt-sim">\s*<form class="urt-panel"#', $html);
+        $this->assertMatchesRegularExpression('#<div class="urt-result"#', $html);
+        $this->assertSame(1, substr_count($html, 'urt-btn--primary'));
+        $this->assertMatchesRegularExpression('#urt-btn--primary[^>]*>Simulate</button>#', $html);
+    }
+
+
+    public function testWithoutJavascriptTheFormHasSpareRowsAndJavascriptCanAddAndRemoveRows(): void
+    {
+        $html = $this->html($this->get());
+
+        $this->assertSame(3, substr_count($html, 'class="urt-row"'));
+        $this->assertStringContainsString('data-urt-add-row', $html);
+        $this->assertStringContainsString('data-urt-remove-row', $html);
+        $this->assertStringContainsString('data-urt-rows="', $html);
+    }
+
+
+    public function testExampleUsersAreChipsCarryingTheirAttributes(): void
+    {
+        $html = $this->html($this->get([], ['cases.path' => self::USERS]));
+
+        $this->assertMatchesRegularExpression(
+            '#<button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="users\.yaml: student"'
+            . '[^>]*data-urt-fixture="[^"]*&quot;uid&quot;:\[&quot;student01&quot;\][^"]*"[^>]*>users\.yaml: student</button>#',
+            $html,
+        );
+    }
+
+
+    public function testAChipSubmittedWithoutJavascriptFillsTheRows(): void
+    {
+        $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'fixture' => 'users.yaml: student',
+        ]));
+        $html = $this->html($response);
+
+        $this->assertMatchesRegularExpression('#value="uid".*?>student01</textarea>#s', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testTheInputColumnHasNoExplanatoryCopy(): void
+    {
+        $html = $this->html($this->get([], ['cases.path' => self::USERS]));
+
+        foreach (['Submit to get more empty rows', 'Or paste attributes', 'Or load a shared user fixture'] as $text) {
+            $this->assertStringNotContainsString($text, $html);
+        }
+        $this->assertStringContainsString('name="fill" value="paste"', $html);
+        $this->assertStringContainsString('data-urt-paste', $html);
+    }
+
+
+    public function testTheInputColumnIsInSpanish(): void
+    {
+        $this->useLanguage('es');
+
+        $html = $this->html($this->get([], ['cases.path' => self::USERS]));
+
+        $this->assertStringContainsString('Usuario de ejemplo', $html);
+        $this->assertStringContainsString('+ Añadir atributo', $html);
+        $this->assertStringContainsString('Pegar JSON / YAML', $html);
+        $this->assertMatchesRegularExpression('#urt-btn--primary[^>]*>Simular</button>#', $html);
     }
 
 

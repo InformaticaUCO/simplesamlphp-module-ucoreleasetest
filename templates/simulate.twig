@@ -10,46 +10,62 @@
         {{ 'Use made-up attributes only: never enter a real person\'s data. Nothing you enter is stored.'|trans }}
     </div>
 
-    <form method="post" class="pure-form pure-form-stacked">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="sp" value="{{ sp }}">
+    <div class="urt-sim">
+        <form class="urt-panel" id="urt-sim-form" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="sp" value="{{ sp }}">
+            <h2 class="urt-panel-title">{{ 'Input'|trans }}</h2>
 
-        {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
-        <p>{{ 'Submit to get more empty rows.'|trans }}</p>
-        <button type="submit" class="pure-button pure-button-primary">{{ 'Simulate'|trans }}</button>
-        {%- if result is not null and result.downloadable %}
-        <button type="submit" name="download" value="1" class="pure-button">{{ 'Download as release case'|trans }}</button>
-        {%- endif %}
+            <div class="urt-form-foot">
+                <button type="submit" class="urt-btn urt-btn--primary">{{ 'Simulate'|trans }}</button>
+                {%- if result is not null and result.downloadable %}
+                <button type="submit" name="download" value="1" class="urt-btn urt-btn--quiet">{{ 'Download as release case'|trans }}</button>
+                {%- endif %}
+            </div>
 
-        <label for="ucoreleasetest-paste">{{ 'Or paste attributes as JSON or YAML (attribute name: list of values)'|trans }}</label>
-        <textarea name="paste" id="ucoreleasetest-paste" rows="5">{{ paste }}</textarea>
-        <button type="submit" name="fill" value="paste" class="pure-button">{{ 'Fill the form from the pasted text'|trans }}</button>
-        {%- if fixtures is not empty %}
-        <label for="ucoreleasetest-fixture">{{ 'Or load a shared user fixture from the release cases'|trans }}</label>
-        <select name="fixture" id="ucoreleasetest-fixture">
-            {%- for fixture in fixtures %}
-            <option value="{{ fixture }}">{{ fixture }}</option>
-            {%- endfor %}
-        </select>
-        <button type="submit" name="fill" value="fixture" class="pure-button">{{ 'Load the fixture into the form'|trans }}</button>
-        {%- endif %}
-    </form>
+            {%- if fixtures is not empty %}
+            <div class="urt-field">
+                <span class="urt-field-label" id="urt-sim-fx">{{ 'Example user'|trans }}</span>
+                <ul class="urt-chips" aria-labelledby="urt-sim-fx">
+                    {%- for fixture in fixtures %}
+                    <li><button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="{{ fixture.key }}" aria-pressed="{{ fixture.key == pickedFixture ? 'true' : 'false' }}" data-urt-fixture="{{ fixture.attributes|json_encode }}">{{ fixture.key }}</button></li>
+                    {%- endfor %}
+                </ul>
+            </div>
+            {%- endif %}
 
-    {% if fillError == 'parse' %}
-    <div class="message-box error">{{ 'The pasted text is not valid JSON or YAML.'|trans }}</div>
-    {% elseif fillError == 'shape' %}
-    <div class="message-box error">{{ 'Pasted attributes must map each attribute name to a list of values.'|trans }}</div>
-    {% elseif fillError == 'fixture' %}
-    <div class="message-box error">{{ 'That fixture does not exist.'|trans }}</div>
-    {% endif %}
-    {% if fixtureError is not null %}
-    <div class="message-box error">{{ fixtureError }}</div>
-    {% endif %}
+            <div class="urt-field">
+                <span class="urt-field-label">{{ 'Attributes'|trans }}</span>
+                {%- include "@ucoreleasetest/includes/attribute-rows.twig" %}
+                <div><button type="button" class="urt-btn urt-btn--quiet" data-urt-add-row="1">{{ '+ Add attribute'|trans }}</button></div>
+            </div>
 
-    {% if missingSp %}
-    <div class="message-box error">{{ 'Pick a service provider.'|trans }}</div>
-    {% endif %}
+            <details class="urt-fold"{% if fillError == 'parse' or fillError == 'shape' %} open{% endif %}>
+                <summary>{{ 'Paste JSON / YAML'|trans }}</summary>
+                <div class="urt-field">
+                    <textarea class="urt-textarea" id="urt-sim-paste" name="paste" rows="4" data-urt-paste="1" aria-label="{{ 'Attributes as JSON or YAML'|trans }}" placeholder="uid: [staff]&#10;mail: [staff@example.org]">{{ paste }}</textarea>
+                    <p class="urt-note urt-note--err" data-urt-paste-error="1" role="alert"{% if fillError != 'parse' and fillError != 'shape' %} hidden="hidden"{% endif %}>
+                        {%- if fillError == 'shape' %}{{ 'Pasted attributes must map each attribute name to a list of values.'|trans }}{% else %}{{ 'The pasted text is not valid JSON or YAML.'|trans }}{% endif -%}
+                    </p>
+                    <div><button type="submit" name="fill" value="paste" class="urt-btn urt-btn--quiet" data-urt-paste-fill="1">{{ 'Fill'|trans }}</button></div>
+                </div>
+            </details>
 
+            {%- if fillError == 'fixture' %}
+            <p class="urt-note urt-note--err" role="alert">{{ 'That fixture does not exist.'|trans }}</p>
+            {%- endif %}
+            {%- if fixtureError is not null %}
+            <p class="urt-note urt-note--err" role="alert">{{ fixtureError }}</p>
+            {%- endif %}
+            {%- if missingSp %}
+            <p class="urt-note urt-note--err" role="alert">{{ 'Pick a service provider.'|trans }}</p>
+            {%- endif %}
+        </form>
+
+        <div class="urt-result" id="urt-sim-result" aria-live="polite">
+            {%- if result is null %}
+            <p class="urt-empty">{{ 'No simulation yet.'|trans }}</p>
+            {%- endif %}
     {% if result is not null %}
         {% if result.nameErrors is not empty %}
         <div class="message-box warning">
@@ -168,4 +184,6 @@
             {%- include "@ucoreleasetest/includes/trace.twig" %}
         {% endif %}
     {% endif %}
+        </div>
+    </div>
 {% endblock %}

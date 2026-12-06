@@ -372,8 +372,10 @@
                 clearRow(el.closest('.urt-row'));
             }
         } else if ((el = target.closest('[data-urt-fixture]'))) {
+            event.preventDefault();
             useFixture(el);
         } else if ((el = target.closest('[data-urt-paste-fill]'))) {
+            event.preventDefault();
             pasteFill(el);
         } else if ((el = target.closest('[data-urt-diff-filter]'))) {
             diffFilter(el);
@@ -445,6 +447,12 @@
             if (chip && empty) {
                 fillRows(list, JSON.parse(chip.getAttribute('data-urt-fixture')));
             }
+            all('.urt-row', list).slice(1).forEach(function (row) {
+                if (one('[data-urt-name]', row).value === '' && one('[data-urt-values]', row).value === '') {
+                    list.removeChild(row);
+                }
+            });
+            renumber(list);
             all('[data-urt-values]', list).forEach(fit);
         });
         all('select[data-urt-value]', root).forEach(function (select) {
