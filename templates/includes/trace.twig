@@ -34,6 +34,8 @@
                 <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
                 <p>{{ 'Attributes received'|trans }}</p>
                 {{ macros.attributeList(filter.failure.received ?? []) }}
+                {%- elseif filter.status == 'denied' %}
+                <p><strong>{{ 'Denied'|trans }}</strong>: {{ 'access denied, the login stops here.'|trans }}</p>
                 {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
                 <p>{{ 'No changes'|trans }}</p>
                 {%- else %}

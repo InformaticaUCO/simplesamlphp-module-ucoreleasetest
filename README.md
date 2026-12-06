@@ -86,6 +86,12 @@ with the filter that produced it, and a trace of every filter: what it added, ch
 precondition was false, it was skipped (with the reason) or it failed (with the error and the attributes it
 received). Filters that fail to load are listed instead of a result.
 
+For an SP with `authorize:Authorize`, it shows the filter's rules and whether the user is allowed or denied, and on a
+denial the attributes the filter blames and no released attributes. The engine runs the real filter, but its denial
+throws instead of redirecting to the 403 page, so the trace ends there with status `Denied` and
+`$result->authorizations` holds each filter's rules and outcome. A subclass of the filter would still redirect: add it to
+`skip.add`.
+
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
 

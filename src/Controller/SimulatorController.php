@@ -13,6 +13,8 @@ use SimpleSAML\Metadata\MetaDataStorageHandler;
 use SimpleSAML\Module\admin\Controller\Menu;
 use SimpleSAML\Module\ucoreleasetest\AccessGuard;
 use SimpleSAML\Module\ucoreleasetest\CsrfToken;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck;
+use SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeOutcome;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine;
 use SimpleSAML\Module\ucoreleasetest\Engine\ChainResult;
 use SimpleSAML\Module\ucoreleasetest\Engine\DescribedFilter;
@@ -389,6 +391,7 @@ final class SimulatorController
                     FilterStatus::PreconditionFalse => 'precondition',
                     FilterStatus::Skipped => 'skipped',
                     FilterStatus::Failed => 'failed',
+                    FilterStatus::Denied => 'denied',
                 },
                 'reason' => $entry->reason,
                 'failure' => $failure,
@@ -409,15 +412,36 @@ final class SimulatorController
 
         $beforeSp = null;
         $saml = null;
-        if ($engine !== null && $result->chainRan && !$failed) {
+        $completed = $result->chainRan && !$failed && !$result->denied();
+        if ($engine !== null && $completed) {
             $beforeSp = $this->beforeSp($result, $sp, $entered);
             $saml = $this->saml($engine, $result, $sp);
         }
 
         return [
             'chainRan' => $result->chainRan,
-            'downloadable' => $result->chainRan && !$failed,
+            'downloadable' => $completed,
             'failed' => $failed,
+            'denied' => $result->denied(),
+            'authorizations' => array_map(
+                fn (AuthorizeCheck $check): array => [
+                    'label' => $check->filter->label(),
+                    'origin' => $check->filter->origin,
+                    'originKind' => $this->originKind($check->filter, $sp),
+                    'deny' => $check->deny,
+                    'regex' => $check->regex,
+                    'rules' => $check->rules,
+                    'spEntityIds' => $check->spEntityIds,
+                    'outcome' => match ($check->outcome) {
+                        AuthorizeOutcome::Allowed => 'allowed',
+                        AuthorizeOutcome::Denied => 'denied',
+                        AuthorizeOutcome::PreconditionFalse => 'precondition',
+                        AuthorizeOutcome::NotRun => 'notRun',
+                    },
+                    'failedAttributes' => $check->failedAttributes,
+                ],
+                $result->authorizations,
+            ),
             'beforeSp' => $beforeSp,
             'saml' => $saml,
             'loadErrors' => $errors['load'],

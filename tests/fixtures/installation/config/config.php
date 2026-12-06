@@ -12,7 +12,13 @@ $config = [
 
     'store.type' => 'phpsession',
 
-    'module.enable' => ['admin' => true, 'core' => true, 'saml' => true, 'ucoreleasetest' => true],
+    'module.enable' => [
+        'admin' => true,
+        'authorize' => true,
+        'core' => true,
+        'saml' => true,
+        'ucoreleasetest' => true,
+    ],
     'language.available' => ['en', 'es'],
 
     'metadata.sources' => [

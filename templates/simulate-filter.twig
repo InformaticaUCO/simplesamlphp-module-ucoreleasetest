@@ -63,7 +63,13 @@
             </ul>
         </div>
         {% else %}
-            {% if not result.failed %}
+            {%- include "@ucoreleasetest/includes/authorize.twig" %}
+
+            {% if result.denied %}
+            <div class="message-box error">
+                {{ 'Access denied: the login stops here and the SP receives nothing.'|trans }}
+            </div>
+            {% elseif not result.failed %}
             <h3>{{ 'Attributes before'|trans }}</h3>
             {% if before is empty %}
             <p>{{ 'No attributes.'|trans }}</p>

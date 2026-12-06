@@ -33,6 +33,8 @@ final class SimulatorControllerTest extends TestCase
 
     private const string SP_THREE = 'https://sp-three.example.org/sp';
 
+    private const string SP_AUTHORIZE = 'https://sp-authorize.example.org/sp';
+
     private const array STUDENT = [
         ['uid', 'student01'],
         ['mail', 'student01@example.org'],
@@ -340,6 +342,93 @@ final class SimulatorControllerTest extends TestCase
         $response = $this->controller(['allowed.ips' => ['10.0.0.0/8']], $auth)->index($request);
 
         $this->assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+    }
+
+
+    public function testADeniedUserSeesTheAuthorizeRulesAndTheAttributeNoRuleMatched(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
+
+        $this->assertMatchesRegularExpression(
+            '#Access check.*?authorize:Authorize \(70\).*?Denied.*?'
+            . 'No rule matched for.*?<code>eduPersonAffiliation</code>#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#A user is allowed when a value matches one of these regular expressions'
+            . '.*?<code>eduPersonAffiliation</code>.*?<code>/\^staff\$/</code>.*?<code>/\^faculty\$/</code>#s',
+            $html,
+        );
+        $this->assertStringContainsString('Access denied: the login stops here and the SP receives nothing.', $html);
+        $this->assertStringNotContainsString('Released attributes', $html);
+        $this->assertMatchesRegularExpression('#<td>70</td>(?:(?!</tr>).)*Denied#s', $html);
+        $this->assertStringNotContainsString('<td>75</td>', $html);
+    }
+
+
+    public function testAnAllowedUserSeesTheResultAndTheReleasedAttributes(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, [...self::STUDENT, ['eduPersonAffiliation', 'staff']]));
+
+        $this->assertMatchesRegularExpression('#Access check.*?authorize:Authorize \(70\).*?Allowed#s', $html);
+        $this->assertStringNotContainsString('Access denied', $html);
+        $this->assertMatchesRegularExpression('#data-attribute="afterAuthorize".*?<code>yes</code>#s', $html);
+    }
+
+
+    public function testInDenyModeTheRuleThatMatchedIsNamed(): void
+    {
+        $html = $this->html($this->simulate(
+            'https://sp-authorize-deny.example.org/sp',
+            [['uid', 'alum01'], ['eduPersonAffiliation', 'alum']],
+        ));
+
+        $this->assertMatchesRegularExpression(
+            '#A user is denied when a value is exactly one of these.*?<code>alum</code>'
+            . '.*?<code>banned</code>\s*\(only for these SPs: <code>https://sp-authorize-deny\.example\.org/sp</code>\)#s',
+            $html,
+        );
+        $this->assertMatchesRegularExpression(
+            '#Denied.*?The rule matched for.*?<code>eduPersonAffiliation</code>#s',
+            $html,
+        );
+    }
+
+
+    public function testADeniedSimulationHasNoDownloadOrSamlStatement(): void
+    {
+        $html = $this->html($this->simulate(self::SP_AUTHORIZE, self::STUDENT));
+
+        $this->assertStringNotContainsString('name="download"', $html);
+        $this->assertStringNotContainsString('SAML attribute statement', $html);
+        $this->assertInstanceOf(
+            Template::class,
+            $this->simulate(self::SP_AUTHORIZE, self::STUDENT, ['download' => '1']),
+        );
+    }
+
+
+    public function testAPastedAuthorizeFilterShowsItsRulesAndTheDenial(): void
+    {
+        $html = $this->html($this->submitFilter(self::SP_ONE, self::STUDENT, [
+            'config' => '{"class": "authorize:Authorize", "eduPersonAffiliation": ["/^staff$/"]}',
+        ]));
+
+        $this->assertMatchesRegularExpression(
+            '#Access check.*?Pasted filter.*?<code>/\^staff\$/</code>.*?Denied#s',
+            $html,
+        );
+        $this->assertStringContainsString('Access denied: the login stops here and the SP receives nothing.', $html);
+        $this->assertStringNotContainsString('Attributes after', $html);
+    }
+
+
+    public function testAnSpWithoutAuthorizeHasNoAccessCheck(): void
+    {
+        $this->assertStringNotContainsString(
+            'Access check',
+            $this->html($this->simulate(self::SP_THREE, self::STUDENT)),
+        );
     }
 
 
@@ -714,7 +803,13 @@ final class SimulatorControllerTest extends TestCase
         $po = (string) file_get_contents(__DIR__ . '/../../../locales/es/LC_MESSAGES/ucoreleasetest.po');
         preg_match_all('/^msgid "(.+)"$/m', $po, $ids);
         $known = array_map(stripcslashes(...), $ids[1]);
-        foreach (['simulate-filter.twig', 'includes/trace.twig', 'includes/attribute-rows.twig'] as $file) {
+        $files = [
+            'simulate-filter.twig',
+            'includes/trace.twig',
+            'includes/attribute-rows.twig',
+            'includes/authorize.twig',
+        ];
+        foreach ($files as $file) {
             $source = (string) file_get_contents(__DIR__ . '/../../../templates/' . $file);
             preg_match_all("/'((?:[^'\\\\]|\\\\.)+)'\|trans/", $source, $matches);
             $used = array_map(stripslashes(...), $matches[1]);

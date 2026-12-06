@@ -40,6 +40,27 @@ msgstr "%value% si %source% tiene un valor que coincide con alguno de %matches%"
 msgid "%value% if %source% has any of the values %matches%"
 msgstr "%value% si %source% tiene alguno de los valores %matches%"
 
+msgid "A user is allowed when a value is exactly one of these:"
+msgstr "Se permite el acceso cuando un valor es exactamente uno de estos:"
+
+msgid "A user is allowed when a value matches one of these regular expressions:"
+msgstr "Se permite el acceso cuando un valor coincide con alguna de estas expresiones regulares:"
+
+msgid "A user is denied when a value is exactly one of these:"
+msgstr "Se deniega el acceso cuando un valor es exactamente uno de estos:"
+
+msgid "A user is denied when a value matches one of these regular expressions:"
+msgstr "Se deniega el acceso cuando un valor coincide con alguna de estas expresiones regulares:"
+
+msgid "Access check"
+msgstr "Comprobación de acceso"
+
+msgid "access denied, the login stops here."
+msgstr "acceso denegado, el inicio de sesión se detiene aquí."
+
+msgid "Access denied: the login stops here and the SP receives nothing."
+msgstr "Acceso denegado: el inicio de sesión se detiene aquí y el SP no recibe nada."
+
 msgid "Add %values% to %attribute%, keeping its existing values without repeating any."
 msgstr "Añade %values% a %attribute%, conservando sus valores actuales sin repetir ninguno."
 
@@ -54,6 +75,9 @@ msgstr "Existen todos los atributos %attributes%"
 
 msgid "All of:"
 msgstr "Todas estas:"
+
+msgid "Allowed"
+msgstr "Permitido"
 
 msgid "Always:"
 msgstr "Siempre:"
@@ -111,6 +135,9 @@ msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya 
 
 msgid "Copy the values of %source% to %destinations%, replacing any they have."
 msgstr "Copia los valores de %source% a %destinations%, sustituyendo los que ya tengan."
+
+msgid "Denied"
+msgstr "Denegado"
 
 msgid "Duplicate name"
 msgstr "Nombre duplicado"
@@ -175,11 +202,20 @@ msgstr "Sin cambios"
 msgid "No filter matches the search."
 msgstr "Ningún filtro coincide con la búsqueda."
 
+msgid "No rule matched for:"
+msgstr "Ninguna regla ha coincidido en:"
+
 msgid "None: configuration and IdP filters only"
 msgstr "Ninguno: solo los filtros de la configuración y del IdP"
 
+msgid "Not run"
+msgstr "No ejecutado"
+
 msgid "Not simulated"
 msgstr "No simulado"
+
+msgid "only for these SPs:"
+msgstr "solo para estos SP:"
 
 msgid "Only when %target% has no values yet."
 msgstr "Solo si %target% aún no tiene valores."
@@ -289,6 +325,9 @@ msgstr "La cadena no tiene filtros."
 msgid "The chain stopped at a failing filter: the login would fail and the SP would receive nothing."
 msgstr "La cadena se ha detenido en un filtro que ha fallado: el inicio de sesión fallaría y el SP no recibiría nada."
 
+msgid "the chain stopped before this filter."
+msgstr "la cadena se detuvo antes de este filtro."
+
 msgid "the filter did not run."
 msgstr "el filtro no se ha ejecutado."
 
@@ -324,6 +363,9 @@ msgstr "El resultado va a %target%, sustituyendo sus valores."
 
 msgid "The result is merged into %target%."
 msgstr "El resultado se combina con los valores de %target%."
+
+msgid "The rule matched for:"
+msgstr "La regla ha coincidido en:"
 
 msgid "The SP receives no attributes."
 msgstr "El SP no recibe ningún atributo."

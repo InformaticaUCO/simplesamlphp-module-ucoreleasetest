@@ -17,6 +17,8 @@ final readonly class ChainResult
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\FilterError> $errors Failures and filter name problems
      * @param bool $chainRan False when load errors kept the chain from running
      * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\SkippedFilter> $skipped Filters left out, with the reason
+     * @param list<\SimpleSAML\Module\ucoreleasetest\Engine\AuthorizeCheck> $authorizations The chain's
+     *     authorize:Authorize filters, in run order
      */
     public function __construct(
         public array $attributes,
@@ -25,7 +27,23 @@ final readonly class ChainResult
         public array $errors = [],
         public bool $chainRan = true,
         public array $skipped = [],
+        public array $authorizations = [],
     ) {
+    }
+
+
+    /**
+     * Whether an authorize:Authorize filter denied access, so the login would stop there.
+     */
+    public function denied(): bool
+    {
+        foreach ($this->trace as $entry) {
+            if ($entry->status === FilterStatus::Denied) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 

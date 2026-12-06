@@ -56,9 +56,15 @@
             </ul>
         </div>
         {% else %}
+            {%- include "@ucoreleasetest/includes/authorize.twig" %}
+
             {% if result.failed %}
             <div class="message-box error">
                 {{ 'The chain stopped at a failing filter: the login would fail and the SP would receive nothing.'|trans }}
+            </div>
+            {% elseif result.denied %}
+            <div class="message-box error">
+                {{ 'Access denied: the login stops here and the SP receives nothing.'|trans }}
             </div>
             {% else %}
             <h3>{{ 'Released attributes'|trans }}</h3>
