@@ -189,6 +189,107 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testSearchMatchesTheFilterName(): void
+    {
+        $html = $this->page(['q' => 'everyone'], ['names' => ['authproc.idp' => [50 => 'Everyone is a member']]]);
+
+        $this->assertStringContainsString('Everyone is a member', $html);
+        $this->assertStringNotContainsString('core:AttributeAdd (60)', $html);
+    }
+
+
+    public function testSearchMatchesTheFilterClass(): void
+    {
+        $html = $this->page(['q' => 'subjectid']);
+
+        $this->assertStringContainsString('saml:SubjectID (65)', $html);
+        $this->assertStringNotContainsString('core:AttributeAdd (60)', $html);
+    }
+
+
+    public function testSearchMatchesAnAttributeName(): void
+    {
+        $html = $this->page(['q' => 'schacHomeOrganization']);
+
+        $this->assertStringContainsString('core:AttributeAdd (60)', $html);
+        $this->assertStringContainsString('saml:SubjectID (65)', $html);
+        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+    }
+
+
+    public function testSearchMatchesAnAttributeValue(): void
+    {
+        $html = $this->page(['q' => 'example.org']);
+
+        $this->assertStringContainsString('core:AttributeAdd (60)', $html);
+        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+    }
+
+
+    public function testSearchWithinAnSpChain(): void
+    {
+        $html = $this->page(['sp' => self::SP_TWO, 'q' => 'staffonly']);
+
+        $this->assertStringContainsString('core:AttributeAdd (95)', $html);
+        $this->assertStringNotContainsString('core:AttributeAdd (50)', $html);
+    }
+
+
+    public function testSearchNeverMatchesMaskedSecrets(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET, 'q' => 'fixture-bind-password']);
+
+        $this->assertStringNotContainsString('ldap:AttributeAddFromLDAP', $html);
+        $this->assertStringContainsString('No filter matches the search.', $html);
+    }
+
+
+    public function testSearchKeepsItsTermInTheForm(): void
+    {
+        $html = $this->page(['q' => 'a"b']);
+
+        $this->assertStringContainsString('name="q"', $html);
+        $this->assertStringContainsString('value="a&quot;b"', $html);
+    }
+
+
+    public function testSpSearchMatchesTheEntityId(): void
+    {
+        $html = $this->page(['spq' => 'sp-two']);
+
+        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
+        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+    }
+
+
+    public function testSpSearchMatchesTheDisplayName(): void
+    {
+        $html = $this->page(['spq' => 'BIBLIOTECA']);
+
+        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+        $this->assertStringContainsString('Library portal', $html);
+        $this->assertStringNotContainsString('<option value="' . self::SP_TWO . '"', $html);
+    }
+
+
+    public function testSpSearchMatchesTheUiInfoDisplayName(): void
+    {
+        $html = $this->page(['spq' => 'intranet']);
+
+        $this->assertStringContainsString('<option value="' . self::SP_TWO . '"', $html);
+        $this->assertStringNotContainsString('<option value="https://sp-one.example.org/sp"', $html);
+    }
+
+
+    public function testSpSearchKeepsThePickedSpListed(): void
+    {
+        $html = $this->page(['sp' => self::SP_TWO, 'spq' => 'biblioteca']);
+
+        $this->assertStringContainsString('<option value="' . self::SP_TWO . '" selected>', $html);
+        $this->assertStringContainsString('<option value="https://sp-one.example.org/sp"', $html);
+    }
+
+
     public function testAnUnknownSpIsNotFound(): void
     {
         $this->expectException(NotFound::class);

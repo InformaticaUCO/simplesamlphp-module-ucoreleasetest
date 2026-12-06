@@ -24,6 +24,7 @@ use function count;
 use function in_array;
 use function is_array;
 use function is_string;
+use function ksort;
 use function method_exists;
 use function min;
 use function sprintf;
@@ -171,6 +172,31 @@ final class ChainEngine
     public function serviceProviders(): array
     {
         return array_map('strval', array_keys($this->metadata->getList(self::SP_REMOTE)));
+    }
+
+
+    /**
+     * @return array<string, list<string>> Each SP entity ID with its display names, English first
+     */
+    public function serviceProviderNames(): array
+    {
+        $names = [];
+        foreach ($this->metadata->getList(self::SP_REMOTE) as $entityId => $metadata) {
+            $found = [];
+            foreach ([$metadata['name'] ?? null, $metadata['UIInfo']['DisplayName'] ?? null] as $source) {
+                if (is_string($source)) {
+                    $found[] = $source;
+                } elseif (is_array($source)) {
+                    ksort($source);
+                    // English first: it is the one shown
+                    $source = ['en' => $source['en'] ?? null] + $source;
+                    $found = [...$found, ...array_filter($source, is_string(...))];
+                }
+            }
+            $names[(string) $entityId] = array_values(array_unique($found));
+        }
+
+        return $names;
     }
 
 

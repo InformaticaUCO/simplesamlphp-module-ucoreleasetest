@@ -20,7 +20,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 use function array_map;
+use function implode;
 use function is_string;
+use function stripos;
+use function trim;
 
 /**
  * Admin page listing the authproc chain, for the config and IdP filters or for a chosen SP.
@@ -83,11 +86,12 @@ final class RulesController
             }
         }
 
+        $term = $this->term($request, 'q');
         $filters = [];
         foreach ($description->filters as $described) {
             $entry = $described->filter;
             $precondition = $described->config['%precondition'] ?? null;
-            $filters[] = [
+            $filter = [
                 'priority' => $entry->priority,
                 'label' => $entry->label(),
                 'class' => $entry->class,
@@ -104,6 +108,10 @@ final class RulesController
                 'precondition' => is_string($precondition) ? $precondition : null,
                 'config' => RawConfig::render($described->config),
             ];
+            if ($term !== '' && !$this->matches($filter, $term)) {
+                continue;
+            }
+            $filters[] = $filter;
         }
 
         $t = new Template($this->config, 'ucoreleasetest:rules.twig');
@@ -111,13 +119,59 @@ final class RulesController
         $t->addTemplatesFromModule('admin');
         $t->data['filters'] = $filters;
         $t->data['nameErrors'] = array_map(static fn (FilterError $e): string => $e->message, $description->errors);
-        $t->data['sps'] = $engine->serviceProviders();
+        $t->data['sps'] = $this->pickerOptions($engine->serviceProviderNames(), $this->term($request, 'spq'), $sp);
         $t->data['sp'] = $sp;
+        $t->data['q'] = $term;
+        $t->data['spq'] = $this->term($request, 'spq');
 
         $this->menu->addOption('logout', $this->authUtils->getAdminLogoutURL(), Translate::noop('Log out'));
         $template = $this->menu->insert($t);
         $template->getLocalization()->addModuleDomain('ucoreleasetest');
 
         return $template;
+    }
+
+
+    private function term(Request $request, string $key): string
+    {
+        $value = $request->query->all()[$key] ?? '';
+
+        return is_string($value) ? trim($value) : '';
+    }
+
+
+    /**
+     * @param array{label: string, class: string, config: string} $filter
+     */
+    private function matches(array $filter, string $term): bool
+    {
+        // The masked text, so a secret cannot be found by searching for it
+        return stripos($filter['label'] . "\n" . $filter['class'] . "\n" . $filter['config'], $term) !== false;
+    }
+
+
+    /**
+     * @param array<string, list<string>> $names
+     * @return list<array{entityId: string, label: string}>
+     */
+    private function pickerOptions(array $names, string $term, ?string $picked): array
+    {
+        $options = [];
+        foreach ($names as $entityId => $displayNames) {
+            $entityId = (string) $entityId;
+            if (
+                $term !== ''
+                && $entityId !== $picked
+                && stripos(implode("\n", [$entityId, ...$displayNames]), $term) === false
+            ) {
+                continue;
+            }
+            $options[] = [
+                'entityId' => $entityId,
+                'label' => isset($displayNames[0]) ? $displayNames[0] . ' (' . $entityId . ')' : $entityId,
+            ];
+        }
+
+        return $options;
     }
 }

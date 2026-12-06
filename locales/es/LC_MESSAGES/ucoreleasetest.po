@@ -60,3 +60,12 @@ msgstr "La cadena no tiene filtros."
 
 msgid "Unnamed filter"
 msgstr "Filtro sin nombre"
+
+msgid "No filter matches the search."
+msgstr "Ningún filtro coincide con la búsqueda."
+
+msgid "Search filters"
+msgstr "Buscar filtros"
+
+msgid "Search service providers"
+msgstr "Buscar proveedores de servicio"
