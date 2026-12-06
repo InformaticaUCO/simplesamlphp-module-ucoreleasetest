@@ -1,3 +1,21 @@
+{%- macro val(value, old) -%}
+<code class="urt-val{% if old %} urt-val--old{% endif %}">{{ value }}</code>
+{%- endmacro -%}
+
+{%- macro vals(values, previous) -%}
+<span class="urt-vals">
+{%- for value in previous %}{{ _self.val(value, true) }} {% endfor -%}
+{%- for value in values %}{{ _self.val(value, false) }}{% if not loop.last %} {% endif %}{% endfor -%}
+</span>
+{%- endmacro -%}
+
+{%- macro mark(kind) -%}
+{%- set marks = {'add': ['+', 'New'|trans], 'chg': ['~', 'Changed'|trans], 'del': ['−', 'Removed'|trans], 'same': ['', '']} -%}
+<span class="urt-diff-mark"{% if kind != 'same' %} title="{{ marks[kind][1] }}"{% endif %}>
+{%- if kind != 'same' %}<span aria-hidden="true">{{ marks[kind][0] }}</span><span class="urt-sr">{{ marks[kind][1] }}</span>{% endif -%}
+</span>
+{%- endmacro -%}
+
 {% macro attributeList(attributes) %}
     <ul>
         {%- for name, values in attributes %}

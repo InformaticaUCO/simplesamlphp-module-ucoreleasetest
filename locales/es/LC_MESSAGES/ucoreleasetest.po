@@ -175,6 +175,9 @@ msgstr "solo para estos SP:"
 msgid "Or a filter pasted as JSON or YAML, which takes precedence"
 msgstr "O un filtro pegado como JSON o YAML, que tiene prioridad"
 
+msgid "Only changes"
+msgstr "Solo cambios"
+
 msgid "Origin"
 msgstr "Origen"
 
@@ -300,6 +303,9 @@ msgstr "La regla ha coincidido en:"
 
 msgid "The SP's metadata turns the attributes off (simplesaml.attributes), so the assertion carries none."
 msgstr "Los metadatos del SP desactivan los atributos (simplesaml.attributes), así que la aserción no lleva ninguno."
+
+msgid "Trace steps"
+msgstr "Pasos de la traza"
 
 msgid "Trace"
 msgstr "Traza"

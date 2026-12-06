@@ -1,65 +1,53 @@
 {% import "@ucoreleasetest/includes/macros.twig" as macros %}
-<h3>{{ 'Trace'|trans }}</h3>
-<table class="pure-table pure-table-bordered">
-    <thead>
-        <tr>
-            <th>{{ 'Priority'|trans }}</th>
-            <th>{{ 'Filter'|trans }}</th>
-            <th>{{ 'Origin'|trans }}</th>
-            <th>{{ 'Result'|trans }}</th>
-        </tr>
-    </thead>
-    <tbody>
-        {%- for filter in result.trace %}
-        <tr id="{{ filter.step }}" data-urt-step-id="{{ filter.step }}">
-            <td>{{ filter.priority }}</td>
-            <td><strong>{{ filter.label }}</strong><br><code>{{ filter.class }}</code></td>
-            <td>
-                {%- if filter.originKind == 'config' -%}
-                    {{ 'Configuration (config.php)'|trans }}
-                {%- elseif filter.originKind == 'pasted' -%}
-                    {{ 'Pasted filter'|trans }}
-                {%- elseif filter.originKind == 'idp' -%}
-                    {{ 'Hosted IdP'|trans }}<br><code>{{ filter.origin }}</code>
-                {%- else -%}
-                    {{ 'SP'|trans }}<br><code>{{ filter.origin }}</code>
-                {%- endif -%}
-            </td>
-            <td>
-                {%- if filter.status == 'precondition' %}
-                <p><strong>{{ 'Precondition false'|trans }}</strong>: {{ 'the filter did not run.'|trans }}</p>
-                {%- elseif filter.status == 'skipped' %}
-                <p><strong>{{ 'Skipped'|trans }}</strong>: {{ filter.reason }}</p>
-                {%- elseif filter.status == 'failed' %}
-                <p><strong>{{ 'Failed'|trans }}</strong>: {{ filter.failure.message ?? '' }}</p>
-                <p>{{ 'Attributes received'|trans }}</p>
-                {{ macros.attributeList(filter.failure.received ?? []) }}
-                {%- elseif filter.status == 'denied' %}
-                <p><strong>{{ 'Denied'|trans }}</strong>: {{ 'access denied, the login stops here.'|trans }}</p>
-                {%- elseif filter.added is empty and filter.changed is empty and filter.removed is empty %}
-                <p>{{ 'No changes'|trans }}</p>
-                {%- else %}
-                    {%- if filter.added is not empty %}
-                    <p><strong>{{ 'Added'|trans }}</strong></p>
-                    {{ macros.attributeList(filter.added) }}
-                    {%- endif %}
-                    {%- if filter.changed is not empty %}
-                    <p><strong>{{ 'Changed'|trans }}</strong></p>
-                    <ul>
-                        {%- for name, changes in filter.changed %}
-                        {%- for change in changes %}
-                        <li><code>{{ name }}</code>: <code>{{ change.from }}</code> &rarr; <code>{{ change.to }}</code></li>
-                        {%- endfor %}
-                        {%- endfor %}
-                    </ul>
-                    {%- endif %}
-                    {%- if filter.removed is not empty %}
-                    <p><strong>{{ 'Removed'|trans }}</strong></p>
-                    {{ macros.attributeList(filter.removed) }}
-                    {%- endif %}
-                {%- endif %}
-            </td>
-        </tr>
-        {%- endfor %}
-    </tbody>
-</table>
+{%- set originLabels = {'config': 'config.php', 'idp': 'IdP'|trans, 'sp': 'SP'|trans, 'pasted': 'Pasted filter'|trans} -%}
+{%- set quietCount = result.trace|filter(step => step.quiet)|length -%}
+
+{%- macro rows(step) -%}
+{%- import "@ucoreleasetest/includes/macros.twig" as macros -%}
+{%- if step.added is not empty or step.changed is not empty or step.removed is not empty -%}
+<ul class="urt-diffs">
+{%- for name, values in step.added %}
+<li class="urt-diff urt-diff--add">{{ macros.mark('add') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
+{%- endfor %}
+{%- for name, changes in step.changed %}
+<li class="urt-diff urt-diff--chg">{{ macros.mark('chg') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(changes|map(change => change.to), changes|map(change => change.from)) }}</li>
+{%- endfor %}
+{%- for name, values in step.removed %}
+<li class="urt-diff urt-diff--del">{{ macros.mark('del') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
+{%- endfor %}
+</ul>
+{%- endif -%}
+{%- endmacro -%}
+
+<div data-urt-tracebox="1">
+{%- if quietCount > 0 %}
+<div class="urt-trace-bar"><div class="urt-seg" role="group" aria-label="{{ 'Trace steps'|trans }}">
+<button type="button" data-urt-trace-mode="changes" aria-pressed="true">{{ 'Only changes'|trans }}</button>
+<button type="button" data-urt-trace-mode="all" aria-pressed="false">{{ 'All'|trans }} <span class="urt-count">+{{ quietCount }}</span></button>
+</div></div>
+{%- endif %}
+<ol class="urt-trace{% if quietCount == 0 %} urt-trace--all{% endif %}">
+{%- for step in result.trace %}
+<li class="urt-step urt-o-{{ step.originKind }}{% if step.status == 'failed' or step.status == 'denied' %} urt-step--err{% endif %}" id="{{ step.step }}" data-urt-step-id="{{ step.step }}"{% if step.quiet %} data-urt-quiet="1"{% endif %}{% if step.status == 'skipped' %} data-urt-skipped="1"{% endif %}><span class="urt-prio">{{ step.priority }}</span><div class="urt-step-main">
+<div class="urt-step-head"><span class="urt-step-name">{{ step.label }}</span> <span class="urt-meta"><span class="urt-origin"{% if step.originKind in ['idp', 'sp'] %} title="{{ step.origin }}"{% endif %}>{{ originLabels[step.originKind] }}</span>{% if not step.label starts with step.class %}<span class="urt-cls">{{ step.class }}</span>{% endif %}</span>
+{%- if step.status == 'skipped' %} <span class="urt-badge urt-badge--off" title="{{ step.reason }}">{{ 'Skipped when simulating'|trans }}</span>
+{%- elseif step.status == 'precondition' %} <span class="urt-badge urt-badge--off">{{ 'Precondition false'|trans }}</span>
+{%- elseif step.status == 'failed' %} <span class="urt-badge urt-badge--err">{{ 'Failed'|trans }}</span>
+{%- elseif step.status == 'denied' %} <span class="urt-badge urt-badge--err">{{ 'Denied'|trans }}</span>
+{%- elseif step.allowed %} <span class="urt-badge urt-badge--ok">{{ 'Allowed'|trans }}</span>
+{%- elseif step.quiet %} <span class="urt-badge urt-badge--off">{{ 'No changes'|trans }}</span>
+{%- endif %}</div>
+{%- if step.status == 'failed' %}
+<p class="urt-note urt-note--err"><code>{{ step.failure.message ?? '' }}</code></p>
+<details class="urt-fold"><summary>{{ 'Attributes received'|trans }}</summary>
+<ul class="urt-diffs">
+{%- for name, values in step.failure.received ?? [] %}
+<li class="urt-diff urt-diff--same">{{ macros.mark('same') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
+{%- endfor %}
+</ul></details>
+{%- else %}
+{{ _self.rows(step) }}
+{%- endif %}
+</div></li>
+{%- endfor %}
+</ol></div>

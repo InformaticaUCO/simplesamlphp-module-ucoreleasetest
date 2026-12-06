@@ -1,23 +1,6 @@
-{%- macro val(value, old) -%}
-<code class="urt-val{% if old %} urt-val--old{% endif %}">{{ value }}</code>
-{%- endmacro -%}
-
-{%- macro vals(values, previous) -%}
-<span class="urt-vals">
-{%- for value in previous %}{{ _self.val(value, true) }} {% endfor -%}
-{%- for value in values %}{{ _self.val(value, false) }}{% if not loop.last %} {% endif %}{% endfor -%}
-</span>
-{%- endmacro -%}
-
+{% import "@ucoreleasetest/includes/macros.twig" as macros %}
 {%- macro by(ref) -%}
 <a class="urt-by" href="#{{ ref.step }}" data-urt-step="{{ ref.step }}">{{ ref.label }}</a>
-{%- endmacro -%}
-
-{%- macro mark(kind) -%}
-{%- set marks = {'add': ['+', 'New'|trans], 'chg': ['~', 'Changed'|trans], 'del': ['−', 'Removed'|trans], 'same': ['', '']} -%}
-<span class="urt-diff-mark"{% if kind != 'same' %} title="{{ marks[kind][1] }}"{% endif %}>
-{%- if kind != 'same' %}<span aria-hidden="true">{{ marks[kind][0] }}</span><span class="urt-sr">{{ marks[kind][1] }}</span>{% endif -%}
-</span>
 {%- endmacro -%}
 
 {%- macro chip(kind, text, title, count) -%}
@@ -51,14 +34,14 @@
 {%- if result.failed %}
 <div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
 <div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'The chain fails'|trans }}</strong> <span>· {{ 'at'|trans }} {{ _self.by(result.failedAt) }}</span></div>
-<div class="urt-verdict-extra"><p class="urt-pre">{{ _self.val(result.failedAt.message, false) }}</p></div></div>
+<div class="urt-verdict-extra"><p class="urt-pre">{{ macros.val(result.failedAt.message, false) }}</p></div></div>
 {%- elseif result.denied %}
 <div class="urt-verdict urt-verdict--err" role="status"><span class="urt-verdict-icon" aria-hidden="true">✕</span>
 <div class="urt-verdict-text"><strong class="urt-verdict-title">{{ 'Access denied'|trans }}</strong> <span>· {{ 'by'|trans }} <a href="#{{ result.deniedBy.step }}" data-urt-step="{{ result.deniedBy.step }}">{{ result.deniedBy.label }}</a></span></div>
 <div class="urt-verdict-extra">
 {%- for check in result.authorizations|filter(c => c.outcome == 'denied') %}
 {%- for attribute in check.failedAttributes %}
-<p class="urt-pre"><b class="urt-attr">{{ attribute }}</b> {% for pattern in check.rules[attribute] ?? [] %}{{ _self.val(pattern, false) }}{% if not loop.last %} {% endif %}{% endfor %}</p>
+<p class="urt-pre"><b class="urt-attr">{{ attribute }}</b> {% for pattern in check.rules[attribute] ?? [] %}{{ macros.val(pattern, false) }}{% if not loop.last %} {% endif %}{% endfor %}</p>
 {%- endfor %}
 {%- endfor %}
 </div></div>
@@ -97,12 +80,12 @@
 <ul class="urt-diffs">
 {%- for row in diff.rows %}
 {%- set kind = kinds[row.status] %}
-<li class="urt-diff urt-diff--{{ kind }}" data-attribute="{{ row.name }}">{{ _self.mark(kind) }}<span class="urt-diff-name"><b class="urt-attr">{{ row.name }}</b>{% if row.by is not null %}{{ _self.by(row.by) }}{% endif %}</span>{{ _self.vals(row.values, row.previous) }}</li>
+<li class="urt-diff urt-diff--{{ kind }}" data-attribute="{{ row.name }}">{{ macros.mark(kind) }}<span class="urt-diff-name"><b class="urt-attr">{{ row.name }}</b>{% if row.by is not null %}{{ _self.by(row.by) }}{% endif %}</span>{{ macros.vals(row.values, row.previous) }}</li>
 {%- endfor %}
 {%- for group in diff.removed %}
 <li class="urt-diff-group urt-diff--del">{{ _self.by(group.by) }}<ul class="urt-diffs">
 {%- for name, values in group.rows %}
-<li class="urt-diff urt-diff--del" data-attribute="{{ name }}">{{ _self.mark('del') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ _self.vals(values, []) }}</li>
+<li class="urt-diff urt-diff--del" data-attribute="{{ name }}">{{ macros.mark('del') }}<span class="urt-diff-name"><b class="urt-attr">{{ name }}</b></span>{{ macros.vals(values, []) }}</li>
 {%- endfor %}
 </ul></li>
 {%- endfor %}
@@ -124,7 +107,7 @@
 <thead><tr><th scope="col">{{ 'Name'|trans }}</th><th scope="col">{{ 'Encoding'|trans }}</th><th scope="col">{{ 'Values'|trans }}</th></tr></thead>
 <tbody>
 {%- for attribute in result.saml.attributes %}
-<tr data-saml-attribute="{{ attribute.name }}"><td><b class="urt-attr">{{ attribute.name }}</b></td><td>{{ attribute.encoding }}</td><td>{{ _self.vals(attribute.values, []) }}</td></tr>
+<tr data-saml-attribute="{{ attribute.name }}"><td><b class="urt-attr">{{ attribute.name }}</b></td><td>{{ attribute.encoding }}</td><td>{{ macros.vals(attribute.values, []) }}</td></tr>
 {%- endfor %}
 </tbody></table></div>
 {%- endif %}
