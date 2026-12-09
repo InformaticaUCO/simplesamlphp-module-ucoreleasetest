@@ -291,13 +291,11 @@
         return ok ? out : null;
     }
 
-    function useFixture(chip) {
-        var form = chip.closest('form');
-        all('[data-urt-fixture]', form).forEach(function (other) {
-            other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
-        });
-        fillRows(one('[data-urt-rows]', form), JSON.parse(chip.getAttribute('data-urt-fixture')));
-        stale(chip);
+    function fillFromFixture(select) {
+        var option = select.options[select.selectedIndex];
+        if (option && option.hasAttribute('data-urt-fixture')) {
+            fillRows(one('[data-urt-rows]', select.closest('form')), JSON.parse(option.getAttribute('data-urt-fixture')));
+        }
     }
 
     /* False when the text is left to the server's fill=paste. */
@@ -309,8 +307,8 @@
         }
         fillRows(one('[data-urt-rows]', form), attributes);
         show(one('[data-urt-paste-error]', form), false);
-        all('[data-urt-fixture]', form).forEach(function (chip) {
-            chip.setAttribute('aria-pressed', 'false');
+        all('[data-urt-fixtures]', form).forEach(function (select) {
+            select.value = '';
         });
         button.closest('details').removeAttribute('open');
         stale(button);
@@ -409,9 +407,6 @@
             } else {
                 clearRow(el.closest('.urt-row'));
             }
-        } else if ((el = target.closest('[data-urt-fixture]'))) {
-            event.preventDefault();
-            useFixture(el);
         } else if ((el = target.closest('[data-urt-paste-fill]'))) {
             if (pasteFill(el)) {
                 event.preventDefault();
@@ -437,6 +432,9 @@
             applyRules();
         } else if (target.classList.contains('urt-sp-search')) {
             filterSpOptions(target);
+        } else if (target.hasAttribute('data-urt-fixtures')) {
+            fillFromFixture(target);
+            stale(target);
         } else if (target.closest('.urt-sim form')) {
             if (target.hasAttribute('data-urt-values')) {
                 fit(target);
@@ -479,12 +477,12 @@
             });
         });
         all('[data-urt-rows]', root).forEach(function (list) {
-            var chip = one('[data-urt-fixture][aria-pressed="true"]', list.closest('form'));
+            var picker = one('[data-urt-fixtures]', list.closest('form'));
             var empty = all('[data-urt-name]', list).every(function (input) {
                 return input.value === '';
             });
-            if (chip && empty) {
-                fillRows(list, JSON.parse(chip.getAttribute('data-urt-fixture')));
+            if (picker && empty) {
+                fillFromFixture(picker);
             }
             all('.urt-row', list).slice(1).forEach(function (row) {
                 if (one('[data-urt-name]', row).value === '' && one('[data-urt-values]', row).value === '') {

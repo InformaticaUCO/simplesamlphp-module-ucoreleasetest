@@ -594,6 +594,15 @@
     gap: var(--urt-s1);
 }
 
+.urt-fixture {
+    display: flex;
+    gap: var(--urt-s1);
+}
+
+.urt-js [data-urt-fixture-fill] {
+    display: none;
+}
+
 .urt-app:not(.urt-js) [data-urt-add-row],
 .urt-app:not(.urt-js) [data-urt-remove-row] {
     display: none;

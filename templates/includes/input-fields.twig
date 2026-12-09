@@ -1,11 +1,19 @@
             {%- if fixtures is not empty %}
             <div class="urt-field">
-                <span class="urt-field-label" id="urt-sim-fx">{{ 'Example user'|trans }}</span>
-                <ul class="urt-chips" aria-labelledby="urt-sim-fx">
-                    {%- for fixture in fixtures %}
-                    <li><button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="{{ fixture.key }}" aria-pressed="{{ fixture.key == pickedFixture ? 'true' : 'false' }}" data-urt-fixture="{{ fixture.attributes|json_encode }}">{{ fixture.key }}</button></li>
-                    {%- endfor %}
-                </ul>
+                <label class="urt-field-label" for="urt-sim-fx">{{ 'Example user'|trans }}</label>
+                <div class="urt-fixture">
+                    <select class="urt-select" id="urt-sim-fx" name="fixture" data-urt-fixtures="1">
+                        <option value="">—</option>
+                        {%- for file, users in fixtures %}
+                        <optgroup label="{{ file }}">
+                            {%- for fixture in users %}
+                            <option value="{{ fixture.key }}" data-urt-fixture="{{ fixture.attributes|json_encode }}"{% if fixture.key == pickedFixture %} selected="selected"{% endif %}>{{ fixture.user }}</option>
+                            {%- endfor %}
+                        </optgroup>
+                        {%- endfor %}
+                    </select>
+                    <button type="submit" name="fill" value="fixture" class="urt-btn urt-btn--quiet" data-urt-fixture-fill="1">{{ 'Fill'|trans }}</button>
+                </div>
             </div>
             {%- endif %}
 

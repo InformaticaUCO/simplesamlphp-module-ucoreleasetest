@@ -49,6 +49,7 @@ use function array_keys;
 use function array_map;
 use function array_values;
 use function count;
+use function explode;
 use function get_debug_type;
 use function implode;
 use function is_array;
@@ -160,7 +161,7 @@ final class SimulatorController
 
 
     /**
-     * What the example-user chips and the pasted attributes do to the rows of the input column.
+     * What the example-user picker and the pasted attributes do to the rows of the input column.
      *
      * @param array<array-key, mixed> $input
      * @param list<array{name: string, values: string}> $rows
@@ -169,7 +170,7 @@ final class SimulatorController
      *     fill: string|null,
      *     paste: string,
      *     fillError: string|null,
-     *     fixtures: list<array{key: string, attributes: object}>,
+     *     fixtures: array<string, list<array{key: string, user: string, attributes: object}>>,
      *     picked: string|null,
      *     fixtureError: string|null
      * }
@@ -179,16 +180,13 @@ final class SimulatorController
         [$fixtures, $fixtureError] = $this->fixtures();
         $paste = is_string($input['paste'] ?? null) ? $input['paste'] : '';
         $fill = $posted && is_string($input['fill'] ?? null) ? $input['fill'] : null;
-        if ($posted && $fill === null && is_string($input['fixture'] ?? null) && $input['fixture'] !== '') {
-            $fill = 'fixture';
-        }
+        $picked = $posted && is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
         $fillError = null;
         $filled = null;
         if ($fill === 'paste') {
             [$filled, $fillError] = $this->pasted($paste);
         } elseif ($fill === 'fixture') {
-            $key = is_string($input['fixture'] ?? null) ? $input['fixture'] : '';
-            $filled = $fixtures[$key] ?? null;
+            $filled = $fixtures[$picked] ?? null;
             $fillError = $filled === null ? 'fixture' : null;
         }
         if ($fill !== null && $filled !== null) {
@@ -200,15 +198,8 @@ final class SimulatorController
             'fill' => $fill,
             'paste' => $paste,
             'fillError' => $fillError,
-            'fixtures' => array_map(
-                fn (string $key, array $attributes): array => [
-                    'key' => $key,
-                    'attributes' => (object) $this->displayAttributes($attributes),
-                ],
-                array_keys($fixtures ?? []),
-                array_values($fixtures ?? []),
-            ),
-            'picked' => $fill === 'fixture' && is_string($input['fixture'] ?? null) ? $input['fixture'] : null,
+            'fixtures' => $this->fixturesByFile($fixtures ?? []),
+            'picked' => isset($fixtures[$picked]) ? $picked : null,
             'fixtureError' => $fixtureError,
         ];
     }
@@ -224,6 +215,26 @@ final class SimulatorController
         $t->data['pickedFixture'] = $form['picked'];
         $t->data['fixtureError'] = $form['fixtureError'];
         $t->data['fillError'] = $form['fillError'];
+    }
+
+
+    /**
+     * @param array<string, array<string, list<mixed>>> $fixtures By "<file>: <user>", as CaseFile::usersIn() keys them
+     * @return array<string, list<array{key: string, user: string, attributes: object}>>
+     */
+    private function fixturesByFile(array $fixtures): array
+    {
+        $byFile = [];
+        foreach ($fixtures as $key => $attributes) {
+            [$file, $user] = explode(': ', (string) $key, 2) + [1 => (string) $key];
+            $byFile[$file][] = [
+                'key' => (string) $key,
+                'user' => $user,
+                'attributes' => (object) $this->displayAttributes($attributes),
+            ];
+        }
+
+        return $byFile;
     }
 
 
