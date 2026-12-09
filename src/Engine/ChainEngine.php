@@ -56,13 +56,14 @@ final class ChainEngine
 
     /**
      * @param array<string, mixed> $attributes The user's attributes, as the authsource would give them
+     * @param list<string> $requesterIds The request's Scoping RequesterIDs, as a proxy sends them
      * @throws \SimpleSAML\Module\ucoreleasetest\Engine\UnknownEntityException When the SP is not in the metadata
      */
-    public function run(string $spEntityId, array $attributes): ChainResult
+    public function run(string $spEntityId, array $attributes, array $requesterIds = []): ChainResult
     {
         [$idpMetadata, $spMetadata, $configured] = $this->configure($spEntityId);
 
-        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata);
+        return $this->simulate($configured, $attributes, $idpMetadata, $spMetadata, $requesterIds);
     }
 
 
@@ -94,12 +95,14 @@ final class ChainEngine
      * @param array<string, mixed> $attributes
      * @param array<mixed> $idpMetadata
      * @param array<mixed> $spMetadata
+     * @param list<string> $requesterIds
      */
     private function simulate(
         array $configured,
         array $attributes,
         array $idpMetadata,
         array $spMetadata,
+        array $requesterIds = [],
     ): ChainResult {
         $skipList = SkipList::fromConfiguration($this->moduleConfig());
         $nonReproducible = NonReproducible::fromConfiguration($this->moduleConfig());
@@ -141,6 +144,7 @@ final class ChainEngine
             $spMetadata,
             $attributes,
             [self::class, 'neverResumed'],
+            $requesterIds,
         );
         $trace = [];
         $denial = null;

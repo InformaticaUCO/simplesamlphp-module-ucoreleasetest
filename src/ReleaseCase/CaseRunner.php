@@ -87,7 +87,7 @@ final class CaseRunner
     public function run(ReleaseCase $case): CaseResult
     {
         try {
-            $chain = $this->engine->run($case->spEntityId, $case->attributes);
+            $chain = $this->engine->run($case->spEntityId, $case->attributes, $case->requesterIds);
         } catch (UnknownEntityException $e) {
             return new CaseResult($case, new AttributeDiff(), null, [$e->getMessage()]);
         }

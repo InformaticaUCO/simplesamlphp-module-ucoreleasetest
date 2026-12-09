@@ -118,6 +118,7 @@ final class SimulatorController
         }
         $sp = is_string($input['sp'] ?? null) && $input['sp'] !== '' ? $input['sp'] : null;
         $rows = $this->rows($input['attributes'] ?? []);
+        $requesterIds = $this->lines(is_string($input['requesterIds'] ?? null) ? $input['requesterIds'] : '');
 
         $form = $this->fill($input, $posted, $rows);
         $rows = $form['rows'];
@@ -127,12 +128,17 @@ final class SimulatorController
         $result = null;
         if ($posted && $fill === null && $sp !== null) {
             try {
-                $result = $this->present($engine, $engine->run($sp, $entered = $this->attributes($rows)), $sp, $entered);
+                $result = $this->present(
+                    $engine,
+                    $engine->run($sp, $entered = $this->attributes($rows), $requesterIds),
+                    $sp,
+                    $entered,
+                );
             } catch (UnknownEntityException $e) {
                 throw new NotFound($e->getMessage());
             }
             if (isset($input['download']) && $result['downloadable']) {
-                return $this->download($sp, $this->attributes($rows), $result['released']);
+                return $this->download($sp, $this->attributes($rows), $result['released'], $requesterIds);
             }
         }
 
@@ -143,6 +149,7 @@ final class SimulatorController
         $t->data['sps'] = SpPicker::options($engine->serviceProviderNames(), SpPicker::term($request), $sp);
         $t->data['spq'] = SpPicker::term($request);
         $t->data['sp'] = $sp;
+        $t->data['requesterIds'] = implode("\n", $requesterIds);
         $t->data['rows'] = [...$rows, ...array_fill(0, self::EMPTY_ROWS, ['name' => '', 'values' => ''])];
         $t->data['missingSp'] = $posted && $fill === null && $sp === null;
         $t->data['result'] = $result;
@@ -423,8 +430,9 @@ final class SimulatorController
      *
      * @param array<string, list<string>> $attributes
      * @param list<array{name: string, values: list<array{value: string, producer: string|null}>}> $released
+     * @param list<string> $requesterIds
      */
-    private function download(string $sp, array $attributes, array $released): Response
+    private function download(string $sp, array $attributes, array $released, array $requesterIds): Response
     {
         $expected = [];
         foreach ($released as $attribute) {
@@ -433,7 +441,14 @@ final class SimulatorController
                 $attribute['values'],
             );
         }
-        $case = new ReleaseCase(self::CASE_FILE, 'simulated user', $sp, $attributes, $expected);
+        $case = new ReleaseCase(
+            self::CASE_FILE,
+            'simulated user',
+            $sp,
+            $attributes,
+            $expected,
+            requesterIds: $requesterIds,
+        );
 
         return new Response(CaseSerializer::toYaml([$case]), Response::HTTP_OK, [
             'Content-Type' => 'text/yaml; charset=UTF-8',
@@ -472,16 +487,25 @@ final class SimulatorController
     {
         $attributes = [];
         foreach ($rows as ['name' => $name, 'values' => $values]) {
-            $lines = array_values(array_filter(
-                array_map(trim(...), preg_split('/\R/', $values) ?: []),
-                static fn (string $line): bool => $line !== '',
-            ));
+            $lines = $this->lines($values);
             if ($name !== '' && $lines !== []) {
                 $attributes[$name] = [...$attributes[$name] ?? [], ...$lines];
             }
         }
 
         return $attributes;
+    }
+
+
+    /**
+     * @return list<string> The non-empty lines, trimmed
+     */
+    private function lines(string $text): array
+    {
+        return array_values(array_filter(
+            array_map(trim(...), preg_split('/\R/', $text) ?: []),
+            static fn (string $line): bool => $line !== '',
+        ));
     }
 
 

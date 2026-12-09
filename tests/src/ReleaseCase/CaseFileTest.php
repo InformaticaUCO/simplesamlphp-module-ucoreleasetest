@@ -351,4 +351,27 @@ final class CaseFileTest extends TestCase
             '/cases/c/expected/employeeNumber/0',
         );
     }
+
+
+    public function testRequesterIdsAreReadAndDefaultToNone(): void
+    {
+        $cases = $this->parse(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n"
+            . "    requesterId: [https://a.example.org/sp, https://b.example.org/sp]\n"
+            . "  d:\n    sp: s\n    attributes: {uid: [a]}\n",
+        );
+
+        $this->assertSame(['https://a.example.org/sp', 'https://b.example.org/sp'], $cases[0]->requesterIds);
+        $this->assertSame([], $cases[1]->requesterIds);
+    }
+
+
+    public function testARequesterIdThatIsNotAListIsRejected(): void
+    {
+        $this->assertRejected(
+            "cases:\n  c:\n    sp: s\n    attributes: {uid: [a]}\n    requesterId: https://a.example.org/sp\n",
+            "case 'c'",
+            '/cases/c/requesterId',
+        );
+    }
 }

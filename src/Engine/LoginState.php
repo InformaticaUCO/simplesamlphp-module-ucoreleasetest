@@ -17,7 +17,8 @@ use function microtime;
 /**
  * The state the chain runs on, as SimpleSAMLphp's SAML2 IdP (SAML2::receiveAuthnRequest) and IdP
  * (handleAuthenticationRequest, postAuth) build it before the chain, for a plain AuthnRequest: no NameIDPolicy,
- * no Scoping (IDPList, ProxyCount, RequesterID), no ForceAuthn, no IsPassive and no ACS chosen by the request.
+ * no Scoping but the RequesterIDs given (no IDPList, no ProxyCount), no ForceAuthn, no IsPassive and no ACS chosen
+ * by the request.
  */
 final class LoginState
 {
@@ -44,6 +45,7 @@ final class LoginState
      * @param array<mixed> $spMetadata The SP's metadata, as the metadata handler returns it
      * @param array<string, mixed> $attributes
      * @param callable $returnCall Required by ProcessingChain, never called: the chain is never resumed
+     * @param list<string> $requesterIds The request's Scoping RequesterIDs
      * @return array<string, mixed>
      */
     public static function build(
@@ -52,6 +54,7 @@ final class LoginState
         array $spMetadata,
         array $attributes,
         callable $returnCall,
+        array $requesterIds = [],
     ): array {
         $idp = Configuration::loadFromArray($idpMetadata);
         $sp = Configuration::loadFromArray($spMetadata);
@@ -67,7 +70,7 @@ final class LoginState
             'SPMetadata' => $spMetadata,
             'saml:IDPList' => $sp->getOptionalArrayizeString('IDPList', []),
             'saml:ProxyCount' => $sp->getOptionalInteger('ProxyCount', null),
-            'saml:RequesterID' => [],
+            'saml:RequesterID' => $requesterIds,
             'ForceAuthn' => $sp->getOptionalBoolean('ForceAuthn', false),
             'isPassive' => false,
             'saml:ConsumerURL' => is_array($acs) ? $acs['Location'] ?? null : null,

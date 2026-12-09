@@ -95,11 +95,15 @@ running anything, or loaded from a shared user fixture (`users:` of the release 
 `'cases.path'` in `module_ucoreleasetest.php` to a case file or a directory of them; the simulator lists each user
 as `<file>: <user>`. Without the option, or when the path cannot be read, there is no fixture list.
 
+*Proxied requesters* takes the request's `saml:RequesterID` values, one entity ID per line, for filters and
+preconditions that release attributes only when a hub proxies for a given SP.
+
 Use made-up attributes only. The form is CSRF-protected and nothing entered is stored or logged. It requires the
 admin login and follows `'enabled'` and `'allowed.ips'`.
 
 *Download case* (in the verdict of a simulation that ran) gives `simulation.yaml`: a case with the SP, the
-attributes of the submitted form and the released attributes as `expected`, in the format below. It is built from the
+attributes of the submitted form, its requesters as `requesterId` and the released attributes as `expected`, in the
+format below. It is built from the
 form at that moment, not from stored state, with the same serializer (`CaseSerializer`) the format has, so you can
 commit it as a regression test. It is not offered when a filter failed or could not be loaded.
 
@@ -133,6 +137,7 @@ cases:
   student does not get the id:
     description: Students must not receive eduPersonTargetedID   # shown when the case fails
     sp: https://sp.example.org/sp
+    requesterId: [https://proxied.example.edu/sp]   # optional
     user: student           # a key of `users`; or `attributes:` with the values inline
     expected:
       uid: [student01]
@@ -147,6 +152,7 @@ cases:
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `sp` | yes | The SP's entity ID |
+| `requesterId` | no | The `<Scoping><RequesterID>` entity IDs of the request, as a proxy sends them: filters and preconditions read them from `$state['saml:RequesterID']`. Default: none |
 | `user` | one of `user` and `attributes` | Key of a fixture in the file's `users` |
 | `attributes` | one of `user` and `attributes` | The user's attributes, attribute name to a list of values |
 | `expected` | no | The attributes the SP receives, in the same shape. Default: none |

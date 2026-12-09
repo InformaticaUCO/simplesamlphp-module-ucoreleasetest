@@ -252,3 +252,16 @@ $metadata['https://sp-random-php.example.org/sp'] = $randomThen(
         'code' => '$attributes["greeting"] = ["hi " . ($attributes["givenName"][0] ?? "")]; unset($attributes["loginToken"]);',
     ],
 );
+
+// A hub that releases more to one requester it proxies
+$metadata['https://sp-requester.example.org/sp'] = [
+    'AssertionConsumerService' => [['Binding' => $post, 'Location' => 'https://sp-requester.example.org/sp/acs']],
+    'authproc' => [
+        70 => [
+            'class' => 'core:AttributeAdd',
+            '%precondition' =>
+                'return in_array("https://proxied.example.edu/sp", $state["saml:RequesterID"], true);',
+            'proxied' => ['yes'],
+        ],
+    ],
+];
