@@ -44,4 +44,37 @@ final class SpPickerTest extends TestCase
         $this->assertSame(['https://one.example.org/sp', 'urn:two'], array_column($options, 'entityId'));
         $this->assertSame(['urn:two'], array_column(SpPicker::options(self::NAMES, 'urn'), 'entityId'));
     }
+
+
+    public function testSortsByDisplayNameOrElseByEntityId(): void
+    {
+        $options = SpPicker::options([
+            'urn:zeta' => [],
+            'https://b.example.org' => ['beta portal'],
+            'urn:alpha' => [],
+            'https://a.example.org' => ['Campus'],
+            'urn:sp10' => ['SP 10'],
+            'urn:sp2' => ['SP 2'],
+        ]);
+
+        $this->assertSame(
+            ['https://b.example.org', 'https://a.example.org', 'urn:sp2', 'urn:sp10', 'urn:alpha', 'urn:zeta'],
+            array_column($options, 'entityId'),
+        );
+    }
+
+
+    /**
+     * @requires extension intl
+     */
+    public function testSortsAccentedNamesWithTheirLetter(): void
+    {
+        $options = SpPicker::options([
+            'urn:z' => ['Zoología'],
+            'urn:a' => ['Área de personal'],
+            'urn:b' => ['Biblioteca'],
+        ]);
+
+        $this->assertSame(['urn:a', 'urn:b', 'urn:z'], array_column($options, 'entityId'));
+    }
 }
