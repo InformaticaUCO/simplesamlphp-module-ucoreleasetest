@@ -9,7 +9,7 @@
             <h1 class="urt-title">{{ pagetitle }}</h1>
             <details class="urt-sp"{% if spq != '' %} open{% endif %}>
                 <summary class="urt-sp-current"><span class="urt-sp-label">{{ 'SP'|trans }}</span>
-                    <span class="urt-sp-text">
+                    <span class="urt-sp-text"{% if current is not empty %} title="{{ current.entityId }}"{% endif %}>
                         {%- if current is empty -%}
                         <span class="urt-sp-name">{{ 'No SP'|trans }}</span>
                         {%- else -%}

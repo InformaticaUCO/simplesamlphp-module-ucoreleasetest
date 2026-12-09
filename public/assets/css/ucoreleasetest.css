@@ -104,10 +104,10 @@
     line-height: 1.2;
 }
 
-/* SP context picker */
+/* SP context picker, in its own row under the title: room for long entity IDs. */
 .urt-sp {
     position: relative;
-    flex: 0 1 30rem;
+    flex: 1 1 100%;
     min-width: 0;
 }
 
@@ -157,20 +157,25 @@
     min-width: 0;
 }
 
+/* Wrap rather than truncate: entity IDs are URLs that often differ only at the end. */
 .urt-sp-name {
-    overflow: hidden;
     font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* One line each in the header; the full entity ID is in the title. */
+.urt-sp-current .urt-sp-name,
+.urt-sp-current .urt-sp-entity {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .urt-sp-entity {
-    overflow: hidden;
     color: var(--urt-muted);
     font-family: var(--urt-mono);
     font-size: 0.76rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .urt-sp-panel {
@@ -1169,10 +1174,6 @@
 @media (max-width: 900px) {
     .urt-sim {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .urt-sp {
-        flex-basis: 100%;
     }
 
     .urt-diff {
