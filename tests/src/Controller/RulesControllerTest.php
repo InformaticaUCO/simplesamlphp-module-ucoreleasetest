@@ -130,7 +130,23 @@ final class RulesControllerTest extends TestCase
         $html = $this->page(['sp' => self::SP_TWO]);
 
         $this->assertSame(1, substr_count($html, '<dt>%precondition</dt>'));
-        $this->assertStringContainsString('in_array(&quot;staff&quot;', $html);
+        $this->assertStringContainsString(
+            '<pre class="urt-php"><code><span class="urt-php-kw">return</span> '
+            . '<span class="urt-php-name">in_array</span>(<span class="urt-php-str">&quot;staff&quot;</span>',
+            $html,
+        );
+    }
+
+
+    public function testCorePhpCodeIsFormattedOneStatementPerLine(): void
+    {
+        $html = $this->page(['sp' => 'https://sp-random-php.example.org/sp']);
+
+        $this->assertMatchesRegularExpression(
+            '#<pre class="urt-php"><code><span class="urt-php-var">\$attributes</span>[^\n]*;\n'
+            . '<span class="urt-php-kw">unset</span>#',
+            $html,
+        );
     }
 
 

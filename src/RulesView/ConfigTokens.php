@@ -28,7 +28,8 @@ use const ARRAY_FILTER_USE_KEY;
  * Takes a configuration already masked by RawConfig->mask().
  *
  * @phpstan-type Token array{text: string, attr: bool}
- * @phpstan-type Row array{key: string, attr: bool, values: list<Token>, rows: list<mixed>}
+ * @phpstan-import-type Piece from \SimpleSAML\Module\ucoreleasetest\RulesView\PhpCode
+ * @phpstan-type Row array{key: string, attr: bool, values: list<Token>, rows: list<mixed>, php: list<Piece>|null}
  */
 final class ConfigTokens
 {
@@ -47,6 +48,27 @@ final class ConfigTokens
      */
     public static function rows(array $config): array
     {
+        $rows = self::rowsOf($config);
+        foreach ($rows as $i => $row) {
+            $value = $config[$row['key']] ?? null;
+            $isCode = $row['key'] === '%precondition'
+                || ($row['key'] === 'code' && ($config['class'] ?? null) === 'core:PHP');
+            if ($isCode && is_string($value)) {
+                $rows[$i]['values'] = [];
+                $rows[$i]['php'] = PhpCode::pieces($value);
+            }
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * @param array<mixed> $config
+     * @return list<Row>
+     */
+    private static function rowsOf(array $config): array
+    {
         $rows = [];
         $positional = array_filter($config, is_int(...), ARRAY_FILTER_USE_KEY);
         if ($positional !== []) {
@@ -57,6 +79,7 @@ final class ConfigTokens
                 'attr' => false,
                 'values' => array_values(array_map(self::token(...), $positional)),
                 'rows' => [],
+                'php' => null,
             ];
         }
         foreach ($config as $key => $value) {
@@ -75,13 +98,13 @@ final class ConfigTokens
      */
     private static function row(string $key, mixed $value): array
     {
-        $row = ['key' => $key, 'attr' => self::isKnown($key), 'values' => [], 'rows' => []];
+        $row = ['key' => $key, 'attr' => self::isKnown($key), 'values' => [], 'rows' => [], 'php' => null];
         if (!is_array($value)) {
             $row['values'] = [self::token($value)];
         } elseif (array_is_list($value) && array_filter($value, is_array(...)) === []) {
             $row['values'] = array_map(self::token(...), $value);
         } else {
-            $row['rows'] = self::rows($value);
+            $row['rows'] = self::rowsOf($value);
         }
 
         return $row;
