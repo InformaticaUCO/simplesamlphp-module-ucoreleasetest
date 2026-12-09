@@ -92,8 +92,8 @@ throws instead of redirecting to the 403 page, so the trace ends there with stat
 
 Attributes can also be pasted as JSON or YAML (attribute name to list of values), which fills the rows without
 running anything, or loaded from a shared user fixture (`users:` of the release cases). For the latter, set
-`'cases.path'` in `module_ucoreleasetest.php` to a case file or a directory of them; the simulator lists each user
-as `<file>: <user>`. Without the option, or when the path cannot be read, there is no fixture list.
+`'cases.path'` in `module_ucoreleasetest.php` to a case file or a directory of them; the simulator offers the users
+in a drop-down, grouped by file. Without the option, or when the path cannot be read, there is no fixture list.
 
 *Proxied requesters* takes the request's `saml:RequesterID` values, one entity ID per line, for filters and
 preconditions that release attributes only when a hub proxies for a given SP.

@@ -1006,8 +1006,8 @@ final class SimulatorControllerTest extends TestCase
     {
         $html = $this->html($this->get([], ['cases.path' => self::USERS]));
 
-        $this->assertMatchesRegularExpression('#name="fixture" value="users\.yaml: student"#', $html);
-        $this->assertMatchesRegularExpression('#name="fixture" value="users\.yaml: staff"#', $html);
+        $this->assertMatchesRegularExpression('#<option value="users\.yaml: student"[^>]*>student</option>#', $html);
+        $this->assertMatchesRegularExpression('#<option value="users\.yaml: staff"[^>]*>staff</option>#', $html);
     }
 
 
@@ -1041,28 +1041,67 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-    public function testExampleUsersAreChipsCarryingTheirAttributes(): void
+    public function testExampleUsersAreOptionsGroupedByFileCarryingTheirAttributes(): void
     {
         $html = $this->html($this->get([], ['cases.path' => self::USERS]));
 
         $this->assertMatchesRegularExpression(
-            '#<button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="users\.yaml: student"'
-            . '[^>]*data-urt-fixture="[^"]*&quot;uid&quot;:\[&quot;student01&quot;\][^"]*"[^>]*>users\.yaml: student</button>#',
+            '#<select[^>]* name="fixture"[^>]*>.*<optgroup label="users\.yaml">\s*<option value="users\.yaml: student"'
+            . ' data-urt-fixture="[^"]*&quot;uid&quot;:\[&quot;student01&quot;\][^"]*">student</option>#s',
             $html,
         );
     }
 
 
-    public function testAChipSubmittedWithoutJavascriptFillsTheRows(): void
+    public function testFillingAnExampleUserWithoutJavascriptFillsTheRowsAndKeepsItPicked(): void
     {
         $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
             'csrf' => $this->token()->value(),
+            'fill' => 'fixture',
             'fixture' => 'users.yaml: student',
         ]));
         $html = $this->html($response);
 
         $this->assertMatchesRegularExpression('#value="uid".*?>student01</textarea>#s', $html);
+        $this->assertMatchesRegularExpression(
+            '#<option value="users\.yaml: student"[^>]* selected="selected">#',
+            $html,
+        );
         $this->assertStringNotContainsString('Released attributes', $html);
+    }
+
+
+    public function testSimulatingWithAnExampleUserPickedRunsTheChainOnThePostedRows(): void
+    {
+        $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'sp' => self::SP_THREE,
+            'fixture' => 'users.yaml: staff',
+            'attributes' => [['name' => 'uid', 'values' => 'student01']],
+        ]));
+        $html = $this->html($response);
+
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-diff urt-diff--same" data-attribute="uid">(?:(?!</li>).)*student01#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#>staff01</textarea>#', $html);
+        $this->assertDoesNotMatchRegularExpression('#data-attribute="uid">(?:(?!</li>).)*staff01#s', $html);
+    }
+
+
+    public function testAPasteFillUnpicksTheExampleUser(): void
+    {
+        $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'fill' => 'paste',
+            'paste' => '{"uid": ["pasted01"]}',
+            'fixture' => 'users.yaml: student',
+        ]));
+        $html = $this->html($response);
+
+        $this->assertMatchesRegularExpression('#<textarea[^>]*>pasted01</textarea>#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<option value="users[^>]* selected="selected"#', $html);
     }
 
 
@@ -1253,8 +1292,8 @@ final class SimulatorControllerTest extends TestCase
         $html = $this->html($this->getFilter(['sp' => self::SP_THREE], ['cases.path' => self::USERS]));
 
         $this->assertMatchesRegularExpression(
-            '#<button type="submit" class="urt-chip urt-chip--plain" name="fixture" value="users\.yaml: student"'
-            . '[^>]*data-urt-fixture="[^"]*&quot;uid&quot;:\[&quot;student01&quot;\][^"]*"#',
+            '#<option value="users\.yaml: student"'
+            . ' data-urt-fixture="[^"]*&quot;uid&quot;:\[&quot;student01&quot;\][^"]*"#',
             $html,
         );
         $this->assertStringContainsString('data-urt-add-row="1"', $html);
@@ -1269,6 +1308,7 @@ final class SimulatorControllerTest extends TestCase
             'csrf' => $this->token()->value(),
             'sp' => self::SP_THREE,
             'filter' => '55@' . self::SP_THREE,
+            'fill' => 'fixture',
             'fixture' => 'users.yaml: student',
         ]));
         $html = $this->html($response);
