@@ -291,6 +291,13 @@
         return ok ? out : null;
     }
 
+    /* The rows no longer are the picked user's. */
+    function unpickFixture(form) {
+        all('[data-urt-fixtures]', form).forEach(function (select) {
+            select.value = '';
+        });
+    }
+
     function fillFromFixture(select) {
         var option = select.options[select.selectedIndex];
         if (option && option.hasAttribute('data-urt-fixture')) {
@@ -307,9 +314,7 @@
         }
         fillRows(one('[data-urt-rows]', form), attributes);
         show(one('[data-urt-paste-error]', form), false);
-        all('[data-urt-fixtures]', form).forEach(function (select) {
-            select.value = '';
-        });
+        unpickFixture(form);
         button.closest('details').removeAttribute('open');
         stale(button);
         return true;
@@ -401,6 +406,7 @@
         } else if ((el = target.closest('[data-urt-remove-row]'))) {
             var list = el.closest('[data-urt-rows]');
             stale(el);
+            unpickFixture(el.closest('form'));
             if (all('.urt-row', list).length > 1) {
                 list.removeChild(el.closest('.urt-row'));
                 renumber(list);
@@ -438,6 +444,9 @@
         } else if (target.closest('.urt-sim form')) {
             if (target.hasAttribute('data-urt-values')) {
                 fit(target);
+            }
+            if (target.closest('[data-urt-rows]')) {
+                unpickFixture(target.closest('form'));
             }
             stale(target);
         }

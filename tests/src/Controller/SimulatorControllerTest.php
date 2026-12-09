@@ -1071,11 +1071,37 @@ final class SimulatorControllerTest extends TestCase
     }
 
 
-    public function testSimulatingWithAnExampleUserPickedRunsTheChainOnTheRows(): void
+    public function testSimulatingWithAnExampleUserPickedRunsTheChainOnThePostedRows(): void
     {
-        $html = $this->html($this->simulate(self::SP_THREE, self::STUDENT, ['fixture' => 'users.yaml: staff']));
+        $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'sp' => self::SP_THREE,
+            'fixture' => 'users.yaml: staff',
+            'attributes' => [['name' => 'uid', 'values' => 'student01']],
+        ]));
+        $html = $this->html($response);
 
-        $this->assertMatchesRegularExpression('#<li class="urt-diff urt-diff--same" data-attribute="uid">#', $html);
+        $this->assertMatchesRegularExpression(
+            '#<li class="urt-diff urt-diff--same" data-attribute="uid">(?:(?!</li>).)*student01#s',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression('#>staff01</textarea>#', $html);
+        $this->assertDoesNotMatchRegularExpression('#data-attribute="uid">(?:(?!</li>).)*staff01#s', $html);
+    }
+
+
+    public function testAPasteFillUnpicksTheExampleUser(): void
+    {
+        $response = $this->controller(['cases.path' => self::USERS])->index(Request::create('/', 'POST', [
+            'csrf' => $this->token()->value(),
+            'fill' => 'paste',
+            'paste' => '{"uid": ["pasted01"]}',
+            'fixture' => 'users.yaml: student',
+        ]));
+        $html = $this->html($response);
+
+        $this->assertMatchesRegularExpression('#<textarea[^>]*>pasted01</textarea>#', $html);
+        $this->assertDoesNotMatchRegularExpression('#<option value="users[^>]* selected="selected"#', $html);
     }
 
 

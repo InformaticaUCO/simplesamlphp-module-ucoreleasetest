@@ -199,7 +199,7 @@ final class SimulatorController
             'paste' => $paste,
             'fillError' => $fillError,
             'fixtures' => $this->fixturesByFile($fixtures ?? []),
-            'picked' => isset($fixtures[$picked]) ? $picked : null,
+            'picked' => $fill !== 'paste' && isset($fixtures[$picked]) ? $picked : null,
             'fixtureError' => $fixtureError,
         ];
     }
