@@ -288,6 +288,17 @@ final class RulesControllerTest extends TestCase
     }
 
 
+    public function testMaskAddMasksMoreKeysInCardsAndSearch(): void
+    {
+        $html = $this->page(['sp' => self::SP_SECRET], ['mask.add' => ['NOTE']]);
+
+        $this->assertSame(3, substr_count($html, '********'));
+        $this->assertStringNotContainsString('not markup', $html);
+        $searched = $this->page(['sp' => self::SP_SECRET, 'q' => 'not markup'], ['mask.add' => ['note']]);
+        $this->assertSame(0, $this->visible($searched));
+    }
+
+
     public function testThePageIsRenderedInSpanish(): void
     {
         $this->useLanguage('es');

@@ -37,4 +37,7 @@ $config = [
     // marks the step with the reason and the Sent diff shows its values as examples. Defaults:
     // 'saml:TransientNameID'. An entry is 'class' => 'reason'.
     // 'nonreproducible.add' => ['mymodule:RandomToken' => 'A random value per login'],
+
+    // Keys the rules view masks besides the defaults (in the README), matched in any case within the key.
+    // 'mask.add' => ['apiCode'],
 ];
