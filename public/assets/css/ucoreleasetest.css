@@ -1403,6 +1403,45 @@
     border-left: 2px solid var(--urt-line);
 }
 
+/* PHP code (core:PHP, %precondition), formatted and highlighted */
+.urt-php {
+    margin: 0;
+    padding: var(--urt-s2) var(--urt-s3);
+    overflow-x: auto;
+    border: 1px solid var(--urt-line);
+    border-radius: var(--urt-r1);
+    background: var(--urt-sunken);
+    font-family: var(--urt-mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.urt-php-var {
+    color: #1c3794;
+}
+
+.urt-php-str {
+    color: #14613a;
+}
+
+.urt-php-num {
+    color: #8a3c00;
+}
+
+.urt-php-kw {
+    color: #7a1f6e;
+    font-weight: 600;
+}
+
+.urt-php-name {
+    color: #1b2330;
+}
+
+.urt-php-comment {
+    color: var(--urt-muted);
+    font-style: italic;
+}
+
 /* Lane: origin as coloured left edge, priority as a strong block */
 .urt-card {
     grid-template-columns: 2.9rem minmax(0, 1fr) auto;

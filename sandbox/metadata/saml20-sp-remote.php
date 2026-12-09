@@ -17,6 +17,12 @@ $metadata['https://campus.example.org/sp'] = [
             'pattern' => '/^student@/',
             'replacement' => 'learner@',
         ],
+        // Written on one line, as it often is: the rules view formats it
+        65 => [
+            'class' => 'core:PHP',
+            'code' => '$attributes["mail"] = array_map("strtolower", $attributes["mail"] ?? []); '
+                . 'if (empty($attributes["givenName"])) { $attributes["givenName"] = $attributes["uid"]; }',
+        ],
     ],
 ];
 

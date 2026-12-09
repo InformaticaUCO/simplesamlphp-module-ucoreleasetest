@@ -2,7 +2,9 @@
 <dl class="urt-kv">
 {%- for row in rows -%}
 <div class="urt-kv-row"><dt>{% if row.attr %}<b class="urt-attr">{{ row.key }}</b>{% else %}{{ row.key }}{% endif %}</dt>
-{%- if row.rows is not empty -%}
+{%- if row.php is not null -%}
+<dd><pre class="urt-php"><code>{% for piece in row.php %}{% if piece.kind %}<span class="urt-php-{{ piece.kind }}">{{ piece.text }}</span>{% else %}{{ piece.text }}{% endif %}{% endfor %}</code></pre></dd>
+{%- elseif row.rows is not empty -%}
 <dd><details class="urt-fold"><summary>{{ '%count% keys'|trans({'%count%': row.rows|length}) }}</summary>{{ _self.kv(row.rows) }}</details></dd>
 {%- else -%}
 <dd><span class="urt-vals">
