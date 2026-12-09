@@ -25,7 +25,7 @@ use const ARRAY_FILTER_USE_KEY;
 /**
  * A filter's configuration as typed tokens for the rules cards: the same shape for every filter, core or custom.
  *
- * Takes a configuration already masked by RawConfig::mask().
+ * Takes a configuration already masked by RawConfig->mask().
  *
  * @phpstan-type Token array{text: string, attr: bool}
  * @phpstan-type Row array{key: string, attr: bool, values: list<Token>, rows: list<mixed>}

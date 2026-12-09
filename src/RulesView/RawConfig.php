@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace SimpleSAML\Module\ucoreleasetest\RulesView;
 
+use SimpleSAML\Configuration;
+
+use function array_filter;
 use function array_is_list;
+use function array_map;
+use function array_values;
 use function get_debug_type;
 use function implode;
 use function is_array;
@@ -27,15 +32,44 @@ final class RawConfig
     public const string MASK = '********';
 
     /** Masked when the key contains one of these, in any case */
-    private const array SECRET_KEYS = ['password', 'passwd', 'secret', 'dsn', 'key', 'token', 'credential'];
+    private const array SECRET_KEYS = [
+        'password', 'passwd', 'secret', 'dsn', 'key', 'token', 'credential', 'salt', 'passphrase', 'pepper',
+    ];
+
+
+    /** @var list<string> */
+    private array $keys;
+
+
+    /**
+     * @param list<string> $extraKeys Masked too, matched like SECRET_KEYS
+     */
+    public function __construct(array $extraKeys = [])
+    {
+        $this->keys = [...self::SECRET_KEYS, ...array_map(strtolower(...), $extraKeys)];
+    }
+
+
+    /**
+     * 'mask.add' adds keys to SECRET_KEYS; an empty one would mask everything, so it is ignored.
+     */
+    public static function fromConfiguration(Configuration $config): self
+    {
+        $keys = array_filter(
+            $config->getOptionalArray('mask.add', []),
+            static fn (mixed $key): bool => is_string($key) && $key !== '',
+        );
+
+        return new self(array_values($keys));
+    }
 
 
     /**
      * @param array<mixed> $config
      */
-    public static function render(array $config): string
+    public function render(array $config): string
     {
-        return implode("\n", self::lines($config, 0));
+        return implode("\n", $this->lines($config, 0));
     }
 
 
@@ -47,9 +81,9 @@ final class RawConfig
      * @param array<mixed> $config
      * @return array<mixed>
      */
-    public static function mask(array $config): array
+    public function mask(array $config): array
     {
-        return self::maskBelow($config, false);
+        return $this->maskBelow($config, false);
     }
 
 
@@ -57,12 +91,12 @@ final class RawConfig
      * @param array<mixed> $config
      * @return array<mixed>
      */
-    private static function maskBelow(array $config, bool $secret): array
+    private function maskBelow(array $config, bool $secret): array
     {
         foreach ($config as $key => $value) {
-            $inSecret = $secret || (is_string($key) && self::isSecret($key));
+            $inSecret = $secret || (is_string($key) && $this->isSecret($key));
             if (is_array($value)) {
-                $config[$key] = self::maskBelow($value, $inSecret);
+                $config[$key] = $this->maskBelow($value, $inSecret);
             } elseif ($inSecret && is_string($value)) {
                 $config[$key] = self::MASK;
             }
@@ -76,18 +110,18 @@ final class RawConfig
      * @param array<mixed> $config
      * @return list<string>
      */
-    private static function lines(array $config, int $depth): array
+    private function lines(array $config, int $depth): array
     {
         $indent = str_repeat('  ', $depth);
         $list = array_is_list($config);
         $lines = [];
         foreach ($config as $key => $value) {
             $prefix = $indent . ($list ? '-' : $key . ':');
-            if (is_string($key) && self::isSecret($key)) {
+            if (is_string($key) && $this->isSecret($key)) {
                 $lines[] = $prefix . ' ' . self::MASK;
             } elseif (is_array($value) && $value !== []) {
                 $lines[] = $prefix;
-                foreach (self::lines($value, $depth + 1) as $line) {
+                foreach ($this->lines($value, $depth + 1) as $line) {
                     $lines[] = $line;
                 }
             } else {
@@ -99,10 +133,10 @@ final class RawConfig
     }
 
 
-    private static function isSecret(string $key): bool
+    private function isSecret(string $key): bool
     {
         $key = strtolower($key);
-        foreach (self::SECRET_KEYS as $secret) {
+        foreach ($this->keys as $secret) {
             if (str_contains($key, $secret)) {
                 return true;
             }

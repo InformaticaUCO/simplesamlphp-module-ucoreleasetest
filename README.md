@@ -58,7 +58,8 @@ chain in run order as one card per filter: origin (config.php, IdP or SP) as a c
 configuration as typed tokens, the same for core and custom filters. Two badges only: *Does not load* and
 *Skipped when simulating* (the reason on hover). Chips filter by origin and by warnings, and the search box by text; both work as plain GET links without JavaScript. Each card links to the
 filter test. Without an SP it shows the `config.php` and hosted IdP filters; pick an SP to add its own. Values whose
-key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token` or `credential` are masked.
+key contains `password`, `passwd`, `secret`, `dsn`, `key`, `token`, `credential`, `salt`, `passphrase` or `pepper` are
+masked; `mask.add` in `module_ucoreleasetest.php` adds more (`'mask.add' => ['apiCode']`), matched the same way.
 
 A `core:AttributeLimit` whose list comes from the metadata (no list of its own, or `'default' => true`) shows the
 `attributes` of the SP, or of the IdP, that it applies; the simulator's trace shows it on that step too.

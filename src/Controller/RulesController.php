@@ -100,13 +100,14 @@ final class RulesController
         $origin = in_array($origin, self::ORIGINS, true) ? $origin : '';
         $warn = $this->term($request, 'flag') === 'warn';
 
+        $raw = RawConfig::fromConfiguration($this->moduleConfig);
         $filters = [];
         $counts = ['' => 0, 'config' => 0, 'idp' => 0, 'sp' => 0, 'warn' => 0];
         $shown = 0;
         foreach ($description->filters as $described) {
             $entry = $described->filter;
             // Masked once, so a card cannot show a secret
-            $config = RawConfig::mask($described->config);
+            $config = $raw->mask($described->config);
             $originKind = match ($entry->origin) {
                 'authproc.idp' => 'config',
                 $description->idpEntityId => 'idp',
@@ -114,7 +115,7 @@ final class RulesController
             };
             $warning = $described->loadError !== null;
             $id = $entry->id();
-            $text = $entry->label() . "\n" . $entry->class . "\n" . RawConfig::render($config);
+            $text = $entry->label() . "\n" . $entry->class . "\n" . $raw->render($config);
             // Hidden, not left out, so the chip counts stay whole and a script can show them again
             $hidden = ($origin !== '' && $origin !== $originKind)
                 || ($warn && !$warning)
