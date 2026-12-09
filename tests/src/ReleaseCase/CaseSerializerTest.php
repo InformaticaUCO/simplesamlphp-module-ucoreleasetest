@@ -10,6 +10,7 @@ use SimpleSAML\Module\ucoreleasetest\ReleaseCase\CaseSerializer;
 use SimpleSAML\Module\ucoreleasetest\ReleaseCase\ReleaseCase;
 
 use function file_put_contents;
+use function substr_count;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -68,5 +69,20 @@ final class CaseSerializerTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+
+    public function testRequesterIdsReadBackAndAreLeftOutWhenNone(): void
+    {
+        $requesterIds = ['https://r.example.org/sp'];
+        $with = new ReleaseCase('x.yaml', 'a', 'https://sp.example.org/sp', [], [], requesterIds: $requesterIds);
+        $without = new ReleaseCase('x.yaml', 'b', 'https://sp.example.org/sp', [], []);
+
+        $yaml = CaseSerializer::toYaml([$with, $without]);
+        $read = $this->readBack($yaml);
+
+        $this->assertSame(['https://r.example.org/sp'], $read[0]->requesterIds);
+        $this->assertSame([], $read[1]->requesterIds);
+        $this->assertSame(1, substr_count($yaml, 'requesterId'));
     }
 }

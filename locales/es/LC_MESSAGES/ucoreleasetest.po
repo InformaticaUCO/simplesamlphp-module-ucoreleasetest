@@ -174,6 +174,12 @@ msgstr "Origen"
 msgid "Paste a filter (JSON / YAML)"
 msgstr "Pegar un filtro (JSON / YAML)"
 
+msgid "Proxied requesters"
+msgstr "Solicitantes vía proxy"
+
+msgid "saml:RequesterID, one entity ID per line"
+msgstr "saml:RequesterID, un entity ID por línea"
+
 msgid "Paste JSON / YAML"
 msgstr "Pegar JSON / YAML"
 

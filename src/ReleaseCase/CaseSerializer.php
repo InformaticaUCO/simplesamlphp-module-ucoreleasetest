@@ -29,6 +29,9 @@ final class CaseSerializer
                 $entry['description'] = $case->description;
             }
             $entry['sp'] = $case->spEntityId;
+            if ($case->requesterIds !== []) {
+                $entry['requesterId'] = $case->requesterIds;
+            }
             $entry['attributes'] = self::attributes($case->attributes);
             $entry['expected'] = self::attributes($case->expected);
             if ($case->absent !== []) {

@@ -47,6 +47,7 @@ use function substr;
  *   <case name>:
  *     description: <what it checks>
  *     sp: <SP entity ID>
+ *     requesterId: [<entity ID>, ...]
  *     user: <key in users>        # or: attributes: {<name>: [<value>, ...]}
  *     expected: {<name>: [<value>, ...]}
  *     absent: [<name>, ...]
@@ -202,6 +203,7 @@ final class CaseFile
                 $path,
                 is_string($nameIdFormat) ? $nameIdFormat : null,
                 is_string($nameIdValue) ? $nameIdValue : null,
+                array_values(array_filter(self::map($case['requesterId'] ?? []), is_string(...))),
             );
         }
 

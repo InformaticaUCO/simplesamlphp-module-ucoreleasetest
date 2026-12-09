@@ -1789,4 +1789,40 @@ final class SimulatorControllerTest extends TestCase
     {
         return '<code title="' . preg_quote($urn, '#') . '">' . $short . '</code>';
     }
+
+
+    public function testRequesterIdsEnteredOnePerLineReachTheChainAndStayInTheForm(): void
+    {
+        $sp = 'https://sp-requester.example.org/sp';
+        $requesters = "https://other.example.edu/sp\n\n https://proxied.example.edu/sp \n";
+
+        $html = $this->html($this->simulate($sp, self::STUDENT, ['requesterIds' => $requesters]));
+
+        $this->assertMatchesRegularExpression('#data-attribute="proxied"#', $html);
+        $this->assertMatchesRegularExpression(
+            '#<textarea[^>]*name="requesterIds"[^>]*>'
+            . 'https://other\.example\.edu/sp\nhttps://proxied\.example\.edu/sp</textarea>#',
+            $html,
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '#data-attribute="proxied"#',
+            $this->html($this->simulate($sp, self::STUDENT)),
+        );
+    }
+
+
+    public function testTheDownloadedCaseCarriesTheRequesterIdsAndPassesTheRunner(): void
+    {
+        $yaml = (string) $this->simulate('https://sp-requester.example.org/sp', self::STUDENT, [
+            'requesterIds' => 'https://proxied.example.edu/sp',
+            'download' => '1',
+        ])->getContent();
+
+        $cases = $this->casesIn($yaml);
+        $this->assertSame(['https://proxied.example.edu/sp'], $cases[0]->requesterIds);
+        $this->assertSame(['yes'], $cases[0]->expected['proxied'] ?? null);
+        $runner = CaseRunner::forInstallation(self::INSTALLATION . '/config', self::INSTALLATION . '/metadata');
+        $results = $runner->runPath($this->casesFile($yaml));
+        $this->assertTrue($results[0]->passed(), $results[0]->failureMessage());
+    }
 }

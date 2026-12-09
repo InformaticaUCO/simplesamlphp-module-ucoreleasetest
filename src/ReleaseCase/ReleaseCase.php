@@ -20,6 +20,7 @@ final readonly class ReleaseCase
      * @param string|null $path The case file as it was opened, when it came from one
      * @param string|null $nameIdFormat The NameID format the SP must receive, when the case checks it
      * @param string|null $nameIdValue The NameID value the SP must receive, when the case checks it
+     * @param list<string> $requesterIds The Scoping RequesterIDs of the request, as a proxy sends them
      */
     public function __construct(
         public string $file,
@@ -34,6 +35,7 @@ final readonly class ReleaseCase
         public ?string $path = null,
         public ?string $nameIdFormat = null,
         public ?string $nameIdValue = null,
+        public array $requesterIds = [],
     ) {
     }
 

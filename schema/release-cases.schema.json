@@ -46,6 +46,11 @@
           "type": "string",
           "minLength": 1
         },
+        "requesterId": {
+          "description": "The request's Scoping RequesterIDs: the SPs a proxy requests for, as filters read them from `saml:RequesterID`. Default none.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "user": {
           "description": "Key of a shared user fixture in `users`. Use this or `attributes`.",
           "type": "string"

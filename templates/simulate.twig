@@ -15,6 +15,14 @@
             </div>
 
             {%- include "@ucoreleasetest/includes/input-fields.twig" %}
+
+            <details class="urt-fold"{% if requesterIds != '' %} open{% endif %}>
+                <summary>{{ 'Proxied requesters'|trans }}</summary>
+                <div class="urt-field">
+                    <label class="urt-field-label" for="urt-sim-requesters">{{ 'saml:RequesterID, one entity ID per line'|trans }}</label>
+                    <textarea class="urt-textarea" id="urt-sim-requesters" name="requesterIds" rows="2" placeholder="https://sp.example.edu/saml2">{{ requesterIds }}</textarea>
+                </div>
+            </details>
         </form>
 
         <div class="urt-result" id="urt-sim-result" aria-live="polite">

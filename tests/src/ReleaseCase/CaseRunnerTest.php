@@ -443,4 +443,20 @@ final class CaseRunnerTest extends TestCase
         $this->assertFalse($result->passed());
         $this->assertSame(['mail' => ['student01@example.org']], $result->diff->extra);
     }
+
+
+    public function testTheRequesterIdsOfACaseReachTheChain(): void
+    {
+        $case = new ReleaseCase(
+            'inline.yaml',
+            'proxied',
+            'https://sp-requester.example.org/sp',
+            ['uid' => ['student01']],
+            ['proxied' => ['yes']],
+            subset: true,
+            requesterIds: ['https://proxied.example.edu/sp'],
+        );
+
+        $this->assertTrue($this->runner()->run($case)->passed());
+    }
 }

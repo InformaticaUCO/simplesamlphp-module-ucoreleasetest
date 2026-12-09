@@ -146,4 +146,23 @@ final class LoginStateTest extends TestCase
         $this->assertCount(1, $errors);
         $this->assertSame(FilterError::RUN, $errors[0]->stage);
     }
+
+
+    public function testRequesterIdsReachTheStateAsSamlRequesterId(): void
+    {
+        $engine = new ChainEngine(
+            Configuration::getInstance(),
+            MetaDataStorageHandler::getMetadataHandler(),
+            Configuration::loadFromArray([]),
+        );
+        $sp = 'https://sp-requester.example.org/sp';
+
+        $this->assertArrayNotHasKey('proxied', $engine->run($sp, self::USER)->attributes);
+        $other = $engine->run($sp, self::USER, ['https://other.example.edu/sp']);
+        $this->assertArrayNotHasKey('proxied', $other->attributes);
+        $this->assertSame(
+            ['yes'],
+            $engine->run($sp, self::USER, ['https://proxied.example.edu/sp'])->attributes['proxied'] ?? null,
+        );
+    }
 }
