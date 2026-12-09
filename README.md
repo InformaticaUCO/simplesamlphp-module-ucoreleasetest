@@ -4,8 +4,10 @@ A SimpleSAMLphp 2.5+ module to know which attributes an Identity Provider releas
 login. It builds the IdP's `authproc` chain (`authproc.idp` in `config.php`, `authproc` in the hosted IdP metadata and
 in the SP's metadata), runs it filter by filter on made-up user attributes and reports the result.
 
-The module is under construction: it has the chain engine, release cases for PHPUnit and a CLI, the rules view and the
-simulator.
+> [!WARNING]
+> Experimental. Until 1.0.0, the PHP API, the release case format and the CLI may change between 0.x versions.
+
+The module has the chain engine, release cases for PHPUnit and a CLI, the rules view and the simulator.
 
 ```php
 $engine = new \SimpleSAML\Module\ucoreleasetest\Engine\ChainEngine(
